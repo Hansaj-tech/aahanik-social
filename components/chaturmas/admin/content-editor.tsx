@@ -1,17 +1,16 @@
 'use client'
 
 import { useEffect, useState, type ChangeEvent } from 'react'
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { toast } from 'sonner'
-import { db } from '@/lib/firebase'
-import { useAuth } from '@/contexts/auth-context'
+import { saveReadingAction } from '@/app/actions/chaturmas'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { dayKey, useChaturmasTexts, useReading } from '@/lib/chaturmas'
+import type { ChaturmasText } from '@/lib/chaturmas'
+import { useReading } from '@/lib/chaturmas-hooks'
 
 const emptyForm = {
   unitLabelEn: '',
@@ -31,9 +30,7 @@ const emptyForm = {
 
 type FormState = typeof emptyForm
 
-export function ContentEditor() {
-  const { user } = useAuth()
-  const { texts } = useChaturmasTexts()
+export function ContentEditor({ texts }: { texts: ChaturmasText[] }) {
   const [textId, setTextId] = useState('')
   const [day, setDay] = useState(1)
   const [form, setForm] = useState<FormState>(emptyForm)
@@ -71,36 +68,24 @@ export function ContentEditor() {
   }
 
   const handleSave = async () => {
-    if (!textId || !day || !user?.email) return
+    if (!textId || !day) return
     setSaving(true)
-    try {
-      const ref = doc(db, 'chaturmasTexts', textId, 'readings', dayKey(day))
-      await setDoc(
-        ref,
-        {
-          day,
-          textId,
-          unitLabel: { en: form.unitLabelEn, gu: form.unitLabelGu },
-          original: { en: form.originalEn, gu: form.originalGu },
-          keyTeaching: { en: form.keyTeachingEn, gu: form.keyTeachingGu },
-          memorablePassage: { en: form.memorablePassageEn, gu: form.memorablePassageGu },
-          storyCard: {
-            title: { en: form.storyTitleEn, gu: form.storyTitleGu },
-            summary: { en: form.storySummaryEn, gu: form.storySummaryGu },
-            imageUrl: form.storyImageUrl || '/placeholder.svg',
-          },
-          updatedAt: serverTimestamp(),
-          updatedBy: user.email,
-        },
-        { merge: true },
-      )
-      toast.success('Saved')
-    } catch (error) {
-      console.error('Error saving Chaturmas reading:', error)
-      toast.error('Failed to save')
-    } finally {
-      setSaving(false)
-    }
+    const res = await saveReadingAction({
+      day,
+      textId,
+      unitLabel: { en: form.unitLabelEn, gu: form.unitLabelGu },
+      original: { en: form.originalEn, gu: form.originalGu },
+      keyTeaching: { en: form.keyTeachingEn, gu: form.keyTeachingGu },
+      memorablePassage: { en: form.memorablePassageEn, gu: form.memorablePassageGu },
+      storyCard: {
+        title: { en: form.storyTitleEn, gu: form.storyTitleGu },
+        summary: { en: form.storySummaryEn, gu: form.storySummaryGu },
+        imageUrl: form.storyImageUrl || '/placeholder.svg',
+      },
+    })
+    setSaving(false)
+    if (res.ok) toast.success('Saved')
+    else toast.error(res.error)
   }
 
   return (

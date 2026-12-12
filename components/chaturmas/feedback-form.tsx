@@ -4,14 +4,12 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore'
 import { toast } from 'sonner'
-import { db } from '@/lib/firebase'
+import { feedbackAction } from '@/app/actions/chaturmas'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { Form, FormField, FormItem, FormControl, FormMessage } from '@/components/ui/form'
-import { todayKey } from '@/lib/daily-log'
 import type { ChaturmasStrings } from '@/lib/chaturmas-i18n'
 
 const feedbackSchema = z.object({
@@ -21,12 +19,12 @@ const feedbackSchema = z.object({
 type FeedbackValues = z.infer<typeof feedbackSchema>
 
 interface FeedbackFormProps {
-  uid?: string
   day: number | null
+  dateKey: string
   strings: ChaturmasStrings
 }
 
-export function FeedbackForm({ uid, day, strings }: FeedbackFormProps) {
+export function FeedbackForm({ day, dateKey, strings }: FeedbackFormProps) {
   const [submitting, setSubmitting] = useState(false)
   const form = useForm<FeedbackValues>({
     resolver: zodResolver(feedbackSchema),
@@ -34,23 +32,14 @@ export function FeedbackForm({ uid, day, strings }: FeedbackFormProps) {
   })
 
   const onSubmit = async (values: FeedbackValues) => {
-    if (!uid || !day) return
+    if (!day) return
     setSubmitting(true)
-    try {
-      await addDoc(collection(db, 'chaturmasFeedback'), {
-        uid,
-        day,
-        date: todayKey(),
-        note: values.note,
-        createdAt: serverTimestamp(),
-      })
+    const res = await feedbackAction({ day, date: dateKey, note: values.note })
+    setSubmitting(false)
+    if (res.ok) {
       form.reset()
       toast.success(strings.feedbackThanks)
-    } catch (error) {
-      console.error('Error submitting Chaturmas feedback:', error)
-    } finally {
-      setSubmitting(false)
-    }
+    } else toast.error(res.error)
   }
 
   return (
@@ -73,7 +62,7 @@ export function FeedbackForm({ uid, day, strings }: FeedbackFormProps) {
                 </FormItem>
               )}
             />
-            <Button type="submit" disabled={submitting || !uid} className="self-end">
+            <Button type="submit" disabled={submitting || !day} className="self-end">
               {submitting ? '...' : strings.feedbackSubmit}
             </Button>
           </form>

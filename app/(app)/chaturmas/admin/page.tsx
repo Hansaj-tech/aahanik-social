@@ -1,0 +1,21 @@
+import { notFound } from 'next/navigation'
+import { requireUserPage } from '@/lib/dal/session'
+import { getTexts } from '@/lib/dal/chaturmas'
+import { ContentEditor } from '@/components/chaturmas/admin/content-editor'
+import { SeedButton } from '@/components/chaturmas/admin/seed-button'
+
+export default async function ChaturmasAdminPage() {
+  const me = await requireUserPage()
+  if (me.role !== 'admin') notFound()
+  const texts = await getTexts()
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-bold text-foreground">Chaturmas Content Admin</h1>
+        <p className="mt-1 text-muted-foreground">Load sample data or edit daily readings.</p>
+      </div>
+      <SeedButton />
+      <ContentEditor texts={texts} />
+    </div>
+  )
+}

@@ -1,0 +1,77 @@
+'use server'
+
+import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
+import { checkBotId } from 'botid/server'
+import { requireUser, toActor } from '@/lib/dal/session'
+import { createGun, getFeed, reviewGun, setHidden, togglePraise, type GunView } from '@/lib/dal/guns'
+import { searchUsers, type PublicUser } from '@/lib/dal/users'
+import { run, UserError, type Result } from '@/lib/dal/result'
+import { feedQuery, gunBody, username, uuid } from './schemas'
+
+async function assertHuman() {
+  const verification = await checkBotId()
+  if (verification.isBot) throw new UserError('Request blocked')
+}
+
+const createSchema = z.object({ subjectUsername: username, body: gunBody })
+
+export async function createGunAction(input: z.input<typeof createSchema>): Promise<Result<{ id: string }>> {
+  return run(async () => {
+    await assertHuman()
+    const me = await requireUser()
+    const data = createSchema.parse(input)
+    const res = await createGun(toActor(me), data)
+    revalidatePath(`/u/${me.username}`)
+    return res
+  })
+}
+
+export async function searchUsersAction(q: string): Promise<Result<PublicUser[]>> {
+  return run(async () => {
+    const me = await requireUser()
+    return searchUsers(toActor(me), z.string().max(40).parse(q))
+  })
+}
+
+export async function loadFeedAction(input: z.input<typeof feedQuery>): Promise<Result<{ items: GunView[]; hasMore: boolean }>> {
+  return run(async () => {
+    const me = await requireUser()
+    return getFeed(toActor(me), feedQuery.parse(input))
+  })
+}
+
+export async function praiseAction(id: string, praise: boolean): Promise<Result<{ praiseCount: number; praised: boolean }>> {
+  return run(async () => {
+    await assertHuman()
+    const me = await requireUser()
+    return togglePraise(toActor(me), uuid.parse(id), z.boolean().parse(praise))
+  })
+}
+
+export async function hideGunAction(id: string, hidden: boolean): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    await setHidden(toActor(me), uuid.parse(id), z.boolean().parse(hidden))
+    revalidatePath(`/u/${me.username}`)
+    revalidatePath(`/gun/${id}`)
+    return undefined
+  })
+}
+
+const reviewSchema = z.object({
+  id: uuid,
+  approve: z.boolean(),
+  reason: z.string().trim().max(280).nullable().optional(),
+})
+
+export async function reviewGunAction(input: z.input<typeof reviewSchema>): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    const { id, approve, reason } = reviewSchema.parse(input)
+    await reviewGun(toActor(me), id, approve, approve ? null : reason || null)
+    revalidatePath('/admin')
+    revalidatePath('/')
+    return undefined
+  })
+}

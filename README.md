@@ -1,197 +1,80 @@
-# Aahanik — Spiritual Task Manager
+# Aahanik — daily sadhana & Gun
 
-A daily spiritual activity tracker for BAPS Swaminarayan devotees. Track your spiritual practices, earn **Rajipo** (devotion points), and maintain streaks of consistent daily sadhana.
+A social app for BAPS devotees. Each person has a profile and an @username, tracks their **daily Aahanik**, and shares **Gun**: a positive prasang or good quality they noticed in a friend. A Kshetra admin approves each Gun before it is shown. Approved Guns appear in a feed sorted like Reddit (Hot / New / Top today, this week, this month, all time) and on the friend's profile, where others can **praise** them.
 
----
+## Stack
 
-## Features
-
-- **Daily Task Tracking** — 10 predefined spiritual tasks per day
-- **Rajipo Points System** — Earn 10 points per completed task (max 100/day)
-- **Rajipo Wallet** — Cumulative balance of all earned points
-- **Streak Counter** — Tracks consecutive days where all 10 tasks are completed
-- **Profile Setup** — Set your name and Kshetra (K1–K12)
-- **Google Sign-In** — One-click authentication via Firebase
-- **Real-time Persistence** — Data synced to Firestore instantly
-
----
-
-## Tech Stack
-
-| Layer | Technology |
+| Layer | Choice |
 |---|---|
-| Framework | Next.js 15 |
-| Language | TypeScript |
-| Styling | Tailwind CSS |
-| UI Components | shadcn/ui (Radix UI) |
-| Authentication | Firebase Auth (Google OAuth) |
-| Database | Firebase Firestore |
-| State Management | React Context API |
-| Animations | Framer Motion |
-| Icons | Lucide React |
+| Framework | Next.js 16 (App Router, `proxy.ts`), React 19 |
+| Auth | Clerk (Google sign-in), via Vercel Marketplace |
+| Database | Neon Postgres (encrypted at rest, TLS), via Vercel Marketplace |
+| DB access | Drizzle ORM, **server-side only** |
+| Validation | zod |
+| Abuse protection | Vercel BotID on Gun/praise actions, per-user daily Gun limit |
 
----
+## Security model
 
-## Code Flow Diagram
+- **The browser never talks to the database.** All reads and writes go through the Data Access Layer in `lib/dal/*` (`server-only`). Each entry point resolves the Clerk session itself (`lib/dal/session.ts`) and checks ownership and role with the pure rules in `lib/policy.ts`.
+- `proxy.ts` only redirects signed-out visitors and sets the CSP. It is **not** the security boundary.
+- **Server actions** (`app/actions/*`) re-authenticate, validate every input with zod, and return only safe error messages (`lib/dal/result.ts`).
+- **Points, streak and praise counts are computed on the server** inside row-locked transactions. A client can't award itself Rajipo or double-praise.
+- **Least-privilege DB role:** the app connects as `aahanik_app` (`APP_DATABASE_URL`), which can read and write rows but can't change the schema. Migrations use the owner role (`DATABASE_URL_UNPOOLED`). Setup: `scripts/create-app-role.mjs`.
+- **Privacy:** profiles show name, @username, Kshetra, bio and streak. Rajipo and daily logs are visible only to the owner; Kshetra admins can also read logs for their Kshetra.
+- **Headers:** strict nonce-based CSP (via Clerk), HSTS, `X-Frame-Options: DENY`, `nosniff`, and a Referrer-Policy.
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                        app/page.tsx                      │
-│                    (Entry Point)                          │
-└───────────────────────┬─────────────────────────────────┘
-                        │
-                        ▼
-┌─────────────────────────────────────────────────────────┐
-│               app/layout.tsx                             │
-│         Wraps app with <AuthProvider>                    │
-│         Sets up global fonts (Poppins, Inter)            │
-└───────────────────────┬─────────────────────────────────┘
-                        │
-                        ▼
-┌─────────────────────────────────────────────────────────┐
-│            contexts/auth-context.tsx                     │
-│  - Listens to Firebase onAuthStateChanged()              │
-│  - Fetches / creates Firestore user document on login    │
-│  - Exposes: user, userData, loading                      │
-│  - Methods: loginWithGoogle, logout,                     │
-│             refreshUserData, updateUserProfile           │
-└───────────────────────┬─────────────────────────────────┘
-                        │
-                        ▼
-┌─────────────────────────────────────────────────────────┐
-│           components/aahanik-app.tsx                     │
-│              (Authentication Gate)                       │
-│                                                          │
-│   loading ──► Spinner / Loading Screen                   │
-│   !user   ──► <LoginScreen />                            │
-│    user   ──► <HomeScreen />                             │
-└───────────┬───────────────────────────┬─────────────────┘
-            │                           │
-            ▼                           ▼
-┌─────────────────────┐   ┌─────────────────────────────────┐
-│ components/         │   │   components/home-screen.tsx     │
-│ login-screen.tsx    │   │                                  │
-│                     │   │  ┌─────────────────────────┐    │
-│ - BAPS logo         │   │  │  components/navbar.tsx   │    │
-│ - App description   │   │  │  Logo + Greeting +       │    │
-│ - Google Sign-In    │   │  │  Logout button           │    │
-│   button            │   │  └─────────────────────────┘    │
-└─────────────────────┘   │                                  │
-                          │  ┌─────────────────────────┐    │
-                          │  │ components/dashboard.tsx │    │
-                          │  │ Today's Rajipo           │    │
-                          │  │ Rajipo Balance           │    │
-                          │  │ Streak Count             │    │
-                          │  └─────────────────────────┘    │
-                          │                                  │
-                          │  ┌─────────────────────────┐    │
-                          │  │ components/task-list.tsx │    │
-                          │  │ 10 daily spiritual tasks │    │
-                          │  │ Submit → update Firestore│    │
-                          │  │ → refreshUserData()      │    │
-                          │  └─────────────────────────┘    │
-                          └─────────────────────────────────┘
-```
+## Roles
 
----
+| Role | Can |
+|---|---|
+| member | track Aahanik, write and praise Guns, hide Guns about themselves |
+| kshetra_admin | approve or reject Guns about people in their Kshetras |
+| admin | everything, plus announcements, roles and Chaturmas content |
 
-## Data Flow
+Set roles in **/admin**. To make the first admin, put their Google email in `BOOTSTRAP_ADMIN_EMAILS` (comma-separated) before they finish onboarding, or import the old Firebase data (admins carry over).
 
-```
-User completes tasks
-        │
-        ▼
-task-list.tsx calculates points (completed × 10)
-        │
-        ▼
-Checks if all 10 tasks done → increment streak, else reset
-        │
-        ▼
-Firestore updateDoc({ wallet, streak, lastUpdated })
-        │
-        ▼
-refreshUserData() called → re-fetches user doc from Firestore
-        │
-        ▼
-AuthContext updates userData state
-        │
-        ▼
-Dashboard re-renders with new Rajipo & Streak values
-```
-
----
-
-## Firestore Data Model
-
-```
-users/
-└── {uid}
-    ├── displayName: string
-    ├── kshetra: string         // K1 – K12
-    ├── wallet: number          // total Rajipo earned
-    ├── streak: number          // consecutive full-completion days
-    └── lastUpdated: timestamp
-```
-
----
-
-## Getting Started
-
-### Prerequisites
-- Node.js 18+
-- pnpm
-- Firebase project with Auth (Google provider) and Firestore enabled
-
-### Setup
+## Development
 
 ```bash
-# Install dependencies
 pnpm install
-
-# Add your Firebase config
-# Create .env.local with:
-NEXT_PUBLIC_FIREBASE_API_KEY=...
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
-NEXT_PUBLIC_FIREBASE_APP_ID=...
-
-# Run development server
+vercel link && vercel env pull --yes   # Clerk + Neon credentials into .env.local
+pnpm db:migrate                        # apply drizzle/ migrations
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+| Command | Purpose |
+|---|---|
+| `pnpm db:generate` | create a migration after editing `db/schema.ts` |
+| `pnpm db:migrate` | apply migrations (owner role) |
+| `pnpm test` | unit tests + DAL integration tests against Neon (as the app role; test rows are cleaned up) |
+| `pnpm typecheck` | TypeScript |
 
----
+## Migrating from the Firebase version
 
-## Project Structure
-
-```
-├── app/
-│   ├── layout.tsx          # Root layout with AuthProvider
-│   ├── page.tsx            # Entry point
-│   └── globals.css
-├── components/
-│   ├── aahanik-app.tsx     # Auth gate / app router
-│   ├── login-screen.tsx    # Unauthenticated landing page
-│   ├── home-screen.tsx     # Main authenticated view
-│   ├── navbar.tsx          # Header with logout
-│   ├── dashboard.tsx       # Stats cards
-│   ├── task-list.tsx       # Daily tasks + submission
-│   └── ui/                 # shadcn/ui primitives
-├── contexts/
-│   └── auth-context.tsx    # Firebase auth + Firestore state
-├── lib/
-│   ├── firebase.ts         # Firebase app initialization
-│   └── utils.ts            # Utility helpers
-└── hooks/
-    ├── use-mobile.ts
-    └── use-toast.ts
+```bash
+FIREBASE_SERVICE_ACCOUNT=/path/to/key.json pnpm tsx scripts/migrate-firestore.ts          # dry-run summary
+FIREBASE_SERVICE_ACCOUNT=/path/to/key.json pnpm tsx scripts/migrate-firestore.ts --apply
 ```
 
----
+Old accounts are staged in `legacy_users`. When someone signs in with the same verified Google email and finishes onboarding, their Rajipo, streak, role and daily logs carry over once.
 
-## License
+## Project layout
 
-MIT
+```
+app/
+  (app)/            signed-in pages: feed, today, gun/new, gun/[id], u/[username], me, admin, chaturmas
+  actions/          server actions (auth + zod + DAL)
+  onboarding/       pick username + Kshetra
+  sign-in/          Clerk sign-in
+db/schema.ts        Drizzle schema
+drizzle/            SQL migrations
+lib/dal/            Data Access Layer (server-only)
+lib/policy.ts       pure authorization + scoring rules
+proxy.ts            sign-in redirect + CSP
+tests/              Vitest unit + integration tests
+```
+
+## Roadmap
+
+- **"Help me write" with AI:** draft a Gun from a rough description using an open Qwen model through the AI SDK. The `guns.ai_assisted` column is already there.
+- **Reports for admins:** weekly Kshetra summaries by email (Resend + Vercel Schedules), and WhatsApp/SMS later, with phone numbers encrypted at the column level.

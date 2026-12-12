@@ -1,51 +1,27 @@
 'use client'
 
 import { useState } from 'react'
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore'
+import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { db } from '@/lib/firebase'
 import { Button } from '@/components/ui/button'
-import { dayKey } from '@/lib/chaturmas'
-import { chaturmasSeed } from '@/data/chaturmas-seed'
+import { seedChaturmasAction } from '@/app/actions/chaturmas'
 
 export function SeedButton() {
+  const router = useRouter()
   const [seeding, setSeeding] = useState(false)
 
   const handleSeed = async () => {
     setSeeding(true)
-    try {
-      const batch = writeBatch(db)
-
-      batch.set(
-        doc(db, 'chaturmasConfig', 'current'),
-        { ...chaturmasSeed.config, updatedAt: serverTimestamp() },
-        { merge: true },
-      )
-
-      for (const text of chaturmasSeed.texts) {
-        const { readings, ...textDoc } = text
-        batch.set(doc(db, 'chaturmasTexts', text.id), textDoc, { merge: true })
-        for (const reading of readings) {
-          batch.set(
-            doc(db, 'chaturmasTexts', text.id, 'readings', dayKey(reading.day)),
-            { ...reading, updatedAt: serverTimestamp() },
-            { merge: true },
-          )
-        }
-      }
-
-      await batch.commit()
+    const res = await seedChaturmasAction()
+    setSeeding(false)
+    if (res.ok) {
       toast.success('Sample data loaded')
-    } catch (error) {
-      console.error('Error seeding Chaturmas data:', error)
-      toast.error('Failed to load sample data')
-    } finally {
-      setSeeding(false)
-    }
+      router.refresh()
+    } else toast.error(res.error)
   }
 
   return (
-    <Button onClick={handleSeed} disabled={seeding} variant="outline">
+    <Button onClick={handleSeed} disabled={seeding} variant="outline" className="self-start">
       {seeding ? 'Loading sample data...' : 'Load Sample Data'}
     </Button>
   )

@@ -36,7 +36,7 @@ const cardVariants = {
     y: 0,
     opacity: 1,
     transition: {
-      type: 'spring',
+      type: 'spring' as const,
       stiffness: 100,
     },
   },
@@ -66,7 +66,7 @@ export function Dashboard({ todaysPoints, wallet, streak }: DashboardProps) {
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="grid gap-4 sm:grid-cols-3"
+      className="grid grid-cols-3 gap-3"
     >
       {stats.map((stat) => (
         <motion.div key={stat.title} variants={cardVariants}>
@@ -89,7 +89,7 @@ export function Dashboard({ todaysPoints, wallet, streak }: DashboardProps) {
             
             <CardContent>
               <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-bold text-foreground">
+                <span className="text-2xl font-bold text-foreground sm:text-3xl">
                   {stat.value}
                 </span>
               </div>
