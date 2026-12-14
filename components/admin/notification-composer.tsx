@@ -78,13 +78,13 @@ export function NotificationComposer({ announcements }: { announcements: Announc
         <div className="mt-2 flex flex-col gap-2 border-t border-border pt-4">
           <Label className="text-muted-foreground">Sent</Label>
           {announcements.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No announcements yet.</p>
+            <p className="text-caption text-muted-foreground">No announcements yet.</p>
           ) : (
             announcements.map((a) => (
               <div key={a.id} className="flex items-start justify-between gap-3 rounded-md border border-border p-3">
                 <div>
-                  <p className="whitespace-pre-wrap text-sm text-foreground">{a.message}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{a.kshetra ? `Targeted: ${a.kshetra}` : 'All users'}</p>
+                  <p className="whitespace-pre-wrap text-body text-foreground">{a.message}</p>
+                  <p className="mt-1 text-micro text-muted-foreground">{a.kshetra ? `Targeted: ${a.kshetra}` : 'All users'}</p>
                 </div>
                 <Button variant="ghost" size="icon" onClick={() => remove(a.id)} disabled={pending} aria-label="Delete">
                   <Trash2 className="h-4 w-4 text-destructive" />

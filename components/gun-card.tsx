@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 const STATUS_NOTE: Record<GunView['status'], string | null> = {
   approved: null,
   pending: 'Waiting for your Kshetra admin to approve it. Only you and the person it’s about can see it.',
-  rejected: 'Your Kshetra admin did not approve this Gun.',
+  rejected: 'Your Kshetra admin did not approve this ગુણ.',
   hidden: 'Hidden from your profile and the feed. Only you and the writer can see it.',
 }
 
@@ -54,7 +54,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
   const onCopy = async () => {
     const url = `${window.location.origin}/gun/${gun.id}`
     try {
-      if (navigator.share) await navigator.share({ title: `A Gun about ${gun.subject.displayName}`, url })
+      if (navigator.share) await navigator.share({ title: `A ગુણ about ${gun.subject.displayName}`, url })
       else {
         await navigator.clipboard.writeText(url)
         toast.success('Link copied')
@@ -74,36 +74,36 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
         </Link>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <Link href={`/u/${gun.subject.username}`} className="truncate font-display text-[17px] font-extrabold leading-tight">
+            <Link href={`/u/${gun.subject.username}`} className="truncate font-display text-subhead leading-tight">
               {gun.subject.displayName}
             </Link>
             {gun.subject.streak > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-semibold tabular-nums text-ink-soft" title={`${gun.subject.streak}-day streak`}>
+              <span className="inline-flex shrink-0 items-center gap-0.5 text-caption font-semibold tabular-nums text-ink-soft" title={`${gun.subject.streak}-day streak`}>
                 <Flame className="h-3.5 w-3.5 fill-genda text-genda" />
                 {gun.subject.streak}
               </span>
             )}
           </div>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-caption text-muted-foreground">
             {gun.kshetra} · {formatDistanceToNowStrict(new Date(when), { addSuffix: true })}
           </p>
         </div>
       </header>
 
       <Link href={`/gun/${gun.id}`} className="mt-3 block">
-        <p className="whitespace-pre-wrap break-words text-[16px] leading-[1.6]">{gun.body}</p>
+        <p className="whitespace-pre-wrap break-words text-body leading-[1.6]">{gun.body}</p>
       </Link>
 
       {STATUS_NOTE[status] && (
-        <p className="mt-3 rounded-[14px] bg-surface px-3 py-2 text-[14px]">
+        <p className="mt-3 rounded-[14px] bg-surface px-3 py-2 text-body">
           {STATUS_NOTE[status]}
           {status === 'rejected' && gun.rejectReason ? ` Reason: ${gun.rejectReason}` : ''}
         </p>
       )}
 
       <footer className="mt-4 flex items-center gap-2">
-        <Link href={`/u/${gun.author.username}`} className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted-foreground">
-          <UserAvatar name={gun.author.displayName} src={gun.author.avatarUrl} className="h-6 w-6 text-[10px]" />
+        <Link href={`/u/${gun.author.username}`} className="flex min-w-0 flex-1 items-center gap-2 text-caption text-muted-foreground">
+          <UserAvatar name={gun.author.displayName} src={gun.author.avatarUrl} className="h-6 w-6 text-micro" />
           <span className="truncate">
             Noticed by <span className="font-medium text-foreground">{gun.author.displayName}</span>
           </span>
@@ -136,7 +136,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
           aria-pressed={praised}
           aria-label={praised ? 'Remove praise' : 'Praise'}
           className={cn(
-            'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold tabular-nums disabled:opacity-50',
+            'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-body font-semibold tabular-nums disabled:opacity-50',
             press,
             praised ? 'bg-kumkum/10 text-kumkum' : 'bg-surface text-ink',
           )}

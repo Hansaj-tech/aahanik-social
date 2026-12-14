@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BookOpen, PenLine, ShieldCheck, Sun, User, Users } from 'lucide-react'
+import { BookOpen, ShieldCheck, Sun, User, Users } from 'lucide-react'
 import { UserAvatar } from '@/components/user-avatar'
 import { cn } from '@/lib/utils'
 
@@ -19,8 +19,7 @@ export function AppShell({ username, displayName, avatarUrl, isStaff, children }
   const pathname = usePathname()
   const tabs = [
     { href: '/', label: 'Aahanik', icon: Sun, active: pathname === '/' },
-    { href: '/feed', label: 'Gun feed', icon: Users, active: pathname.startsWith('/feed') || (pathname.startsWith('/gun/') && pathname !== '/gun/new') },
-    { href: '/gun/new', label: 'Write', icon: PenLine, active: pathname === '/gun/new', primary: true },
+    { href: '/feed', label: 'Feed', icon: Users, active: pathname.startsWith('/feed') || pathname.startsWith('/gun/') },
     { href: '/chaturmas', label: 'Chaturmas', icon: BookOpen, active: pathname.startsWith('/chaturmas') },
     { href: `/u/${username}`, label: 'Profile', icon: User, active: pathname === `/u/${username}` || pathname === '/settings' },
   ]
@@ -39,7 +38,7 @@ export function AppShell({ username, displayName, avatarUrl, isStaff, children }
             <span className="flex h-8 w-8 items-center justify-center rounded-full">
               <Image src="/baps-logo.png" alt="" width={24} height={24} className="object-contain" />
             </span>
-            <span className="font-display text-[22px] font-extrabold leading-none">Aahanik</span>
+            <span className="font-display text-heading leading-none">Aahanik</span>
           </Link>
           <nav className="flex items-center gap-1" aria-label="Main">
             <div className="hidden items-center sm:flex">
@@ -49,7 +48,7 @@ export function AppShell({ username, displayName, avatarUrl, isStaff, children }
                   href={t.href}
                   aria-current={t.active ? 'page' : undefined}
                   className={cn(
-                    'rounded-full px-3 py-1.5 text-[15px] font-medium transition-colors',
+                    'rounded-full px-3 py-1.5 text-body font-medium transition-colors',
                     t.active ? 'bg-surface text-ink' : 'text-muted-foreground hover:text-ink',
                   )}
                 >
@@ -63,7 +62,7 @@ export function AppShell({ username, displayName, avatarUrl, isStaff, children }
                 aria-label="Admin"
                 aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
                 className={cn(
-                  'flex h-9 items-center gap-1.5 rounded-full px-3 text-[15px] font-medium',
+                  'flex h-9 items-center gap-1.5 rounded-full px-3 text-body font-medium',
                   pathname.startsWith('/admin') ? 'bg-surface text-ink' : 'text-muted-foreground hover:text-ink',
                 )}
               >
@@ -85,28 +84,19 @@ export function AppShell({ username, displayName, avatarUrl, isStaff, children }
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
       >
-        <div className="mx-auto grid h-16 max-w-md grid-cols-5">
+        <div className="mx-auto grid h-16 max-w-md grid-cols-4">
           {tabs.map((t) => (
             <Link
               key={t.href}
               href={t.href}
               aria-current={t.active ? 'page' : undefined}
-              aria-label={t.primary ? t.label : undefined}
               className={cn(
-                'flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-[color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.94]',
+                'flex flex-col items-center justify-center gap-1 text-micro font-medium transition-[color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.94]',
                 t.active ? 'text-ink' : 'text-muted-foreground',
               )}
             >
-              {t.primary ? (
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-white">
-                  <t.icon className="h-[18px] w-[18px]" />
-                </span>
-              ) : (
-                <>
-                  <t.icon className="h-[22px] w-[22px]" strokeWidth={t.active ? 2.3 : 1.8} />
-                  {t.label}
-                </>
-              )}
+              <t.icon className="h-[22px] w-[22px]" strokeWidth={t.active ? 2.3 : 1.8} />
+              {t.label}
             </Link>
           ))}
         </div>

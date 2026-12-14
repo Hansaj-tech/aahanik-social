@@ -13,8 +13,8 @@ export default function SignInPage() {
           </span>
         </ProgressRing>
         <div className="relative">
-          <h1 className="text-[52px] font-extrabold leading-[1.02] text-white">Aahanik</h1>
-          <p className="mt-3 max-w-[30ch] text-[19px] leading-snug text-white/70">Keep your daily Aahanik, and share the good you see in your friends.</p>
+          <h1 className="text-display font-display leading-[1.02] text-white">Aahanik</h1>
+          <p className="mt-3 max-w-[30ch] text-subhead leading-snug text-white/70">Keep your daily Aahanik, and share the good you see in your friends.</p>
         </div>
       </section>
       <section className="flex items-start justify-center bg-white px-4 py-10 md:items-center">

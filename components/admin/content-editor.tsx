@@ -49,12 +49,12 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
       }}
     >
       <div>
-        <h2 className="text-[24px] font-extrabold">Home screen content</h2>
+        <h2 className="text-heading font-display">Home screen content</h2>
         <p className="mt-1 text-muted-foreground">What everyone sees above and beside their tasks.</p>
       </div>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1 text-[18px] font-extrabold">This week’s Vanchan</legend>
+        <legend className="mb-1 text-subhead font-display">This week’s Vanchan</legend>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="cfg-vachnamrut">Vachnamrut reading</Label>
           <Textarea {...bind('vachnamrut')} rows={2} placeholder="e.g. Gadhada Pratham 1 to 5" />
@@ -74,7 +74,7 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
       </fieldset>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1 text-[18px] font-extrabold">Quote and motivations</legend>
+        <legend className="mb-1 text-subhead font-display">Quote and motivations</legend>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="cfg-dailyQuote">Quote (shown when there are no motivations)</Label>
           <Textarea {...bind('dailyQuote')} rows={2} />
@@ -90,7 +90,7 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
       </fieldset>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1 text-[18px] font-extrabold">Guru image and badges</legend>
+        <legend className="mb-1 text-subhead font-display">Guru image and badges</legend>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="cfg-guruImages">Image links, one per line (the first is shown next to the greeting)</Label>
           <Textarea {...bind('guruImages')} rows={3} placeholder="https://" />

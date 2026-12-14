@@ -37,8 +37,8 @@ export function StoryCardCarousel({ reading, lang, strings }: StoryCardCarouselP
                   <Image src={slide.image} alt={slide.title} fill className="object-cover" />
                 </div>
                 <CardContent className="pt-4">
-                  <h3 className="mb-2 font-heading text-lg font-semibold text-foreground">{slide.title}</h3>
-                  <p className="text-sm leading-relaxed text-muted-foreground">{slide.body}</p>
+                  <h3 className="mb-2 text-subhead text-foreground">{slide.title}</h3>
+                  <p className="text-caption leading-relaxed text-muted-foreground">{slide.body}</p>
                 </CardContent>
               </Card>
             </CarouselItem>

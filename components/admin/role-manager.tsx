@@ -45,7 +45,7 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
     <Card>
       <CardHeader>
         <CardTitle>Roles</CardTitle>
-        <CardDescription>Kshetra admins approve Guns and can see daily logs for their Kshetras.</CardDescription>
+        <CardDescription>Kshetra admins approve ગુણ and can see daily logs for their Kshetras.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
@@ -79,7 +79,7 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
                   type="button"
                   onClick={() => setKs(on ? ks.filter((x) => x !== k) : [...ks, k])}
                   className={cn(
-                    'rounded-full border px-3 py-1 text-sm',
+                    'rounded-full border px-3 py-1 text-body',
                     on ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground',
                   )}
                 >
@@ -95,13 +95,13 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
 
         <div className="flex flex-col gap-2 border-t border-border pt-4">
           {staff.map((s) => (
-            <div key={s.username} className="flex items-center gap-3 rounded-md border border-border p-3 text-sm">
+            <div key={s.username} className="flex items-center gap-3 rounded-md border border-border p-3 text-body">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{s.displayName}</p>
-                <p className="truncate text-xs text-muted-foreground">@{s.username}</p>
+                <p className="truncate text-micro text-muted-foreground">@{s.username}</p>
               </div>
               <Badge variant={s.role === 'admin' ? 'default' : 'secondary'}>{ROLE_LABEL[s.role]}</Badge>
-              {s.role === 'kshetra_admin' && <span className="text-xs text-muted-foreground">{s.adminKshetras.join(', ')}</span>}
+              {s.role === 'kshetra_admin' && <span className="text-micro text-muted-foreground">{s.adminKshetras.join(', ')}</span>}
               <Button variant="ghost" size="sm" disabled={pending} onClick={() => save(s.username, 'member', [])}>
                 Remove
               </Button>

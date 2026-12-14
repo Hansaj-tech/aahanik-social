@@ -20,7 +20,7 @@ export interface LeaderboardView {
   lifetime: { top: LeaderRow[]; me: LeaderRow | null }
 }
 
-const TOP = 5
+const TOP = 10
 
 /**
  * Kshetra leaderboard by Rajipo. Members see their own Kshetra; Kshetra admins

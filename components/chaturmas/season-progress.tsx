@@ -13,7 +13,7 @@ export function SeasonProgress({ currentDay, totalDays, label }: SeasonProgressP
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between text-sm">
+      <div className="flex items-center justify-between text-body">
         <span className="font-medium text-foreground">{label}</span>
         <span className="text-muted-foreground">
           {currentDay ? `Day ${currentDay} / ${totalDays}` : 'Not active'}

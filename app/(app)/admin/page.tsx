@@ -31,7 +31,7 @@ export default async function AdminPage() {
   return (
     <div className="flex flex-col gap-6 px-4 py-6">
       <div>
-        <h1 className="text-[32px] font-extrabold">Admin</h1>
+        <h1 className="text-title font-display">Admin</h1>
         <p className="mt-1 text-muted-foreground">{appAdmin ? 'App administrator' : `Kshetra admin · ${me.adminKshetras.join(', ')}`}</p>
       </div>
       <ModerationQueue initial={pending} scope={appAdmin ? 'all Kshetras' : me.adminKshetras.join(', ')} />

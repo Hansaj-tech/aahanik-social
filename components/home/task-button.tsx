@@ -48,7 +48,7 @@ export function TaskButton({
           done ? 'bg-kesar/[0.08] ring-kesar/40' : 'bg-surface ring-transparent',
         )}
       >
-        <span className={cn('pr-8 text-[15px] font-medium leading-snug', done ? 'text-ink' : 'text-ink')}>{task.name}</span>
+        <span className={cn('pr-8 text-body font-medium leading-snug', done ? 'text-ink' : 'text-ink')}>{task.name}</span>
         <span className="flex items-center justify-between">
           <span
             className={cn(
@@ -58,7 +58,7 @@ export function TaskButton({
           >
             <Check aria-hidden strokeWidth={3} className={cn('h-3.5 w-3.5 transition-[opacity,transform] duration-150', done ? 'scale-100 opacity-100' : 'scale-90 opacity-0')} />
           </span>
-          <span className="flex items-center gap-2 text-[12px] tabular-nums text-muted-foreground">
+          <span className="flex items-center gap-2 text-micro tabular-nums text-muted-foreground">
             {streak > 1 && (
               <span className="inline-flex items-center gap-0.5">
                 <Flame className="h-3 w-3 text-kesar" />
@@ -99,11 +99,11 @@ export function TaskButton({
         <Drawer open={sheet} onOpenChange={setSheet}>
           <DrawerContent>
             <DrawerHeader className="text-left">
-              <DrawerTitle className="font-display text-[22px] font-bold">{task.name}</DrawerTitle>
+              <DrawerTitle className="font-display text-heading ">{task.name}</DrawerTitle>
               <DrawerDescription>This week’s reading</DrawerDescription>
             </DrawerHeader>
             <div className="px-4 pb-8">
-              <p className="whitespace-pre-wrap text-[18px] leading-relaxed">{task.reading}</p>
+              <p className="whitespace-pre-wrap text-subhead leading-relaxed">{task.reading}</p>
               <div className="mt-6 flex flex-col gap-2">
                 {task.link && (
                   <a

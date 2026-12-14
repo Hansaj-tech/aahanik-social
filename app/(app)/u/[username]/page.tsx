@@ -40,7 +40,7 @@ export default async function ProfilePage({
       <div className="h-20 bg-ink" aria-hidden />
       <section className="px-4">
         <div className="-mt-11 flex items-end justify-between gap-3">
-          <UserAvatar name={profile.displayName} src={profile.avatarUrl} className="h-[88px] w-[88px] text-2xl ring-4 ring-white" />
+          <UserAvatar name={profile.displayName} src={profile.avatarUrl} className="h-[88px] w-[88px] text-heading ring-4 ring-white" />
           {isMe ? (
             <Button asChild variant="outline" className="h-10 rounded-full border-stone px-4">
               <Link href="/settings">Edit profile</Link>
@@ -49,49 +49,49 @@ export default async function ProfilePage({
             <Button asChild className="h-10 gap-2 rounded-full px-4">
               <Link href={`/gun/new?to=${profile.username}`}>
                 <PenLine className="h-4 w-4" />
-                Write a Gun
+                Write a ગુણ
               </Link>
             </Button>
           )}
         </div>
 
-        <h1 className="mt-3 text-[32px] font-extrabold">{profile.displayName}</h1>
-        <p className="text-[15px] text-muted-foreground">
+        <h1 className="mt-3 text-title font-display">{profile.displayName}</h1>
+        <p className="text-body text-muted-foreground">
           @{profile.username}, {profile.kshetra}
         </p>
         {profile.bio && <p className="mt-3 max-w-[60ch] whitespace-pre-wrap">{profile.bio}</p>}
 
-        <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[15px]">
+        <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-body">
           <div className="flex items-center gap-1.5">
             <Flame className="h-4 w-4 fill-genda text-genda" />
             <dt className="sr-only">Streak</dt>
             <dd>
-              <strong className="font-extrabold">{profile.streak}</strong> <span className="text-muted-foreground">day streak</span>
+              <strong className="font-display">{profile.streak}</strong> <span className="text-muted-foreground">day streak</span>
             </dd>
           </div>
           <div>
-            <dt className="sr-only">Guns received</dt>
+            <dt className="sr-only">ગુણ received</dt>
             <dd>
-              <strong className="font-extrabold">{counts.received}</strong>{' '}
-              <span className="text-muted-foreground">{counts.received === 1 ? 'Gun received' : 'Guns received'}</span>
+              <strong className="font-display">{counts.received}</strong>{' '}
+              <span className="text-muted-foreground">ગુણ received</span>
             </dd>
           </div>
           <div>
             <dt className="sr-only">Praise</dt>
             <dd>
-              <strong className="font-extrabold">{counts.praise}</strong> <span className="text-muted-foreground">praise</span>
+              <strong className="font-display">{counts.praise}</strong> <span className="text-muted-foreground">praise</span>
             </dd>
           </div>
         </dl>
 
         {isMe && config && (
           <section aria-label="Only you can see this" className="mt-5 rounded-[24px] bg-white p-4 shadow-[0_1px_2px_rgba(31,25,21,0.05)]">
-            <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
               <Lock className="h-3.5 w-3.5" />
               Only you can see this
             </p>
-            <p className="mt-1 text-[15px]">
-              <strong className="font-display text-[22px] font-extrabold tabular-nums">{me.rajipo.toLocaleString('en-IN')}</strong>{' '}
+            <p className="mt-1 text-body">
+              <strong className="font-display text-heading tabular-nums">{me.rajipo.toLocaleString('en-IN')}</strong>{' '}
               <span className="text-muted-foreground">Rajipo in total</span>
             </p>
             <BadgeStrip rajipo={me.rajipo} stages={config.achievementStages ?? []} />
@@ -107,7 +107,7 @@ export default async function ProfilePage({
             scroll={false}
             aria-current={tab === t ? 'page' : undefined}
             className={cn(
-              'relative h-12 px-3 font-display text-[17px] font-semibold leading-[3rem]',
+              'relative h-12 px-3 font-display text-subhead leading-[3rem]',
               tab === t ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
@@ -125,8 +125,8 @@ export default async function ProfilePage({
                 ? 'When a friend writes about a good quality they’ve seen in you, it will show up here.'
                 : `No one has written about ${first} yet. Be the first to share what you’ve noticed.`
               : isMe
-                ? 'Guns you write about others will show up here.'
-                : `${first} hasn’t written any Guns yet.`}
+                ? 'ગુણ you write about others will show up here.'
+                : `${first} hasn’t written any ગુણ yet.`}
           </p>
           {tab === 'received' && !isMe && (
             <Button asChild className="mt-4 h-11 gap-2 rounded-full px-5">

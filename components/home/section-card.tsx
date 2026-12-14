@@ -32,8 +32,8 @@ export function SectionCard({
         <span className={cn('flex h-8 w-8 items-center justify-center rounded-full transition-colors duration-200', done === total ? 'bg-kesar text-white' : 'bg-surface text-ink-soft')}>
           <Icon className="h-4 w-4" />
         </span>
-        <h3 className="flex-1 text-[16px] font-bold">{GROUP_LABEL[group]}</h3>
-        <span className="text-[13px] font-medium tabular-nums text-muted-foreground">
+        <h3 className="flex-1 text-body font-display">{GROUP_LABEL[group]}</h3>
+        <span className="text-caption font-medium tabular-nums text-muted-foreground">
           {done}/{total}
         </span>
       </header>

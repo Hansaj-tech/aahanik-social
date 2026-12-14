@@ -57,7 +57,7 @@ export function AnnouncementBanner({
             <div className={i > 0 ? "pt-2" : undefined}>
               <div className="flex items-start gap-3 rounded-[20px] bg-ink px-4 py-3 text-white">
                 <Megaphone className="mt-0.5 h-5 w-5 shrink-0 text-white/70" />
-                <p className="flex-1 whitespace-pre-wrap text-[15px]">
+                <p className="flex-1 whitespace-pre-wrap text-body">
                   {a.message}
                 </p>
                 <Button

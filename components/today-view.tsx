@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Flame, History, ShieldCheck } from 'lucide-react'
+import { Flame, ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { ProgressRing } from '@/components/progress-ring'
 import { SectionCard } from '@/components/home/section-card'
@@ -142,17 +142,17 @@ export function TodayView({ firstName, initial, config, isStaff }: Props) {
 
   return (
     <div className="pb-6">
-      <section className="bg-[linear-gradient(180deg,#ffd9c4_0%,#ffeadf_50%,var(--surface)_100%)] px-4 pb-5 pt-[calc(env(safe-area-inset-top)+16px)] sm:pt-6">
+      <section className="px-4 pb-5 pt-[calc(env(safe-area-inset-top)+16px)] sm:pt-6">
         <div className="flex items-center gap-3">
           <Image src={guru} alt="Mahant Swami Maharaj" width={44} height={44} unoptimized className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-white" priority />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-medium">
+            <p className="truncate text-body font-medium">
               {hello}, {firstName}
             </p>
-            <p className="text-[13px] text-ink/55">{fmt(initial.date, { weekday: 'long', day: 'numeric', month: 'short' })}</p>
+            <p className="text-caption text-ink/55">{fmt(initial.date, { weekday: 'long', day: 'numeric', month: 'short' })}</p>
           </div>
           {isStaff && (
-            <Link href="/admin" aria-label="Admin" className="flex h-10 w-10 items-center justify-center rounded-full bg-white/70 text-ink-soft backdrop-blur sm:hidden">
+            <Link href="/admin" aria-label="Admin" className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink-soft shadow-[0_1px_2px_rgba(31,25,21,0.06)] sm:hidden">
               <ShieldCheck className="h-[18px] w-[18px]" />
             </Link>
           )}
@@ -163,22 +163,22 @@ export function TodayView({ firstName, initial, config, isStaff }: Props) {
           <div className="flex items-center gap-5">
             <ProgressRing value={main.length ? count / main.length : 0} size={112} stroke={11} track="var(--surface)">
               <span className="text-center leading-none">
-                <span className="block text-[26px] font-semibold tabular-nums">{count}</span>
-                <span className="text-[12px] text-muted-foreground">of {main.length}</span>
+                <span className="block font-display text-title tabular-nums">{count}</span>
+                <span className="text-micro text-muted-foreground">of {main.length}</span>
               </span>
             </ProgressRing>
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] text-muted-foreground">{day === 'today' ? 'Today’s progress' : `Progress on ${fmt(dayDate, { weekday: 'long' })}`}</p>
+              <p className="text-caption text-muted-foreground">{day === 'today' ? 'Today’s progress' : `Progress on ${fmt(dayDate, { weekday: 'long' })}`}</p>
               <p className="mt-1 flex items-baseline gap-1.5">
-                <span className="text-[44px] font-medium leading-none tracking-[-0.03em] tabular-nums">{pointsBy[day]}</span>
-                <span className="text-[15px] text-muted-foreground">Rajipo</span>
+                <span className="font-display text-display tabular-nums">{pointsBy[day]}</span>
+                <span className="text-body text-muted-foreground">Rajipo</span>
               </p>
-              <p className="mt-2 text-[14px] text-muted-foreground">
+              <p className="mt-2 text-caption text-muted-foreground">
                 {count === main.length ? 'All Aahanik done' : `${main.length - count} Aahanik left`}
               </p>
             </div>
           </div>
-          <div className="mt-4 flex items-center justify-between border-t border-hairline pt-3 text-[13px] text-muted-foreground">
+          <div className="mt-4 flex items-center justify-between border-t border-hairline pt-3 text-caption text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <Flame className="h-4 w-4 text-kesar" />
               <span className="font-semibold text-ink tabular-nums">{totals.streak}</span> day streak
@@ -190,60 +190,63 @@ export function TodayView({ firstName, initial, config, isStaff }: Props) {
 
       <div className="flex flex-col gap-3 px-4">
         <div className="mt-2 flex items-center justify-between gap-3 px-1">
-          <h2 className="text-[20px] font-bold">{day === 'today' ? 'Today’s Aahanik' : `Aahanik on ${fmt(dayDate, { weekday: 'long' })}`}</h2>
-          {/* A small, secondary way to fill in the day before. */}
-          {day === 'today' ? (
-            <button
-              type="button"
-              onClick={() => setDay('previous')}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-white px-3 text-[13px] font-medium text-ink-soft shadow-[0_1px_2px_rgba(31,25,21,0.06)]"
-            >
-              <History className="h-3.5 w-3.5" />
-              {prevLabel}
-              {prevLeft > 0 && <span className="rounded-full bg-kesar/10 px-1.5 text-[11px] font-semibold tabular-nums text-kesar-deep">{prevLeft} left</span>}
-            </button>
-          ) : (
+          <h2 className="text-heading font-display">{day === 'today' ? 'Today’s Aahanik' : `Aahanik on ${fmt(dayDate, { weekday: 'long' })}`}</h2>
+          {day === 'previous' && (
             <button
               type="button"
               onClick={() => setDay('today')}
-              className="inline-flex h-8 shrink-0 items-center rounded-full bg-ink px-3 text-[13px] font-medium text-white"
+              className="inline-flex h-8 shrink-0 items-center rounded-full bg-ink px-3 text-caption font-medium text-white"
             >
               Back to {todayLabel.toLowerCase()}
             </button>
           )}
         </div>
         {day === 'previous' && (
-          <p className="-mt-1 px-1 text-[13px] text-muted-foreground">
+          <p className="-mt-1 px-1 text-caption text-muted-foreground">
             Forgot something on {fmt(dayDate, { weekday: 'long', day: 'numeric', month: 'short' })}? Tick it here to keep your streak.
           </p>
         )}
 
         {/* Up next: small, scrollable chips; tap to tick. */}
         {upNext.length > 0 && (
+          <div>
+          <h3 className="mb-2 px-1 text-subhead">Up next</h3>
           <ul aria-label="Up next" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {upNext.map((a) => (
               <li key={a.id} className="shrink-0">
                 <button
                   type="button"
                   onClick={() => toggle(a.id)}
-                  className="flex h-11 items-center gap-2 rounded-full bg-white pl-2 pr-4 text-[14px] font-medium shadow-[0_1px_2px_rgba(31,25,21,0.06)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.96]"
+                  className="flex h-11 items-center gap-2 rounded-full bg-white pl-2 pr-4 text-body font-medium shadow-[0_1px_2px_rgba(31,25,21,0.06)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.96]"
                 >
                   <span className="h-6 w-6 rounded-full ring-1 ring-inset ring-[#d9d0c9]" aria-hidden />
                   {a.name}
-                  <span className="text-[12px] text-muted-foreground">{a.kind === 'bonus' ? 'Bonus' : SHORT[groupOf(a.group)]}</span>
+                  <span className="text-micro text-muted-foreground">{a.kind === 'bonus' ? 'Bonus' : SHORT[groupOf(a.group)]}</span>
                 </button>
               </li>
             ))}
           </ul>
+          </div>
         )}
 
         {sections(main)}
 
+        {/* Filling in the day before: a quiet link, only when something is open. */}
+        {day === 'today' && prevLeft > 0 && (
+          <button
+            type="button"
+            onClick={() => setDay('previous')}
+            className="self-center py-2 text-caption text-muted-foreground underline-offset-4 transition-colors hover:text-ink hover:underline"
+          >
+            Missed something {prevLabel === 'Yesterday' ? 'yesterday' : `on ${prevLabel}`}? Fill it in
+          </button>
+        )}
+
         {bonus.length > 0 && (
           <>
             <div className="mt-4 px-1">
-              <h2 className="text-[20px] font-bold">Bonus Rajipo</h2>
-              <p className="text-[13px] text-muted-foreground">Extra seva and smaran. Adds Rajipo, not part of your streak.</p>
+              <h2 className="text-heading font-display">Bonus Rajipo</h2>
+              <p className="text-caption text-muted-foreground">Extra seva and smaran. Adds Rajipo, not part of your streak.</p>
             </div>
             {sections(bonus)}
           </>

@@ -31,16 +31,16 @@ export function ModerationQueue({ initial, scope }: { initial: GunView[]; scope:
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Gun approvals</CardTitle>
-        <CardDescription>Pending Guns about people in {scope}. Approve to publish them to the feed.</CardDescription>
+        <CardTitle>ગુણ approvals</CardTitle>
+        <CardDescription>Pending ગુણ about people in {scope}. Approve to publish them to the feed.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {items.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">All caught up 🙏</p>
+          <p className="py-6 text-center text-caption text-muted-foreground">All caught up 🙏</p>
         ) : (
           items.map((g) => (
             <div key={g.id} className="flex flex-col gap-3 rounded-lg border border-border p-4">
-              <div className="flex flex-wrap items-center gap-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2 text-body">
                 <Link href={`/u/${g.author.username}`} className="font-medium hover:underline">
                   @{g.author.username}
                 </Link>
@@ -49,11 +49,11 @@ export function ModerationQueue({ initial, scope }: { initial: GunView[]; scope:
                   @{g.subject.username}
                 </Link>
                 <Badge variant="secondary">{g.kshetra}</Badge>
-                <span className="ml-auto text-xs text-muted-foreground">
+                <span className="ml-auto text-micro text-muted-foreground">
                   {formatDistanceToNowStrict(new Date(g.createdAt), { addSuffix: true })}
                 </span>
               </div>
-              <p className="whitespace-pre-wrap break-words text-sm">{g.body}</p>
+              <p className="whitespace-pre-wrap break-words text-body">{g.body}</p>
               {rejecting === g.id ? (
                 <div className="flex gap-2">
                   <Input

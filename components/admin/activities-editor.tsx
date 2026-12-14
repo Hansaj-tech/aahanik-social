@@ -83,7 +83,7 @@ function Form({ initial, onSave, onCancel, saving }: { initial: Draft; onSave: (
         <Input id="act-link" value={d.link} onChange={(e) => set('link', e.target.value)} placeholder="https://" className="h-11" />
       </div>
       {d.kind === 'bonus' && (
-        <label className="flex items-center gap-3 text-[15px]">
+        <label className="flex items-center gap-3 text-body">
           <Switch checked={d.oneTime} onCheckedChange={(v) => set('oneTime', v)} />
           One-time task (can be done once, not daily)
         </label>
@@ -98,7 +98,7 @@ function Form({ initial, onSave, onCancel, saving }: { initial: Draft; onSave: (
           <Input id="act-end" type="date" value={d.endDate ?? ''} onChange={(e) => set('endDate', e.target.value || null)} className="h-11" />
         </div>
       </div>
-      <label className="flex items-center gap-3 text-[15px]">
+      <label className="flex items-center gap-3 text-body">
         <Switch checked={d.active} onCheckedChange={(v) => set('active', v)} />
         Shown to everyone
       </label>
@@ -137,7 +137,7 @@ export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }
     const list = activities.filter((a) => a.kind === kind)
     return (
       <div>
-        <h3 className="mb-2 text-[18px] font-extrabold">{kind === 'main' ? 'Main Aahanik' : 'Bonus Rajipo'}</h3>
+        <h3 className="mb-2 text-subhead font-display">{kind === 'main' ? 'Main Aahanik' : 'Bonus Rajipo'}</h3>
         <ul className="divide-y divide-stone rounded-xl border border-stone">
           {list.map((a, i) =>
             editing === a.id ? (
@@ -148,7 +148,7 @@ export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }
               <li key={a.id} className={cn('flex items-center gap-2 px-3 py-2', !a.active && 'opacity-55')}>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{a.name}</p>
-                  <p className="truncate text-[13px] text-muted-foreground">
+                  <p className="truncate text-caption text-muted-foreground">
                     {GROUP_LABEL[(ACTIVITY_GROUPS as readonly string[]).includes(a.group) ? (a.group as ActivityGroup) : 'other']}, +{a.points}
                     {a.oneTime ? ', one-time' : ''}
                     {!a.active ? ', hidden' : ''}
@@ -175,7 +175,7 @@ export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }
   return (
     <section className="flex flex-col gap-5">
       <div>
-        <h2 className="text-[24px] font-extrabold">Tasks</h2>
+        <h2 className="text-heading font-display">Tasks</h2>
         <p className="mt-1 max-w-[60ch] text-muted-foreground">
           Main tasks fill the progress ring and count for the streak. Changing points affects new ticks only; past days keep what they earned.
         </p>

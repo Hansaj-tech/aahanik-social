@@ -54,15 +54,15 @@ export function ComposeGun({ preselected }: { preselected: PublicUser | null }) 
   return (
     <div className="flex flex-col">
       <section className="border-b border-stone px-4 py-4">
-        <label htmlFor="who" className="text-[15px] font-medium text-muted-foreground">
+        <label htmlFor="who" className="text-body font-medium text-muted-foreground">
           About
         </label>
         {subject ? (
           <div className="mt-2 flex items-center gap-3">
             <UserAvatar name={subject.displayName} src={subject.avatarUrl} className="h-12 w-12" />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-display text-[22px] font-extrabold leading-tight">{subject.displayName}</p>
-              <p className="truncate text-[14px] text-muted-foreground">
+              <p className="truncate font-display text-heading leading-tight">{subject.displayName}</p>
+              <p className="truncate text-caption text-muted-foreground">
                 @{subject.username}, {subject.kshetra}
               </p>
             </div>
@@ -78,7 +78,7 @@ export function ComposeGun({ preselected }: { preselected: PublicUser | null }) 
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search a friend by name or @username"
-              className="h-12 rounded-full border-stone pl-9 text-[16px]"
+              className="h-12 rounded-full border-stone pl-9 text-body"
               role="combobox"
               aria-expanded={results.length > 0}
               aria-controls={listId}
@@ -98,7 +98,7 @@ export function ComposeGun({ preselected }: { preselected: PublicUser | null }) 
             {(results.length > 0 || (searched && query)) && (
               <ul id={listId} role="listbox" className="absolute z-10 mt-2 w-full overflow-hidden rounded-2xl border border-stone bg-white shadow-[0_12px_32px_-12px_rgba(43,23,18,0.35)]">
                 {results.length === 0 ? (
-                  <li className="px-4 py-3 text-[15px] text-muted-foreground">No one matches “{query}”. Check the spelling, or ask them for their @username.</li>
+                  <li className="px-4 py-3 text-body text-muted-foreground">No one matches “{query}”. Check the spelling, or ask them for their @username.</li>
                 ) : (
                   results.map((u) => (
                     <li key={u.id} role="option" aria-selected={false}>
@@ -113,7 +113,7 @@ export function ComposeGun({ preselected }: { preselected: PublicUser | null }) 
                         <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-9 w-9" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">{u.displayName}</span>
-                          <span className="block truncate text-[14px] text-muted-foreground">
+                          <span className="block truncate text-caption text-muted-foreground">
                             @{u.username}, {u.kshetra}
                           </span>
                         </span>
@@ -138,18 +138,18 @@ export function ComposeGun({ preselected }: { preselected: PublicUser | null }) 
           maxLength={GUN_MAX}
           rows={8}
           placeholder={subject ? `What good quality did you notice in ${subject.displayName.split(' ')[0]}?` : 'What good quality did you notice?'}
-          className="w-full resize-none bg-transparent text-[19px] leading-[1.6] outline-none placeholder:text-muted-foreground/70"
+          className="w-full resize-none bg-transparent text-subhead leading-[1.6] outline-none placeholder:text-muted-foreground/70"
         />
-        <p className="max-w-[56ch] text-[15px] text-muted-foreground">
-          A good Gun says what they did, when it happened, and what it taught you.
+        <p className="max-w-[56ch] text-body text-muted-foreground">
+          A good ગુણ says what they did, when it happened, and what it taught you.
         </p>
       </section>
 
       <section className="mt-6 flex items-center gap-3 border-t border-stone px-4 py-3">
-        <p className={cn('flex-1 text-[14px]', tooShort ? 'text-kumkum' : 'text-muted-foreground')}>
+        <p className={cn('flex-1 text-body', tooShort ? 'text-kumkum' : 'text-muted-foreground')}>
           {tooShort ? `Write at least ${GUN_MIN} characters` : `${length} / ${GUN_MAX}. A Kshetra admin reviews it before it’s shown.`}
         </p>
-        <Button onClick={submit} disabled={!canSend} className="h-11 shrink-0 rounded-full px-5 text-[15px] font-semibold">
+        <Button onClick={submit} disabled={!canSend} className="h-11 shrink-0 rounded-full px-5 text-body font-semibold">
           {sending ? 'Sending…' : 'Send for approval'}
         </Button>
       </section>

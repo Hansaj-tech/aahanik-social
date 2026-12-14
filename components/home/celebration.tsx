@@ -19,9 +19,9 @@ export function Celebration({ total, streak, onClose }: { total: number; streak:
             <Check className="h-10 w-10 text-white" strokeWidth={2.5} />
           </ProgressRing>
         </div>
-        <h2 className="mt-4 text-[26px] font-extrabold">Aahanik complete</h2>
-        <p className="mt-1 text-[15px] text-white/70">All {total} done today. Jai Swaminarayan.</p>
-        <p className="mt-4 inline-flex items-center gap-1.5 text-[15px] text-white/80">
+        <h2 className="mt-4 text-title font-display">Aahanik complete</h2>
+        <p className="mt-1 text-body text-white/70">All {total} done today. Jai Swaminarayan.</p>
+        <p className="mt-4 inline-flex items-center gap-1.5 text-body text-white/80">
           <Flame className="h-4 w-4 text-kesar" />
           <span>
             <span className="font-semibold text-white">{streak}</span> day streak
@@ -31,7 +31,7 @@ export function Celebration({ total, streak, onClose }: { total: number; streak:
           type="button"
           onClick={onClose}
           autoFocus
-          className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-white text-[15px] font-semibold text-ink transition-transform duration-150 active:scale-[0.98]"
+          className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-white text-body font-semibold text-ink transition-transform duration-150 active:scale-[0.98]"
         >
           Continue
         </button>

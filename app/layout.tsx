@@ -27,8 +27,8 @@ const gujarati = Noto_Sans_Gujarati({
 })
 
 export const metadata: Metadata = {
-  title: 'Aahanik — Daily sadhana & Gun',
-  description: 'Track your daily Aahanik, and share the good qualities (Gun) you notice in your friends.',
+  title: 'Aahanik — Daily sadhana & ગુણ',
+  description: 'Track your daily Aahanik, and share the good qualities (ગુણ) you notice in your friends.',
   icons: {
     icon: [
       { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },
@@ -71,7 +71,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         },
         elements: {
           cardBox: 'shadow-none border border-stone',
-          headerTitle: 'font-display text-[22px] font-extrabold',
+          headerTitle: 'font-display text-heading ',
         },
       }}
     >

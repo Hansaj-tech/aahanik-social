@@ -17,8 +17,8 @@ export function BadgeStrip({ rajipo, stages }: { rajipo: number; stages: number[
   return (
     <section aria-label="Badges" className="mt-4 border-t border-hairline pt-4">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-[18px] font-extrabold">Badges</h2>
-        <span className="text-[13px] font-semibold tabular-nums text-muted-foreground">
+        <h2 className="text-subhead font-display">Badges</h2>
+        <span className="text-caption font-semibold tabular-nums text-muted-foreground">
           {Math.max(reached + 1, 0)}/{sorted.length}
         </span>
       </div>
@@ -38,7 +38,7 @@ export function BadgeStrip({ rajipo, stages }: { rajipo: number; stages: number[
               >
                 {earned || isNext ? <Award className="h-5 w-5" /> : <Lock className="h-4 w-4" />}
               </span>
-              <span className={cn('text-[11px]', earned ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{t.name}</span>
+              <span className={cn('text-micro', earned ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{t.name}</span>
             </li>
           )
         })}
@@ -46,14 +46,14 @@ export function BadgeStrip({ rajipo, stages }: { rajipo: number; stages: number[
       {nextIdx !== null ? (
         <>
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface" aria-hidden>
-            <div className="h-full origin-left rounded-full bg-gradient-to-r from-[#ff9a5c] to-kesar" style={{ transform: `scaleX(${pct})` }} />
+            <div className="h-full origin-left rounded-full bg-kesar" style={{ transform: `scaleX(${pct})` }} />
           </div>
-          <p className="mt-2 text-[13px] text-muted-foreground">
+          <p className="mt-2 text-caption text-muted-foreground">
             <span className="font-semibold text-foreground">{(target - rajipo).toLocaleString('en-IN')}</span> Rajipo to {tierAt(nextIdx).name}
           </p>
         </>
       ) : (
-        <p className="mt-3 text-[13px] text-muted-foreground">Every badge earned.</p>
+        <p className="mt-3 text-caption text-muted-foreground">Every badge earned.</p>
       )}
     </section>
   )

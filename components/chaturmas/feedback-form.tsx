@@ -44,7 +44,7 @@ export function FeedbackForm({ day, strings }: FeedbackFormProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">{strings.feedbackPrompt}</CardTitle>
+        <CardTitle className="text-body">{strings.feedbackPrompt}</CardTitle>
       </CardHeader>
       <CardContent>
         <Form {...form}>

@@ -112,13 +112,13 @@ export async function createGun(
     .where(eq(users.username, input.subjectUsername))
     .limit(1)
   if (!target) throw new GunError('Could not find that person')
-  if (target.id === actor.id) throw new GunError('A Gun is about someone else — pick a friend')
+  if (target.id === actor.id) throw new GunError('A ગુણ is about someone else — pick a friend')
 
   const [{ count }] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(guns)
     .where(and(eq(guns.authorId, actor.id), gte(guns.createdAt, sql`now() - interval '1 day'`)))
-  if (count >= DAILY_GUN_LIMIT) throw new GunError('You have shared many Guns today — please try again tomorrow')
+  if (count >= DAILY_GUN_LIMIT) throw new GunError('You have shared many ગુણ today — please try again tomorrow')
 
   const [row] = await db
     .insert(guns)
@@ -201,9 +201,9 @@ export async function reviewGun(actor: Actor, id: string, approve: boolean, reas
       .from(guns)
       .where(eq(guns.id, id))
       .for('update')
-    if (!g) throw new GunError('Gun not found')
+    if (!g) throw new GunError('ગુણ not found')
     if (!canModerate(actor, g.kshetra)) throw new GunError('Not authorized')
-    if (g.status !== 'pending') throw new GunError('This Gun was already reviewed')
+    if (g.status !== 'pending') throw new GunError('This ગુણ was already reviewed')
     await tx
       .update(guns)
       .set(
@@ -237,7 +237,7 @@ export async function setHidden(actor: Actor, id: string, hidden: boolean): Prom
 export async function togglePraise(actor: Actor, id: string, praise: boolean): Promise<{ praiseCount: number; praised: boolean }> {
   return db.transaction(async (tx) => {
     const [g] = await tx.select({ status: guns.status }).from(guns).where(eq(guns.id, id)).for('update')
-    if (!g || g.status !== 'approved') throw new GunError('This Gun is not available')
+    if (!g || g.status !== 'approved') throw new GunError('This ગુણ is not available')
     if (praise) {
       const inserted = await tx
         .insert(gunPraises)

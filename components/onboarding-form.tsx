@@ -42,7 +42,7 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
                 autoComplete="off"
                 autoCapitalize="none"
                 maxLength={20}
-                className="h-12 pl-7 pr-9 text-[16px]"
+                className="h-12 pl-7 pr-9 text-body"
                 required
               />
               {availability && (
@@ -51,14 +51,14 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
                 </span>
               )}
             </div>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-micro text-muted-foreground">
               {availability?.error ?? (availability?.available === false ? 'That username is taken' : 'Friends use this to find you and write about you.')}
             </p>
           </div>
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="displayName">Name</Label>
-            <Input id="displayName" name="displayName" defaultValue={suggestedName} maxLength={60} required className="h-12 text-[16px]" />
+            <Input id="displayName" name="displayName" defaultValue={suggestedName} maxLength={60} required className="h-12 text-body" />
           </div>
 
           <div className="flex flex-col gap-2">
@@ -66,7 +66,7 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
             <input type="hidden" name="kshetra" value={kshetra} />
             <input type="hidden" name="timezone" value={timezone} />
             <Select value={kshetra} onValueChange={setKshetra}>
-              <SelectTrigger id="kshetra" className="h-12 text-[16px]">
+              <SelectTrigger id="kshetra" className="h-12 text-body">
                 <SelectValue placeholder="Select your Kshetra" />
               </SelectTrigger>
               <SelectContent>
@@ -79,9 +79,9 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
             </Select>
           </div>
 
-          {state?.error && <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{state.error}</p>}
+          {state?.error && <p className="rounded-md bg-destructive/10 p-3 text-body text-destructive">{state.error}</p>}
 
-          <Button type="submit" className="h-12 rounded-full text-[16px] font-semibold" disabled={pending || !kshetra || availability?.available !== true}>
+          <Button type="submit" className="h-12 rounded-full text-body font-semibold" disabled={pending || !kshetra || availability?.available !== true}>
             {pending ? 'Creating your profile…' : 'Create profile'}
           </Button>
         </form>

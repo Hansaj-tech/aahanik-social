@@ -16,7 +16,7 @@ export function ReadingView({ reading, lang, strings }: ReadingViewProps) {
   return (
     <Card>
       <CardHeader className="border-b border-border bg-muted/50">
-        <CardTitle className="text-lg">{pick(reading.unitLabel, lang)}</CardTitle>
+        <CardTitle className="text-subhead">{pick(reading.unitLabel, lang)}</CardTitle>
         <CardDescription>Day {reading.day}</CardDescription>
       </CardHeader>
       <CardContent className="pt-6">
