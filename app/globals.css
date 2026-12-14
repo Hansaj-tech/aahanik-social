@@ -54,8 +54,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-dm-sans), var(--font-gujarati), system-ui, sans-serif;
-  --font-display: var(--font-raleway), var(--font-gujarati), system-ui, sans-serif;
+  --font-sans: var(--font-roboto), var(--font-gujarati), system-ui, sans-serif;
+  --font-display: var(--font-pt-sans), var(--font-gujarati), system-ui, sans-serif;
 
   /* The only type sizes in the app. */
   --text-display: 40px;
@@ -130,14 +130,12 @@
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
   }
-  /* Two fonts, fixed weights. Raleway 800 for headings, bold text and
-     .font-display; DM Sans 400/500/600 for everything else. Raleway
-     defaults to old-style figures, so force lining numerals. */
+  /* Two fonts, fixed weights. PT Sans 700 for headings, bold text and
+     .font-display; Roboto 400/500/600 for everything else. */
   h1, h2, h3, strong, b, .font-display {
     font-family: var(--font-display);
-    font-weight: 800;
-    font-variant-numeric: lining-nums;
-    letter-spacing: -0.015em;
+    font-weight: 700;
+    letter-spacing: -0.01em;
   }
   :focus-visible {
     outline: 2px solid var(--ink);

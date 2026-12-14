@@ -1,23 +1,23 @@
 import type { Metadata, Viewport } from 'next'
-import { DM_Sans, Noto_Sans_Gujarati, Raleway } from 'next/font/google'
+import { Noto_Sans_Gujarati, PT_Sans, Roboto } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { ClerkProvider } from '@clerk/nextjs'
 import { Toaster } from '@/components/ui/sonner'
 import './globals.css'
 
-// Raleway (heavy) for headings and bold text, DM Sans for everything else.
+// PT Sans (bold) for headings and bold text, Roboto for everything else.
 // Neither has Gujarati glyphs, so Noto Sans Gujarati sits behind both in the
-// stack for Chaturmas readings.
-const raleway = Raleway({
+// stack for ગુણ and Chaturmas readings.
+const ptSans = PT_Sans({
   subsets: ['latin'],
-  weight: ['500', '600', '700', '800'],
-  variable: '--font-raleway',
+  weight: ['700'],
+  variable: '--font-pt-sans',
 })
 
-const dmSans = DM_Sans({
+const roboto = Roboto({
   subsets: ['latin'],
   weight: ['400', '500', '600'],
-  variable: '--font-dm-sans',
+  variable: '--font-roboto',
 })
 
 const gujarati = Noto_Sans_Gujarati({
@@ -67,15 +67,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           colorMutedForeground: '#74625b',
           colorBackground: '#ffffff',
           borderRadius: '0.875rem',
-          fontFamily: 'var(--font-dm-sans), var(--font-gujarati), system-ui, sans-serif',
+          fontFamily: 'var(--font-roboto), var(--font-gujarati), system-ui, sans-serif',
         },
         elements: {
           cardBox: 'shadow-none border border-stone',
-          headerTitle: 'font-display text-heading ',
+          headerTitle: 'font-display text-heading',
         },
       }}
     >
-      <html lang="en" className={`${raleway.variable} ${dmSans.variable} ${gujarati.variable}`}>
+      <html lang="en" className={`${ptSans.variable} ${roboto.variable} ${gujarati.variable}`}>
         <body className="font-sans antialiased">
           {children}
           <Toaster position="top-center" />
