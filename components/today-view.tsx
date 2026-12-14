@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Check, Flame, Gem, History, ShieldCheck } from 'lucide-react'
+import { Flame, History, ShieldCheck } from 'lucide-react'
 import { UserButton } from '@clerk/nextjs'
 import { toast } from 'sonner'
 import { ProgressRing } from '@/components/progress-ring'
@@ -116,7 +116,7 @@ export function TodayView({ firstName, initial, config, isStaff }: Props) {
   }
 
   // Up next: the first unfinished tasks of the day, main ones first.
-  const upNext = [...main, ...bonus].filter((a) => !done.has(a.id)).slice(0, 3)
+  const upNext = [...main, ...bonus].filter((a) => !done.has(a.id)).slice(0, 8)
   const guru = config.guruImages?.[0] ?? '/mahant-swami.png'
   const dayDate = day === 'today' ? initial.date : initial.previous.date
   const todayLabel = initial.isYesterday ? 'Yesterday' : 'Today'
@@ -162,96 +162,85 @@ export function TodayView({ firstName, initial, config, isStaff }: Props) {
           </span>
         </div>
 
-        {/* Today or the day before (to save a streak). */}
-        <div role="tablist" aria-label="Which day" className="mx-auto mt-5 grid max-w-xs grid-cols-2 rounded-full bg-white/60 p-1 backdrop-blur">
-          {(
-            [
-              { id: 'today', label: todayLabel, badge: null },
-              { id: 'previous', label: prevLabel, badge: prevLeft > 0 ? prevLeft : null },
-            ] as const
-          ).map((t) => (
+        {/* The main card: today's progress and today's Rajipo, once. */}
+        <section aria-label="Today’s progress" className="mt-5 rounded-[28px] bg-white p-5 shadow-[0_1px_2px_rgba(31,25,21,0.05),0_12px_32px_-20px_rgba(31,25,21,0.35)]">
+          <div className="flex items-center gap-5">
+            <ProgressRing value={main.length ? count / main.length : 0} size={112} stroke={11} track="var(--surface)">
+              <span className="text-center leading-none">
+                <span className="block text-[26px] font-semibold tabular-nums">{count}</span>
+                <span className="text-[12px] text-muted-foreground">of {main.length}</span>
+              </span>
+            </ProgressRing>
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] text-muted-foreground">{day === 'today' ? 'Today’s progress' : `Progress on ${fmt(dayDate, { weekday: 'long' })}`}</p>
+              <p className="mt-1 flex items-baseline gap-1.5">
+                <span className="text-[44px] font-medium leading-none tracking-[-0.03em] tabular-nums">{pointsBy[day]}</span>
+                <span className="text-[15px] text-muted-foreground">Rajipo</span>
+              </p>
+              <p className="mt-2 text-[14px] text-muted-foreground">
+                {count === main.length ? 'All Aahanik done' : `${main.length - count} Aahanik left`}
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 flex items-center justify-between border-t border-hairline pt-3 text-[13px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <Flame className="h-4 w-4 text-kesar" />
+              <span className="font-semibold text-ink tabular-nums">{totals.streak}</span> day streak
+            </span>
+            <span>Saves as you tap</span>
+          </div>
+        </section>
+      </section>
+
+      <div className="flex flex-col gap-3 px-4">
+        <div className="mt-2 flex items-center justify-between gap-3 px-1">
+          <h2 className="text-[20px] font-bold">{day === 'today' ? 'Today’s Aahanik' : `Aahanik on ${fmt(dayDate, { weekday: 'long' })}`}</h2>
+          {/* A small, secondary way to fill in the day before. */}
+          {day === 'today' ? (
             <button
-              key={t.id}
-              role="tab"
-              aria-selected={day === t.id}
-              onClick={() => setDay(t.id)}
-              className={cn(
-                'flex h-9 items-center justify-center gap-1.5 rounded-full text-[14px] font-medium transition-[background-color,color,box-shadow] duration-200 ease-[var(--ease-out)]',
-                day === t.id ? 'bg-white text-ink shadow-[0_1px_3px_rgba(31,25,21,0.12)]' : 'text-ink/60',
-              )}
+              type="button"
+              onClick={() => setDay('previous')}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-white px-3 text-[13px] font-medium text-ink-soft shadow-[0_1px_2px_rgba(31,25,21,0.06)]"
             >
-              {t.label}
-              {t.badge !== null && <span className="rounded-full bg-kesar px-1.5 text-[11px] font-semibold tabular-nums text-white">{t.badge} left</span>}
+              <History className="h-3.5 w-3.5" />
+              {prevLabel}
+              {prevLeft > 0 && <span className="rounded-full bg-kesar/10 px-1.5 text-[11px] font-semibold tabular-nums text-kesar-deep">{prevLeft} left</span>}
             </button>
-          ))}
+          ) : (
+            <button
+              type="button"
+              onClick={() => setDay('today')}
+              className="inline-flex h-8 shrink-0 items-center rounded-full bg-ink px-3 text-[13px] font-medium text-white"
+            >
+              Back to {todayLabel.toLowerCase()}
+            </button>
+          )}
         </div>
+        {day === 'previous' && (
+          <p className="-mt-1 px-1 text-[13px] text-muted-foreground">
+            Forgot something on {fmt(dayDate, { weekday: 'long', day: 'numeric', month: 'short' })}? Tick it here to keep your streak.
+          </p>
+        )}
 
-        {/* Today's Rajipo, large, in the centre. */}
-        <div className="mt-6 text-center">
-          <p className="text-[96px] font-medium leading-[0.9] tracking-[-0.05em] tabular-nums">{pointsBy[day]}</p>
-          <p className="mt-2 text-[15px] text-ink/60">{day === 'today' ? 'Rajipo today' : `Rajipo on ${fmt(dayDate, { weekday: 'long' })}`}</p>
-        </div>
-
-        {/* Up next: the next unfinished tasks, tick them from here. */}
-        {upNext.length > 0 ? (
-          <ul aria-label="Up next" className="mt-6 grid grid-cols-3 gap-2">
+        {/* Up next: small, scrollable chips; tap to tick. */}
+        {upNext.length > 0 && (
+          <ul aria-label="Up next" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {upNext.map((a) => (
-              <li key={a.id}>
+              <li key={a.id} className="shrink-0">
                 <button
                   type="button"
                   onClick={() => toggle(a.id)}
-                  className="flex h-full min-h-[104px] w-full flex-col items-center justify-between gap-2 rounded-[20px] bg-white/55 px-2 py-3 text-center ring-1 ring-white/70 backdrop-blur-md transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.96]"
+                  className="flex h-11 items-center gap-2 rounded-full bg-white pl-2 pr-4 text-[14px] font-medium shadow-[0_1px_2px_rgba(31,25,21,0.06)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.96]"
                 >
-                  <span className="text-[12px] text-ink/55">{a.kind === 'bonus' ? 'Bonus' : SHORT[groupOf(a.group)]}</span>
-                  <span className="text-[15px] font-semibold leading-tight">{a.name}</span>
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white ring-1 ring-[#d9d0c9]" aria-hidden />
+                  <span className="h-6 w-6 rounded-full ring-1 ring-inset ring-[#d9d0c9]" aria-hidden />
+                  {a.name}
+                  <span className="text-[12px] text-muted-foreground">{a.kind === 'bonus' ? 'Bonus' : SHORT[groupOf(a.group)]}</span>
                 </button>
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="mt-6 flex items-center justify-center gap-2 rounded-[20px] bg-white/55 px-4 py-4 text-[15px] ring-1 ring-white/70 backdrop-blur-md">
-            <Check className="h-4 w-4 text-kesar" strokeWidth={3} />
-            Everything is done for {day === 'today' ? 'today' : 'this day'}.
-          </p>
         )}
-        <p className="mt-2 text-center text-[12px] text-ink/50">Up next. Tap a card when it’s done; it saves straight away.</p>
 
-        {day === 'previous' && (
-          <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[13px] text-ink/60">
-            <History className="h-3.5 w-3.5" />
-            Filling in {fmt(dayDate, { weekday: 'long', day: 'numeric', month: 'short' })} to keep your streak.
-          </p>
-        )}
-      </section>
-
-      <div className="flex flex-col gap-3 px-4">
-        {/* Today's progress: the ring lives in a card. */}
-        <section aria-label="Progress" className="flex items-center gap-4 rounded-[24px] bg-white p-4 shadow-[0_1px_2px_rgba(31,25,21,0.05)]">
-          <ProgressRing value={main.length ? count / main.length : 0} size={76} stroke={8} track="var(--surface)">
-            <span className="text-[15px] font-semibold tabular-nums">
-              {main.length ? Math.round((count / main.length) * 100) : 0}%
-            </span>
-          </ProgressRing>
-          <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-semibold">{day === 'today' ? 'Today’s progress' : 'Progress that day'}</p>
-            <p className="text-[14px] text-muted-foreground">
-              <span className="font-semibold text-ink">{count}</span> of {main.length} Aahanik done
-            </p>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                <Flame className="h-3.5 w-3.5 text-kesar" />
-                <span className="font-semibold text-ink tabular-nums">{totals.streak}</span> day streak
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Gem className="h-3.5 w-3.5" />
-                <span className="font-semibold text-ink tabular-nums">{totals.rajipo.toLocaleString('en-IN')}</span> total
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <h2 className="mt-3 px-1 text-[20px] font-bold">{day === 'today' ? 'Today’s Aahanik' : `Aahanik on ${fmt(dayDate, { weekday: 'long' })}`}</h2>
         {sections(main)}
 
         {bonus.length > 0 && (
