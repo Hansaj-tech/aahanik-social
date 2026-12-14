@@ -1,10 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import Image from 'next/image'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Flame, ShieldCheck } from 'lucide-react'
+import { Flame } from 'lucide-react'
 import { toast } from 'sonner'
 import { ProgressRing } from '@/components/progress-ring'
 import { SectionCard } from '@/components/home/section-card'
@@ -19,29 +17,22 @@ import { cn } from '@/lib/utils'
 type Day = 'today' | 'previous'
 
 interface Props {
-  firstName: string
   initial: TrackerState
   config: AppConfigData
-  isStaff: boolean
 }
 
 const SHORT: Record<ActivityGroup, string> = { aarti: 'Aarti', mansi: 'Mansi', vanchan: 'Vanchan', pooja: 'Pooja', other: 'Seva' }
 const groupOf = (g: string): ActivityGroup => ((ACTIVITY_GROUPS as readonly string[]).includes(g) ? (g as ActivityGroup) : 'other')
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', o)
 
-function greeting(): string {
-  const h = new Date().getHours()
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
-}
 
-export function TodayView({ firstName, initial, config, isStaff }: Props) {
+export function TodayView({ initial, config }: Props) {
   const router = useRouter()
   const [day, setDay] = useState<Day>('today')
   const [doneBy, setDoneBy] = useState(() => ({ today: new Set(initial.done), previous: new Set(initial.previous.done) }))
   const [pointsBy, setPointsBy] = useState({ today: initial.todayPoints, previous: initial.previous.points })
   const [totals, setTotals] = useState({ rajipo: initial.rajipo, streak: initial.streak })
   const [celebrate, setCelebrate] = useState(false)
-  const [hello, setHello] = useState('Jai Swaminarayan')
   const inFlight = useRef(new Set<string>())
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -54,7 +45,6 @@ export function TodayView({ firstName, initial, config, isStaff }: Props) {
     setTotals({ rajipo: initial.rajipo, streak: initial.streak })
   }
   useEffect(() => {
-    setHello(greeting()) // local time only exists in the browser
     return () => {
       if (refreshTimer.current) clearTimeout(refreshTimer.current)
     }
@@ -116,7 +106,6 @@ export function TodayView({ firstName, initial, config, isStaff }: Props) {
 
   // Up next: the first unfinished tasks of the day, main ones first.
   const upNext = [...main, ...bonus].filter((a) => !done.has(a.id)).slice(0, 8)
-  const guru = config.guruImages?.[0] ?? '/mahant-swami.png'
   const dayDate = day === 'today' ? initial.date : initial.previous.date
   const todayLabel = initial.isYesterday ? 'Yesterday' : 'Today'
   const prevLabel = initial.isYesterday ? fmt(initial.previous.date, { weekday: 'short', day: 'numeric' }) : 'Yesterday'
@@ -142,24 +131,9 @@ export function TodayView({ firstName, initial, config, isStaff }: Props) {
 
   return (
     <div className="pb-6">
-      <section className="px-4 pb-5 pt-[calc(env(safe-area-inset-top)+16px)] sm:pt-6">
-        <div className="flex items-center gap-3">
-          <Image src={guru} alt="Mahant Swami Maharaj" width={44} height={44} unoptimized className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-white" priority />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-body font-medium">
-              {hello}, {firstName}
-            </p>
-            <p className="text-caption text-ink/55">{fmt(initial.date, { weekday: 'long', day: 'numeric', month: 'short' })}</p>
-          </div>
-          {isStaff && (
-            <Link href="/admin" aria-label="Admin" className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink-soft shadow-[0_1px_2px_rgba(31,25,21,0.06)] sm:hidden">
-              <ShieldCheck className="h-[18px] w-[18px]" />
-            </Link>
-          )}
-        </div>
-
+      <section className="px-4 pb-5 pt-4">
         {/* The main card: today's progress and today's Rajipo, once. */}
-        <section aria-label="Today’s progress" className="mt-5 rounded-[28px] bg-white p-5 shadow-[0_1px_2px_rgba(31,25,21,0.05),0_12px_32px_-20px_rgba(31,25,21,0.35)]">
+        <section aria-label="Today’s progress" className="rounded-[28px] bg-white p-5 shadow-[0_1px_2px_rgba(31,25,21,0.05),0_12px_32px_-20px_rgba(31,25,21,0.35)]">
           <div className="flex items-center gap-5">
             <ProgressRing value={main.length ? count / main.length : 0} size={112} stroke={11} track="var(--surface)">
               <span className="text-center leading-none">

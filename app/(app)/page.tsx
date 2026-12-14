@@ -17,10 +17,8 @@ export default async function HomePage() {
   return (
     <>
       <TodayView
-        firstName={me.displayName.split(' ')[0]}
         initial={tracker}
         config={config}
-        isStaff={me.role !== 'member'}
       />
       {chaturmas && chaturmasDay && (
         <Link href="/chaturmas" className="mx-4 mb-8 flex items-center gap-3 rounded-[24px] bg-white px-4 py-4 shadow-[0_1px_2px_rgba(31,25,21,0.05)]">

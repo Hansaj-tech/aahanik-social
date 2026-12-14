@@ -26,12 +26,8 @@ export function AppShell({ username, displayName, avatarUrl, isStaff, children }
 
   return (
     <div className="min-h-dvh bg-surface pb-[calc(64px+env(safe-area-inset-bottom))] sm:pb-0">
-      {/* Home has its own greeting row on phones, so the bar is hidden there. */}
       <header
-        className={cn(
-          'sticky top-0 z-40 border-b border-hairline bg-white/90 pt-[env(safe-area-inset-top)] text-ink backdrop-blur-md',
-          pathname === '/' && 'hidden sm:block',
-        )}
+        className="sticky top-0 z-40 border-b border-hairline bg-white/90 pt-[env(safe-area-inset-top)] text-ink backdrop-blur-md"
       >
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between gap-3 px-4">
           <Link href="/" className="flex items-center gap-2">
