@@ -138,7 +138,11 @@ export default async function ProfilePage({
           )}
         </div>
       ) : (
-        guns.map((g) => <GunCard key={g.id} gun={g} viewerUsername={me.username} />)
+        <div className="flex flex-col gap-3 p-4">
+          {guns.map((g) => (
+            <GunCard key={g.id} gun={g} viewerUsername={me.username} />
+          ))}
+        </div>
       )}
     </>
   )

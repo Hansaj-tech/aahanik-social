@@ -14,11 +14,13 @@ export default async function GunPage({ params }: { params: Promise<{ id: string
   if (!gun) notFound()
   return (
     <>
-      <Link href="/feed" className="flex h-12 items-center gap-1 border-b border-stone px-3 text-[15px] text-muted-foreground hover:text-foreground">
+      <Link href="/feed" className="flex h-12 items-center gap-1 border-b border-hairline px-3 text-[15px] text-muted-foreground hover:text-foreground">
         <ChevronLeft className="h-5 w-5" />
         Feed
       </Link>
-      <GunCard gun={gun} viewerUsername={me.username} />
+      <div className="p-4">
+        <GunCard gun={gun} viewerUsername={me.username} />
+      </div>
     </>
   )
 }

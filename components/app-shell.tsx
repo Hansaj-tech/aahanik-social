@@ -26,7 +26,7 @@ export function AppShell({ username, displayName, avatarUrl, isStaff, children }
   ]
 
   return (
-    <div className="min-h-dvh bg-surface pb-[calc(92px+env(safe-area-inset-bottom))] sm:pb-0">
+    <div className="min-h-dvh bg-surface pb-[calc(64px+env(safe-area-inset-bottom))] sm:pb-0">
       {/* Home has its own greeting row on phones, so the bar is hidden there. */}
       <header
         className={cn(
@@ -80,30 +80,33 @@ export function AppShell({ username, displayName, avatarUrl, isStaff, children }
 
       <main className="mx-auto max-w-2xl">{children}</main>
 
-      {/* Floating pill tab bar */}
+      {/* Tab bar, docked to the bottom edge */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-40 rounded-full bg-white/95 p-1.5 shadow-[0_12px_32px_-12px_rgba(31,25,21,0.3)] ring-1 ring-hairline backdrop-blur-md sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-5">
+        <div className="mx-auto grid h-16 max-w-md grid-cols-5">
           {tabs.map((t) => (
             <Link
               key={t.href}
               href={t.href}
               aria-current={t.active ? 'page' : undefined}
+              aria-label={t.primary ? t.label : undefined}
               className={cn(
-                'flex h-[54px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium transition-colors duration-150',
-                t.active ? 'bg-surface text-ink' : 'text-muted-foreground',
+                'flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-[color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.94]',
+                t.active ? 'text-ink' : 'text-muted-foreground',
               )}
             >
               {t.primary ? (
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-white">
-                  <t.icon className="h-4 w-4" />
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink text-white">
+                  <t.icon className="h-[18px] w-[18px]" />
                 </span>
               ) : (
-                <t.icon className="h-[21px] w-[21px]" strokeWidth={t.active ? 2.3 : 1.8} />
+                <>
+                  <t.icon className="h-[22px] w-[22px]" strokeWidth={t.active ? 2.3 : 1.8} />
+                  {t.label}
+                </>
               )}
-              {!t.primary && t.label}
             </Link>
           ))}
         </div>
