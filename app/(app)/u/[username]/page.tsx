@@ -31,7 +31,7 @@ export default async function ProfilePage({
 
   return (
     <>
-      <div className="h-20 bg-kesar" aria-hidden />
+      <div className="h-20 bg-ink" aria-hidden />
       <section className="px-4">
         <div className="-mt-11 flex items-end justify-between gap-3">
           <UserAvatar name={profile.displayName} src={profile.avatarUrl} className="h-[88px] w-[88px] text-2xl ring-4 ring-white" />
@@ -92,7 +92,7 @@ export default async function ProfilePage({
             )}
           >
             {t === 'received' ? `About ${isMe ? 'you' : first}` : `Written by ${isMe ? 'you' : first}`}
-            {tab === t && <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-t bg-kesar" />}
+            {tab === t && <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-t bg-ink" />}
           </Link>
         ))}
       </nav>

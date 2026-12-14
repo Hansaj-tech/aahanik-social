@@ -74,7 +74,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
           <div className="flex items-baseline gap-2">
             <Link
               href={`/u/${gun.subject.username}`}
-              className="truncate font-display text-[20px] font-extrabold leading-tight text-foreground hover:text-kesar-deep"
+              className="truncate font-display text-[20px] font-extrabold leading-tight text-foreground hover:underline"
             >
               {gun.subject.displayName}
             </Link>
@@ -103,7 +103,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
       </Link>
 
       {STATUS_NOTE[status] && (
-        <p className="mt-3 rounded-lg bg-genda-soft px-3 py-2 text-[14px] text-foreground">
+        <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-[14px] text-foreground">
           {STATUS_NOTE[status]}
           {status === 'rejected' && gun.rejectReason ? ` Reason: ${gun.rejectReason}` : ''}
         </p>

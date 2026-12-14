@@ -40,9 +40,8 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  // One colour on purpose: the app has a single (light) theme and the status
-  // bar should match the kesar header.
-  themeColor: '#e2561b',
+  // One colour on purpose: the app has a single (light) theme and a white header.
+  themeColor: '#ffffff',
   width: 'device-width',
   initialScale: 1,
   // Lets env(safe-area-inset-*) work (notch, home indicator); never disable zoom.
@@ -63,8 +62,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       }}
       appearance={{
         variables: {
-          colorPrimary: '#e2561b',
-          colorForeground: '#2b1712',
+          colorPrimary: '#1f1915',
+          colorForeground: '#1f1915',
           colorMutedForeground: '#74625b',
           colorBackground: '#ffffff',
           borderRadius: '0.875rem',

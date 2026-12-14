@@ -39,8 +39,8 @@ export function AnnouncementBanner({ announcements }: { announcements: Announcem
       <AnimatePresence initial={false}>
         {visible.map((a) => (
           <motion.div key={a.id} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
-            <div className="flex items-start gap-3 border-b border-stone bg-genda-soft px-4 py-3">
-              <Megaphone className="mt-0.5 h-5 w-5 shrink-0 text-kesar-deep" />
+            <div className="flex items-start gap-3 border-b border-hairline bg-surface px-4 py-3">
+              <Megaphone className="mt-0.5 h-5 w-5 shrink-0 text-ink-soft" />
               <p className="flex-1 whitespace-pre-wrap text-[15px]">{a.message}</p>
               <Button variant="ghost" size="icon-sm" className="-mr-1 shrink-0" onClick={() => dismiss(a.id)} aria-label="Dismiss announcement">
                 <X className="h-4 w-4" />

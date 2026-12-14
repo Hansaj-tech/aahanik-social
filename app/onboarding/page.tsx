@@ -16,7 +16,6 @@ export default async function OnboardingPage() {
 
   return (
     <div className="min-h-dvh bg-white">
-      <div className="h-3 bg-kesar" aria-hidden />
       <div className="mx-auto max-w-md px-4 py-10">
         <h1 className="text-[40px] font-extrabold">Jai Swaminarayan</h1>
         <p className="mt-2 text-[17px] text-muted-foreground">Choose how friends will find you. You can change this later.</p>

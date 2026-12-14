@@ -11,13 +11,8 @@ import { cn } from '@/lib/utils'
 
 function Row({ r }: { r: LeaderRow }) {
   return (
-    <li className={cn('flex items-center gap-3 rounded-2xl px-2 py-2', r.isMe && 'bg-genda-soft')}>
-      <span
-        className={cn(
-          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-display text-[15px] font-extrabold tabular-nums',
-          r.rank === 1 ? 'bg-[#d4a20b] text-white' : r.rank === 2 ? 'bg-[#8a96a8] text-white' : r.rank === 3 ? 'bg-[#b06a1f] text-white' : 'text-muted-foreground',
-        )}
-      >
+    <li className={cn('flex items-center gap-3 rounded-xl px-2 py-2', r.isMe && 'bg-surface')}>
+      <span className={cn('w-6 shrink-0 text-center font-display text-[16px] font-extrabold tabular-nums', r.rank <= 3 ? 'text-ink' : 'text-muted-foreground')}>
         {r.rank}
       </span>
       <Link href={`/u/${r.username}`} className="flex min-w-0 flex-1 items-center gap-3">
@@ -28,7 +23,7 @@ function Row({ r }: { r: LeaderRow }) {
             <span>{r.tasks} tasks</span>
             {r.streak > 0 && (
               <span className="inline-flex items-center gap-0.5">
-                <Flame className="h-3 w-3 fill-genda text-genda" />
+                <Flame className="h-3 w-3" />
                 {r.streak}
               </span>
             )}
@@ -36,7 +31,7 @@ function Row({ r }: { r: LeaderRow }) {
         </span>
       </Link>
       <span className="text-right">
-        <strong className="block font-extrabold tabular-nums">{r.points.toLocaleString('en-IN')}</strong>
+        <span className="block font-semibold tabular-nums">{r.points.toLocaleString('en-IN')}</span>
         <span className="text-[12px] text-muted-foreground">Rajipo</span>
       </span>
     </li>
@@ -49,12 +44,12 @@ export function Leaderboard({ data, kshetraChoices }: { data: LeaderboardView; k
   const view = data[mode]
 
   return (
-    <section aria-label="Leaderboard" className="mx-4 mb-6 mt-2 rounded-3xl border-2 border-b-[5px] border-stone p-3">
+    <section aria-label="Leaderboard" className="mx-4 mb-8 rounded-2xl border border-hairline p-3">
       <div className="flex flex-wrap items-center gap-2 px-1 pt-1">
-        <h2 className="mr-auto text-[22px] font-extrabold">{data.kshetra} leaderboard</h2>
+        <h2 className="mr-auto text-[20px] font-extrabold">{data.kshetra} leaderboard</h2>
         {kshetraChoices.length > 1 && (
           <Select value={data.kshetra} onValueChange={(k) => router.push(`/?lb=${encodeURIComponent(k)}`, { scroll: false })}>
-            <SelectTrigger aria-label="Kshetra" className="h-9 w-auto gap-1 rounded-full border-stone text-[14px]">
+            <SelectTrigger aria-label="Kshetra" className="h-9 w-auto gap-1 rounded-full border-hairline text-[14px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

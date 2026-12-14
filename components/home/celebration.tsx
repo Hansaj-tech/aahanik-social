@@ -3,41 +3,33 @@
 import { Flame } from 'lucide-react'
 import { Mala } from '@/components/mala'
 
-// Fixed petal directions so server and client agree and the burst looks even.
-const PETALS = Array.from({ length: 18 }, (_, i) => {
-  const a = (i / 18) * Math.PI * 2
-  const r = 120 + (i % 3) * 40
-  return { dx: `${Math.round(Math.cos(a) * r)}px`, dy: `${Math.round(Math.sin(a) * r)}px`, rot: `${(i * 47) % 360}deg`, delay: `${(i % 4) * 40}ms` }
-})
-
-/** The one celebration moment: all main tasks done for the day. */
+/** Shown once, when the last main task of the day is ticked. */
 export function Celebration({ total, streak, onClose }: { total: number; streak: number; onClose: () => void }) {
   return (
-    <div role="dialog" aria-modal="true" aria-label="Today’s Aahanik is complete" className="fixed inset-0 z-50 flex items-center justify-center bg-[#2b1712]/55 px-6" onClick={onClose}>
-      {PETALS.map((p, i) => (
-        <span
-          key={i}
-          className="petal"
-          style={{ ['--dx' as string]: p.dx, ['--dy' as string]: p.dy, ['--rot' as string]: p.rot, animationDelay: p.delay }}
-          aria-hidden
-        />
-      ))}
-      <div className="celebrate-card w-full max-w-sm rounded-3xl border-2 border-b-[6px] border-[#d98a0a] bg-white px-6 pb-6 pt-5 text-center" onClick={(e) => e.stopPropagation()}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Today’s Aahanik is complete"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
+      onClick={onClose}
+    >
+      <div className="celebrate-card w-full max-w-sm rounded-3xl bg-ink px-6 pb-6 pt-6 text-center text-white" onClick={(e) => e.stopPropagation()}>
         <div className="flex justify-center">
-          <Mala done={Array.from({ length: total }, () => true)} size={150} />
+          <Mala done={Array.from({ length: total }, () => true)} size={132} tone="ink" />
         </div>
-        <h2 className="mt-1 text-[30px] font-extrabold">Aahanik complete</h2>
-        <p className="mt-1 text-[16px] text-muted-foreground">All {total} done today. Jai Swaminarayan!</p>
-        <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-genda-soft px-4 py-2 font-display text-[18px] font-extrabold">
-          <Flame className="h-5 w-5 fill-genda text-[#e8900c]" />
-          {streak}-day streak
+        <h2 className="mt-2 text-[26px] font-extrabold">Aahanik complete</h2>
+        <p className="mt-1 text-[15px] text-white/70">All {total} done today. Jai Swaminarayan.</p>
+        <p className="mt-4 inline-flex items-center gap-1.5 text-[15px] text-white/80">
+          <Flame className="h-4 w-4 text-kesar" />
+          <span>
+            <span className="font-semibold text-white">{streak}</span> day streak
+          </span>
         </p>
         <button
           type="button"
           onClick={onClose}
           autoFocus
-          style={{ ['--lip' as string]: 'var(--kesar-deep)' }}
-          className="press mt-5 flex h-12 w-full items-center justify-center rounded-2xl bg-kesar text-[16px] font-semibold text-white"
+          className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-white text-[15px] font-semibold text-ink transition-transform duration-150 active:scale-[0.98]"
         >
           Continue
         </button>

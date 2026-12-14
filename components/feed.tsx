@@ -88,7 +88,7 @@ export function Feed({ sort, range, kshetra, initial, initialHasMore, viewerUser
               )}
             >
               {s.label}
-              {sort === s.id && <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-t bg-kesar" />}
+              {sort === s.id && <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-t bg-ink" />}
             </button>
           ))}
         </div>

@@ -12,26 +12,31 @@
   --genda-soft: #fdebc8;
   --rudraksha: #2b1712;
   --stone: #e9e2dd;
+  /* 60-30-10: white + surface (60), ink (30), kesar (10). */
+  --ink: #1f1915;
+  --ink-soft: #3a322d;
+  --surface: #f5f3f1;
+  --hairline: #ebe6e2;
 
   --background: #ffffff;
-  --foreground: var(--rudraksha);
+  --foreground: var(--ink);
   --card: #ffffff;
   --card-foreground: var(--rudraksha);
   --popover: #ffffff;
   --popover-foreground: var(--rudraksha);
-  --primary: var(--kesar);
+  --primary: var(--ink);
   --primary-foreground: #ffffff;
-  --secondary: #f6f1ee;
+  --secondary: var(--surface);
   --secondary-foreground: var(--rudraksha);
-  --muted: #f6f1ee;
-  --muted-foreground: #74625b;
+  --muted: var(--surface);
+  --muted-foreground: #776b64;
   --accent: var(--genda-soft);
   --accent-foreground: var(--rudraksha);
   --destructive: var(--kumkum);
   --destructive-foreground: #ffffff;
-  --border: var(--stone);
+  --border: var(--hairline);
   --input: #ddd3cd;
-  --ring: var(--kesar);
+  --ring: var(--ink);
   --chart-1: var(--kesar);
   --chart-2: var(--genda);
   --chart-3: var(--kumkum);
@@ -40,7 +45,7 @@
   --radius: 0.875rem;
   --sidebar: #ffffff;
   --sidebar-foreground: var(--rudraksha);
-  --sidebar-primary: var(--kesar);
+  --sidebar-primary: var(--ink);
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #f6f1ee;
   --sidebar-accent-foreground: var(--rudraksha);
@@ -57,6 +62,10 @@
   --color-genda: var(--genda);
   --color-genda-soft: var(--genda-soft);
   --color-stone: var(--stone);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-surface: var(--surface);
+  --color-hairline: var(--hairline);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -120,7 +129,7 @@
     font-weight: 800;
   }
   :focus-visible {
-    outline: 2px solid var(--kesar);
+    outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
 }
@@ -155,7 +164,6 @@ button, [role='button'], [role='tab'] {
 /* Reduced motion: keep fades, drop movement. */
 @media (prefers-reduced-motion: reduce) {
   .press:active { transform: none; }
-  .petal { display: none; }
   .celebrate-card { animation: celebrate-fade 200ms ease-out; }
 }
 @keyframes celebrate-fade {
@@ -164,22 +172,6 @@ button, [role='button'], [role='tab'] {
 
 
 
-/* Day complete: marigold petals burst out from the centre */
-.petal {
-  position: absolute;
-  left: 50%;
-  top: 42%;
-  width: 14px;
-  height: 22px;
-  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
-  background: radial-gradient(circle at 35% 30%, #ffd27a, #e8900c);
-  animation: petal 1400ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
-}
-@keyframes petal {
-  0% { opacity: 0; transform: translate(-50%, -50%) rotate(0) scale(0.4); }
-  15% { opacity: 1; }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(1); }
-}
 .celebrate-card {
   animation: celebrate-card 300ms var(--ease-out);
 }
