@@ -9,7 +9,7 @@ export class UserError extends Error {
 export type Result<T = undefined> = { ok: true; data: T } | { ok: false; error: string }
 
 /** Errors whose message is safe to show the user. Anything else is logged and genericized. */
-const SAFE = new Set(['AuthError', 'GunError', 'DailyError', 'UserError'])
+const SAFE = new Set(['AuthError', 'GunError', 'TrackerError', 'UserError'])
 
 export async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
   try {

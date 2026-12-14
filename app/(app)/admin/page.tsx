@@ -10,16 +10,22 @@ import { Button } from '@/components/ui/button'
 import { ModerationQueue } from '@/components/admin/moderation-queue'
 import { NotificationComposer } from '@/components/admin/notification-composer'
 import { RoleManager } from '@/components/admin/role-manager'
+import { ActivitiesEditor } from '@/components/admin/activities-editor'
+import { ContentEditor } from '@/components/admin/content-editor'
+import { listActivities } from '@/lib/dal/tracker'
+import { getConfig } from '@/lib/dal/config'
 
 export default async function AdminPage() {
   const me = await requireUserPage()
   if (me.role === 'member') notFound()
   const actor = toActor(me)
   const appAdmin = isAppAdmin(actor)
-  const [pending, announcements, staff] = await Promise.all([
+  const [pending, announcements, staff, acts, config] = await Promise.all([
     listPending(actor),
     appAdmin ? listAll(actor) : Promise.resolve([]),
     appAdmin ? listStaff(actor) : Promise.resolve([]),
+    appAdmin ? listActivities('', { includeInactive: true }) : Promise.resolve([]),
+    appAdmin ? getConfig() : Promise.resolve({}),
   ])
 
   return (
@@ -31,6 +37,8 @@ export default async function AdminPage() {
       <ModerationQueue initial={pending} scope={appAdmin ? 'all Kshetras' : me.adminKshetras.join(', ')} />
       {appAdmin && (
         <>
+          <ActivitiesEditor activities={acts} />
+          <ContentEditor config={config} />
           <NotificationComposer announcements={announcements} />
           <RoleManager staff={staff} />
           <Button asChild variant="outline" className="gap-2 self-start">

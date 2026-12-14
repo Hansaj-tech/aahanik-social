@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { getSession } from '@/lib/dal/session'
 import { createUserFromOnboarding, isUsernameAvailable } from '@/lib/dal/users'
 import { displayName, kshetra, username } from './schemas'
+import { isValidTimeZone } from '@/lib/policy'
 
 export async function checkUsernameAction(raw: string): Promise<{ available: boolean; error?: string }> {
   const { clerkId } = await getSession()
@@ -15,7 +16,12 @@ export async function checkUsernameAction(raw: string): Promise<{ available: boo
   return { available: await isUsernameAvailable(parsed.data) }
 }
 
-const onboardingSchema = z.object({ username, displayName, kshetra })
+const onboardingSchema = z.object({
+  username,
+  displayName,
+  kshetra,
+  timezone: z.string().max(64).catch('Asia/Kolkata').transform((tz) => (isValidTimeZone(tz) ? tz : 'Asia/Kolkata')),
+})
 
 export async function completeOnboardingAction(
   _prev: { error?: string } | undefined,

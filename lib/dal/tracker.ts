@@ -1,0 +1,188 @@
+import 'server-only'
+import { and, asc, eq, gte, sql } from 'drizzle-orm'
+import { db, schema } from '@/db'
+import { activeDateFor, addDays, isWithinWindow, streakFromDates, type Actor } from '@/lib/policy'
+
+const { activities, activityLogs, users } = schema
+
+export type Activity = typeof activities.$inferSelect
+
+export class TrackerError extends Error {
+  name = 'TrackerError'
+}
+
+/** Tasks shown on a given day: active, and inside their date window. */
+export async function listActivities(date: string, opts: { includeInactive?: boolean } = {}): Promise<Activity[]> {
+  const rows = await db
+    .select()
+    .from(activities)
+    .where(opts.includeInactive ? undefined : eq(activities.active, true))
+    .orderBy(asc(activities.order), asc(activities.name))
+  return opts.includeInactive ? rows : rows.filter((a) => isWithinWindow(date, a.startDate, a.endDate))
+}
+
+async function getTimezone(actor: Actor): Promise<string> {
+  const [u] = await db.select({ tz: users.timezone }).from(users).where(eq(users.id, actor.id)).limit(1)
+  return u?.tz ?? 'Asia/Kolkata'
+}
+
+export async function activeDate(actor: Actor): Promise<string> {
+  return activeDateFor(await getTimezone(actor))
+}
+
+export interface TrackerState {
+  date: string
+  isYesterday: boolean
+  activities: Activity[]
+  /** Ids ticked for this day (daily tasks) or ever (one-time tasks). */
+  done: string[]
+  /** Consecutive-day streak per task id. */
+  streaks: Record<string, number>
+  todayPoints: number
+  rajipo: number
+  streak: number
+  longestStreak: number
+}
+
+export async function getTracker(actor: Actor): Promise<TrackerState> {
+  const tz = await getTimezone(actor)
+  const date = activeDateFor(tz)
+  const calendarToday = activeDateFor(tz, new Date(Date.now() + 6 * 3600_000)) // local calendar date
+  const acts = await listActivities(date)
+  const since = addDays(date, -400)
+
+  const [history, oneTime, me] = await Promise.all([
+    db
+      .select({ activityId: activityLogs.activityId, date: activityLogs.date, points: activityLogs.points })
+      .from(activityLogs)
+      .where(and(eq(activityLogs.userId, actor.id), gte(activityLogs.date, since))),
+    db
+      .select({ activityId: activityLogs.activityId })
+      .from(activityLogs)
+      .innerJoin(activities, eq(activities.id, activityLogs.activityId))
+      .where(and(eq(activityLogs.userId, actor.id), eq(activities.oneTime, true))),
+    db
+      .select({ rajipo: users.rajipo, streak: users.streak, longestStreak: users.longestStreak })
+      .from(users)
+      .where(eq(users.id, actor.id))
+      .limit(1),
+  ])
+
+  const byActivity = new Map<string, string[]>()
+  let todayPoints = 0
+  for (const h of history) {
+    if (!byActivity.has(h.activityId)) byActivity.set(h.activityId, [])
+    byActivity.get(h.activityId)!.push(h.date)
+    if (h.date === date) todayPoints += h.points
+  }
+  const oneTimeDone = new Set(oneTime.map((o) => o.activityId))
+  const done = acts.filter((a) => (a.oneTime ? oneTimeDone.has(a.id) : byActivity.get(a.id)?.includes(date))).map((a) => a.id)
+  const streaks: Record<string, number> = {}
+  for (const a of acts) if (!a.oneTime) streaks[a.id] = streakFromDates(byActivity.get(a.id) ?? [], date)
+
+  return {
+    date,
+    isYesterday: date !== calendarToday,
+    activities: acts,
+    done,
+    streaks,
+    todayPoints,
+    rajipo: me[0]?.rajipo ?? 0,
+    streak: me[0]?.streak ?? 0,
+    longestStreak: me[0]?.longestStreak ?? 0,
+  }
+}
+
+/**
+ * Tick or untick a task for the active day (decided here, from the user's
+ * timezone). Rajipo changes by exactly the points recorded on the row, and the
+ * main streak is recomputed from history (never incremented), so unticking or
+ * an admin editing the task list can't leave it wrong.
+ *
+ * Four statements inside one transaction; the user row is locked so fast
+ * repeated taps serialize.
+ */
+export async function setActivity(
+  actor: Actor,
+  activityId: string,
+  done: boolean,
+): Promise<{ todayPoints: number; rajipo: number; streak: number }> {
+  const date = await activeDate(actor)
+  return db.transaction(async (tx) => {
+    // 1. Load the task and lock the user row in one round trip.
+    const [act] = await tx
+      .select({
+        id: activities.id,
+        kind: activities.kind,
+        points: activities.points,
+        active: activities.active,
+        oneTime: activities.oneTime,
+        startDate: activities.startDate,
+        endDate: activities.endDate,
+      })
+      .from(activities)
+      .innerJoin(users, eq(users.id, actor.id))
+      .where(eq(activities.id, activityId))
+      .for('update', { of: users })
+    if (!act || !act.active || !isWithinWindow(date, act.startDate, act.endDate)) throw new TrackerError('This task isn’t available today')
+
+    // 2. Add or remove the tick.
+    let delta = 0
+    if (done) {
+      const inserted = act.oneTime
+        ? await tx.execute<{ points: number }>(sql`
+            insert into ${activityLogs} (user_id, date, activity_id, points)
+            select ${actor.id}, ${date}, ${act.id}, ${act.points}
+            where not exists (select 1 from ${activityLogs} where user_id = ${actor.id} and activity_id = ${act.id})
+            on conflict do nothing
+            returning points`)
+        : {
+            rows: await tx
+              .insert(activityLogs)
+              .values({ userId: actor.id, date, activityId: act.id, points: act.points })
+              .onConflictDoNothing()
+              .returning({ points: activityLogs.points }),
+          }
+      delta = inserted.rows[0]?.points ?? 0
+    } else {
+      const removed = await tx
+        .delete(activityLogs)
+        .where(and(eq(activityLogs.userId, actor.id), eq(activityLogs.activityId, act.id), act.oneTime ? undefined : eq(activityLogs.date, date)))
+        .returning({ points: activityLogs.points })
+      delta = -removed.reduce((n, r) => n + r.points, 0)
+    }
+
+    // 3. Today's points, plus (for main tasks) every day on which all main tasks were done.
+    const { rows } = await tx.execute<{ today: number; days: string[] | null }>(sql`
+      select
+        (select coalesce(sum(points), 0)::int from ${activityLogs} where user_id = ${actor.id} and date = ${date}) as today,
+        ${
+          act.kind === 'main'
+            ? sql`(select array_agg(d::text) from (
+                select date as d from ${activityLogs}
+                where user_id = ${actor.id} and date >= ${addDays(date, -400)}
+                  and activity_id in (select id from ${activities} where kind = 'main' and active)
+                group by date
+                having count(*) >= (select count(*) from ${activities} where kind = 'main' and active)
+              ) x)`
+            : sql`null`
+        } as days`)
+    const { today, days } = rows[0]
+
+    // 4. Apply the Rajipo change and streak together, returning the new totals.
+    const patch: Record<string, unknown> = { rajipo: sql`${users.rajipo} + ${delta}` }
+    if (days !== null || act.kind === 'main') {
+      const list = days ?? []
+      const streak = streakFromDates(list, date)
+      patch.streak = streak
+      patch.lastSubmittedDate = list.sort().at(-1) ?? null
+      patch.longestStreak = sql`greatest(${users.longestStreak}, ${streak})`
+    }
+    const [u] = await tx.update(users).set(patch).where(eq(users.id, actor.id)).returning({ rajipo: users.rajipo, streak: users.streak })
+    return { todayPoints: today, rajipo: u.rajipo, streak: u.streak }
+  })
+}
+
+export async function setTimezone(actor: Actor, tz: string): Promise<void> {
+  await db.update(users).set({ timezone: tz }).where(eq(users.id, actor.id))
+}

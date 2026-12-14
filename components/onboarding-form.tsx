@@ -13,6 +13,8 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
   const [state, formAction, pending] = useActionState(completeOnboardingAction, undefined)
   const [username, setUsername] = useState(suggestedUsername)
   const [kshetra, setKshetra] = useState('')
+  const [timezone, setTimezone] = useState('Asia/Kolkata')
+  useEffect(() => setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone), [])
   const [availability, setAvailability] = useState<{ available: boolean; error?: string } | null>(null)
 
   useEffect(() => {
@@ -62,6 +64,7 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
           <div className="flex flex-col gap-2">
             <Label htmlFor="kshetra">Kshetra</Label>
             <input type="hidden" name="kshetra" value={kshetra} />
+            <input type="hidden" name="timezone" value={timezone} />
             <Select value={kshetra} onValueChange={setKshetra}>
               <SelectTrigger id="kshetra" className="h-12 text-[16px]">
                 <SelectValue placeholder="Select your Kshetra" />

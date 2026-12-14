@@ -8,7 +8,6 @@ import { markReadAction } from '@/app/actions/chaturmas'
 import type { ChaturmasStrings } from '@/lib/chaturmas-i18n'
 
 interface MarkAsReadButtonProps {
-  dateKey: string
   day: number
   textId: string
   isRead: boolean
@@ -16,13 +15,13 @@ interface MarkAsReadButtonProps {
   onMarked?: () => void
 }
 
-export function MarkAsReadButton({ dateKey, day, textId, isRead, strings, onMarked }: MarkAsReadButtonProps) {
+export function MarkAsReadButton({ day, textId, isRead, strings, onMarked }: MarkAsReadButtonProps) {
   const [saving, setSaving] = useState(false)
 
   const handleClick = async () => {
     if (isRead || saving) return
     setSaving(true)
-    const res = await markReadAction(textId, day, dateKey)
+    const res = await markReadAction(textId, day)
     setSaving(false)
     if (res.ok) onMarked?.()
     else toast.error(res.error)

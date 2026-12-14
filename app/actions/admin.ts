@@ -5,6 +5,8 @@ import { z } from 'zod'
 import { requireUser, toActor } from '@/lib/dal/session'
 import { createAnnouncement, deleteAnnouncement } from '@/lib/dal/announcements'
 import { setRole } from '@/lib/dal/users'
+import { createActivity, moveActivity, saveConfig, updateActivity } from '@/lib/dal/config'
+import { ACTIVITY_GROUPS } from '@/lib/constants'
 import { run, UserError, type Result } from '@/lib/dal/result'
 import { kshetra, username, uuid } from './schemas'
 
@@ -43,6 +45,97 @@ export async function setRoleAction(input: z.input<typeof roleSchema>): Promise<
     const res = await setRole(toActor(me), data.username, data.role, data.adminKshetras)
     if (!res.ok) throw new UserError(res.error)
     revalidatePath('/admin')
+    return undefined
+  })
+}
+
+// ---------- Tasks and home-screen content ----------
+
+const httpsUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .transform((s) => (s && !/^https?:\/\//.test(s) ? `https://${s}` : s))
+  .refine((s) => s === '' || /^https:\/\/[^\s]+$/.test(s), 'Links must start with https://')
+
+const activitySchema = z.object({
+  name: z.string().trim().min(1, 'Give the task a name').max(60),
+  group: z.enum(ACTIVITY_GROUPS),
+  kind: z.enum(['main', 'bonus']),
+  points: z.coerce.number().int().min(0).max(1000),
+  active: z.boolean(),
+  oneTime: z.boolean(),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  link: httpsUrl.transform((s) => s || null),
+})
+
+export async function createActivityAction(input: z.input<typeof activitySchema>): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    const data = activitySchema.parse(input)
+    if (data.kind === 'main' && data.oneTime) throw new UserError('Main tasks repeat daily; make one-time tasks bonus tasks')
+    await createActivity(toActor(me), data)
+    revalidatePath('/', 'layout')
+    return undefined
+  })
+}
+
+export async function updateActivityAction(id: string, input: z.input<typeof activitySchema>): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    const data = activitySchema.parse(input)
+    if (data.kind === 'main' && data.oneTime) throw new UserError('Main tasks repeat daily; make one-time tasks bonus tasks')
+    await updateActivity(toActor(me), z.string().regex(/^[a-z0-9-]{2,40}$/).parse(id), data)
+    revalidatePath('/', 'layout')
+    return undefined
+  })
+}
+
+export async function moveActivityAction(id: string, direction: -1 | 1): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    await moveActivity(toActor(me), z.string().regex(/^[a-z0-9-]{2,40}$/).parse(id), z.union([z.literal(-1), z.literal(1)]).parse(direction))
+    revalidatePath('/', 'layout')
+    return undefined
+  })
+}
+
+const lines = (max: number, each: number) =>
+  z
+    .string()
+    .max(max)
+    .transform((s) => s.split('\n').map((l) => l.trim()).filter(Boolean))
+    .pipe(z.array(z.string().max(each)).max(50))
+
+const configSchema = z.object({
+  dailyQuote: z.string().trim().max(500),
+  motivations: lines(10000, 300),
+  motivationHours: z.coerce.number().int().min(1).max(168),
+  guruImages: lines(5000, 500).pipe(z.array(z.string().regex(/^(\/|https:\/\/)\S+$/, 'Image links must start with https:// or /'))),
+  vachnamrut: z.string().trim().max(500),
+  vachnamrutLink: httpsUrl,
+  swaminiVato: z.string().trim().max(500),
+  swaminiVatoLink: httpsUrl,
+  achievementStages: z
+    .string()
+    .transform((s) => s.split(/[,\s]+/).filter(Boolean).map(Number))
+    .pipe(z.array(z.number().int().positive().max(10_000_000)).min(1).max(12)),
+})
+
+export async function saveConfigAction(input: z.input<typeof configSchema>): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    const c = configSchema.parse(input)
+    await saveConfig(toActor(me), {
+      dailyQuote: c.dailyQuote,
+      motivations: c.motivations,
+      motivationHours: c.motivationHours,
+      guruImages: c.guruImages,
+      vanchan: { vachnamrut: c.vachnamrut, vachnamrutLink: c.vachnamrutLink, swaminiVato: c.swaminiVato, swaminiVatoLink: c.swaminiVatoLink },
+      achievementStages: [...new Set(c.achievementStages)].sort((a, b) => a - b),
+    })
+    revalidatePath('/', 'layout')
     return undefined
   })
 }

@@ -7,7 +7,6 @@ import { addFeedback, getProgress, getReading, markRead, saveReading, seed } fro
 import { run, type Result } from '@/lib/dal/result'
 import type { ChaturmasReading } from '@/lib/chaturmas'
 import { chaturmasSeed } from '@/data/chaturmas-seed'
-import { dateKey } from './schemas'
 
 const textId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/)
 const day = z.number().int().min(1).max(400)
@@ -26,21 +25,21 @@ export async function getProgressAction(t: string): Promise<Result<number[]>> {
   })
 }
 
-export async function markReadAction(t: string, d: number, date: string): Promise<Result> {
+export async function markReadAction(t: string, d: number): Promise<Result> {
   return run(async () => {
     const me = await requireUser()
-    await markRead(toActor(me), textId.parse(t), day.parse(d), dateKey.parse(date))
+    await markRead(toActor(me), textId.parse(t), day.parse(d))
     return undefined
   })
 }
 
-const feedbackSchema = z.object({ day, date: dateKey, note: z.string().trim().min(1).max(280) })
+const feedbackSchema = z.object({ day, note: z.string().trim().min(1).max(280) })
 
 export async function feedbackAction(input: z.input<typeof feedbackSchema>): Promise<Result> {
   return run(async () => {
     const me = await requireUser()
-    const { day, date, note } = feedbackSchema.parse(input)
-    await addFeedback(toActor(me), day, date, note)
+    const { day, note } = feedbackSchema.parse(input)
+    await addFeedback(toActor(me), day, note)
     return undefined
   })
 }

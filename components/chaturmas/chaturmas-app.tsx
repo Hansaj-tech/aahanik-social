@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Card, CardContent } from '@/components/ui/card'
-import { todayKey } from '@/lib/date'
 import { getChaturmasDayNumber, type ChaturmasSeasonConfig, type ChaturmasText, type Lang } from '@/lib/chaturmas'
 import { useReading, useChaturmasProgress } from '@/lib/chaturmas-hooks'
 import { chaturmasStrings } from '@/lib/chaturmas-i18n'
@@ -22,7 +21,6 @@ export function ChaturmasApp({ config, texts }: { config: ChaturmasSeasonConfig 
   const [selectedTextId, setSelectedTextId] = useState<string | null>(null)
   const [selectedDay, setSelectedDay] = useState<number | null>(null)
 
-  const [dateKey] = useState(() => todayKey())
   const currentDay = config ? getChaturmasDayNumber(new Date(), config) : null
 
   useEffect(() => {
@@ -91,7 +89,6 @@ export function ChaturmasApp({ config, texts }: { config: ChaturmasSeasonConfig 
               <DayPicker selectedDay={selectedDay ?? currentDay} maxDay={currentDay} onSelectDay={setSelectedDay} />
               {selectedText && selectedDay && (
                 <MarkAsReadButton
-                  dateKey={dateKey}
                   day={selectedDay}
                   textId={selectedText.id}
                   isRead={completedDays.includes(selectedDay)}
@@ -114,7 +111,7 @@ export function ChaturmasApp({ config, texts }: { config: ChaturmasSeasonConfig 
             )}
 
             <div className="mt-6">
-              <FeedbackForm day={selectedDay} dateKey={dateKey} strings={t} />
+              <FeedbackForm day={selectedDay} strings={t} />
             </div>
           </>
         )}

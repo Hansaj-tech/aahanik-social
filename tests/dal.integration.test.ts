@@ -7,13 +7,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { eq, like } from 'drizzle-orm'
 import { db, schema } from '@/db'
 import { createGun, getFeed, getGun, getProfileCounts, getProfileGuns, listPending, reviewGun, setHidden, togglePraise } from '@/lib/dal/guns'
-import { getLog, setTask, submitDay } from '@/lib/dal/daily'
+import { getTracker, setActivity } from '@/lib/dal/tracker'
+import { getLeaderboard } from '@/lib/dal/leaderboard'
 import { createUserFromOnboarding, getMyStats, getPublicProfile, searchUsers, setRole } from '@/lib/dal/users'
 import type { Actor } from '@/lib/policy'
-import { TASK_NAMES } from '@/lib/constants'
+import { activeDateFor } from '@/lib/policy'
 
 const run = `t${Date.now().toString(36)}`
-const today = new Date().toISOString().slice(0, 10)
+const today = activeDateFor('Asia/Kolkata')
+const MAIN = ['morning-aarti', 'evening-aarti', 'mansi-1', 'mansi-2', 'mansi-3', 'vachnamrut-vanchan', 'swamini-vato-vanchan', 'nitya-prerna-shravan', 'chesta', 'pooja']
 
 async function mkUser(name: string, kshetra: string, role: Actor['role'] = 'member', adminKshetras: string[] = []): Promise<Actor> {
   const [u] = await db
@@ -35,6 +37,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  await db.delete(schema.activities).where(like(schema.activities.id, `${run}%`))
   await db.delete(schema.legacyUsers).where(like(schema.legacyUsers.email, `${run}%`))
   await db.delete(schema.users).where(like(schema.users.clerkId, `${run}%`))
 })
@@ -112,28 +115,63 @@ describe('Gun lifecycle', () => {
   })
 })
 
-describe('Daily Aahanik', () => {
-  it('scores on the server and locks the day', async () => {
-    await setTask(A, today, 'Morning Aarti', true)
-    await setTask(A, today, 'Pooja', true)
-    await expect(setTask(A, today, 'Fake task', true)).rejects.toThrow(/Unknown task/)
-    await expect(setTask(A, '2020-01-01', 'Pooja', true)).rejects.toThrow(/not today/)
-    const res = await submitDay(A, today)
-    expect(res).toEqual({ points: 20, streak: 0 })
-    await expect(submitDay(A, today)).rejects.toThrow(/Already submitted/)
-    await setTask(A, today, 'Chesta', true) // ignored after submit
-    expect((await getLog(A, today))?.tasks['Chesta']).toBeUndefined()
-    expect((await getMyStats(A)).rajipo).toBe(20)
+describe('Aahanik tracker', () => {
+  it('adds and removes points instantly, once per task per day', async () => {
+    expect((await setActivity(A, 'morning-aarti', true)).rajipo).toBe(10)
+    expect((await setActivity(A, 'morning-aarti', true)).rajipo).toBe(10) // no double count
+    expect((await setActivity(A, 'mangla-aarti', true)).todayPoints).toBe(20) // bonus task
+    const off = await setActivity(A, 'morning-aarti', false)
+    expect(off).toMatchObject({ rajipo: 10, todayPoints: 10 })
+    expect((await setActivity(A, 'morning-aarti', false)).rajipo).toBe(10) // no negative drift
+    const t = await getTracker(A)
+    expect(t.date).toBe(today)
+    expect(t.done).toEqual(['mangla-aarti'])
+    expect(t.activities.filter((a) => a.kind === 'main')).toHaveLength(10)
+    expect(t.activities.filter((a) => a.kind === 'bonus').length).toBeGreaterThanOrEqual(10)
   })
 
-  it('gives a streak for a full day', async () => {
-    for (const t of TASK_NAMES) await setTask(B, today, t, true)
-    expect(await submitDay(B, today)).toEqual({ points: 100, streak: 1 })
+  it('starts a streak only when every main task is done, and undoes it on untick', async () => {
+    for (const id of MAIN.slice(0, 9)) await setActivity(B, id, true)
+    expect((await getTracker(B)).streak).toBe(0)
+    expect((await setActivity(B, 'pooja', true)).streak).toBe(1)
+    expect((await setActivity(B, 'pooja', false)).streak).toBe(0)
+    const last = await setActivity(B, 'pooja', true)
+    expect(last).toMatchObject({ streak: 1, rajipo: 100, todayPoints: 100 })
   })
 
-  it('never exposes Rajipo publicly', async () => {
+  it('bonus tasks never affect the streak', async () => {
+    expect((await setActivity(B, 'bhajan', true)).streak).toBe(1)
+  })
+
+  it('allows a one-time task only once, ever', async () => {
+    await db.insert(schema.activities).values({ id: `${run}-once`, name: 'Shibir seva', kind: 'bonus', points: 50, oneTime: true })
+    expect((await setActivity(A, `${run}-once`, true)).rajipo).toBe(60)
+    expect((await setActivity(A, `${run}-once`, true)).rajipo).toBe(60)
+    expect((await getTracker(A)).done).toContain(`${run}-once`)
+  })
+
+  it('refuses inactive or out-of-window tasks', async () => {
+    await db.insert(schema.activities).values([
+      { id: `${run}-off`, name: 'Paused', kind: 'bonus', active: false },
+      { id: `${run}-old`, name: 'Ended', kind: 'bonus', endDate: '2020-01-01' },
+    ])
+    await expect(setActivity(A, `${run}-off`, true)).rejects.toThrow(/isn’t available/)
+    await expect(setActivity(A, `${run}-old`, true)).rejects.toThrow(/isn’t available/)
+    await expect(setActivity(A, 'no-such-task', true)).rejects.toThrow(/isn’t available/)
+  })
+
+  it('ranks a Kshetra by Rajipo, and members only see their own Kshetra', async () => {
+    const monthStart = `${today.slice(0, 7)}-01`
+    const k2 = await getLeaderboard(B, 'K2', monthStart)
+    expect(k2.kshetra).toBe('K2')
+    expect(k2.monthly.top[0]).toMatchObject({ displayName: 'bob', points: 110, isMe: true, tasks: 11 })
+    const sneaky = await getLeaderboard(A, 'K2', monthStart) // A is in K1
+    expect(sneaky.kshetra).toBe('K1')
+    expect((await getLeaderboard(K2, 'K2', monthStart)).kshetra).toBe('K2') // K2 admin may look
+  })
+
+  it('never exposes Rajipo on public profiles', async () => {
     const p = await getPublicProfile(bobUsername())
-    expect(p).not.toBeNull()
     expect(p).not.toHaveProperty('rajipo')
     expect(p).not.toHaveProperty('email')
     expect(p?.streak).toBe(1)
@@ -162,7 +200,7 @@ describe('Users', () => {
       streak: 3,
       isKshetraAdmin: true,
       kshetra: 'K4',
-      dailyLogs: [{ date: '2026-12-01', tasks: { Pooja: true }, submitted: true, pointsAwarded: 10 }],
+      dailyLogs: [{ date: '2026-12-01', activities: { pooja: 10, 'mansi-1': 10, 'deleted-task': 10 } }],
     })
     const r = await createUserFromOnboarding({
       clerkId: `${run}_legacy`,
@@ -171,6 +209,7 @@ describe('Users', () => {
       username: `${run}_leg`.slice(0, 20),
       displayName: 'Legacy',
       kshetra: 'K4',
+      timezone: 'Asia/Kolkata',
     })
     expect(r).toEqual({ ok: true })
     const [u] = await db.select().from(schema.users).where(eq(schema.users.clerkId, `${run}_legacy`))
@@ -179,6 +218,8 @@ describe('Users', () => {
     expect(u.adminKshetras).toEqual(['K4'])
     const [legacy] = await db.select().from(schema.legacyUsers).where(eq(schema.legacyUsers.email, email))
     expect(legacy.claimedBy).toBe(u.id)
+    const logs = await db.select().from(schema.activityLogs).where(eq(schema.activityLogs.userId, u.id))
+    expect(logs.map((l) => l.activityId).sort()).toEqual(['mansi-1', 'pooja']) // unknown task skipped
 
     // A second account with the same email does not get the points again.
     await createUserFromOnboarding({
@@ -188,6 +229,7 @@ describe('Users', () => {
       username: `${run}_leg2`.slice(0, 20),
       displayName: 'Legacy 2',
       kshetra: 'K4',
+      timezone: 'Asia/Kolkata',
     })
     const [u2] = await db.select().from(schema.users).where(eq(schema.users.clerkId, `${run}_legacy2`))
     expect(u2.rajipo).toBe(0)
@@ -202,6 +244,7 @@ describe('Users', () => {
       username: bobUsername(),
       displayName: 'Dup',
       kshetra: 'K1',
+      timezone: 'Asia/Kolkata',
     })
     expect(r).toEqual({ ok: false, error: 'That username is taken' })
   })

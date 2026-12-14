@@ -5,17 +5,19 @@ import { feedQuery } from '@/app/actions/schemas'
 import { Feed } from '@/components/feed'
 import { AnnouncementBanner } from '@/components/announcement-banner'
 import { TodayStrip } from '@/components/today-strip'
+import { getTracker } from '@/lib/dal/tracker'
 
 export default async function FeedPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requireUserPage()
   const sp = await searchParams
   const q = feedQuery.parse({ sort: sp.sort, range: sp.range, kshetra: sp.k ?? null, page: 0 })
   const actor = toActor(me)
-  const [{ items, hasMore }, announcements] = await Promise.all([getFeed(actor, q), listForUser(actor)])
+  const [{ items, hasMore }, announcements, tracker] = await Promise.all([getFeed(actor, q), listForUser(actor), getTracker(actor)])
+  const mainDone = tracker.activities.filter((a) => a.kind === 'main').map((a) => tracker.done.includes(a.id))
 
   return (
     <>
-      <TodayStrip />
+      <TodayStrip done={mainDone} />
       <AnnouncementBanner announcements={announcements} />
       <Feed
         sort={q.sort}

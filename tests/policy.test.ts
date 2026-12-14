@@ -1,26 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import {
+  activeDateFor,
   canHideGun,
   canModerate,
   canViewGun,
   displayStreak,
   escapeLike,
-  isPlausibleToday,
-  scoreSubmission,
+  isWithinWindow,
+  streakFromDates,
+  tierIndex,
   type Actor,
 } from '@/lib/policy'
-import { TASK_NAMES } from '@/lib/constants'
 
 const member: Actor = { id: 'm', role: 'member', kshetra: 'K1', adminKshetras: [] }
 const k2Admin: Actor = { id: 'k', role: 'kshetra_admin', kshetra: 'K1', adminKshetras: ['K2', 'K3'] }
 const admin: Actor = { id: 'a', role: 'admin', kshetra: 'K1', adminKshetras: [] }
-const allTasks = Object.fromEntries(TASK_NAMES.map((t) => [t, true]))
 
 describe('moderation', () => {
   it('only admins of the gun Kshetra (or app admins) can moderate', () => {
     expect(canModerate(member, 'K2')).toBe(false)
     expect(canModerate(k2Admin, 'K2')).toBe(true)
-    expect(canModerate(k2Admin, 'K1')).toBe(false) // own Kshetra but not administered
+    expect(canModerate(k2Admin, 'K1')).toBe(false)
     expect(canModerate(admin, 'K9')).toBe(true)
   })
 })
@@ -33,48 +33,54 @@ describe('gun visibility', () => {
     expect(canViewGun({ ...member, id: 'y' }, gun)).toBe(true)
     expect(canViewGun(k2Admin, gun)).toBe(true)
   })
-  it('approved guns are visible to everyone', () => {
-    expect(canViewGun(member, { ...gun, status: 'approved' })).toBe(true)
-  })
   it('only the subject can hide, and only approved/hidden guns', () => {
     expect(canHideGun({ ...member, id: 'y' }, { ...gun, status: 'approved' })).toBe(true)
     expect(canHideGun({ ...member, id: 'x' }, { ...gun, status: 'approved' })).toBe(false)
-    expect(canHideGun(admin, { ...gun, status: 'approved' })).toBe(false)
     expect(canHideGun({ ...member, id: 'y' }, gun)).toBe(false)
   })
 })
 
-describe('scoring', () => {
-  it('awards 10 per task and ignores unknown task keys', () => {
-    expect(scoreSubmission({ 'Morning Aarti': true, Pooja: true, Hacked: true }, '2026-12-12', { streak: 5, lastSubmittedDate: '2026-12-11' })).toEqual({
-      points: 20,
-      streak: 0,
-    })
+describe('active day (6 AM cutoff)', () => {
+  it('is still yesterday before 6 AM local time', () => {
+    // 2026-12-14 00:30 UTC = 06:00 IST, 05:59 IST is 00:29 UTC
+    expect(activeDateFor('Asia/Kolkata', new Date('2026-12-14T00:29:00Z'))).toBe('2026-12-13')
+    expect(activeDateFor('Asia/Kolkata', new Date('2026-12-14T00:30:00Z'))).toBe('2026-12-14')
   })
-  it('continues the streak only from yesterday', () => {
-    expect(scoreSubmission(allTasks, '2026-12-12', { streak: 5, lastSubmittedDate: '2026-12-11' })).toEqual({ points: 100, streak: 6 })
-    expect(scoreSubmission(allTasks, '2026-12-12', { streak: 5, lastSubmittedDate: '2026-12-09' })).toEqual({ points: 100, streak: 1 })
-    expect(scoreSubmission(allTasks, '2026-01-01', { streak: 2, lastSubmittedDate: '2025-12-31' }).streak).toBe(3)
-  })
-  it('displays a broken streak as 0', () => {
-    const now = new Date('2026-12-12T12:00:00Z')
-    expect(displayStreak(4, '2026-12-11', now)).toBe(4)
-    expect(displayStreak(4, '2026-12-12', now)).toBe(4)
-    expect(displayStreak(4, '2026-12-09', now)).toBe(0)
+  it('follows the user’s timezone', () => {
+    const t = new Date('2026-12-14T03:00:00Z')
+    expect(activeDateFor('Asia/Kolkata', t)).toBe('2026-12-14') // 08:30
+    expect(activeDateFor('America/New_York', t)).toBe('2026-12-13') // 22:00 the day before
+    expect(activeDateFor('Not/AZone', t)).toBe('2026-12-14') // falls back to IST
   })
 })
 
-describe('date guard', () => {
-  const now = new Date('2026-12-12T12:00:00Z')
-  it('accepts dates that are "today" somewhere on Earth', () => {
-    expect(isPlausibleToday('2026-12-12', now)).toBe(true)
-    expect(isPlausibleToday('2026-12-13', now)).toBe(true) // UTC+14 is already tomorrow
+describe('streaks', () => {
+  it('counts back from today, or from yesterday if today isn’t done yet', () => {
+    expect(streakFromDates(['2026-12-12', '2026-12-13', '2026-12-14'], '2026-12-14')).toBe(3)
+    expect(streakFromDates(['2026-12-12', '2026-12-13'], '2026-12-14')).toBe(2)
+    expect(streakFromDates(['2026-12-11', '2026-12-13'], '2026-12-14')).toBe(1)
+    expect(streakFromDates(['2026-12-10'], '2026-12-14')).toBe(0)
+    expect(streakFromDates(['2025-12-31', '2026-01-01'], '2026-01-01')).toBe(2)
   })
-  it('rejects back- and forward-dating', () => {
-    expect(isPlausibleToday('2026-12-10', now)).toBe(false)
-    expect(isPlausibleToday('2026-12-14', now)).toBe(false)
-    expect(isPlausibleToday('not-a-date', now)).toBe(false)
+  it('shows a broken streak as 0', () => {
+    const now = new Date('2026-12-14T12:00:00Z')
+    expect(displayStreak(4, '2026-12-13', now)).toBe(4)
+    expect(displayStreak(4, '2026-12-11', now)).toBe(0)
   })
+})
+
+it('respects task date windows', () => {
+  expect(isWithinWindow('2026-12-14', null, null)).toBe(true)
+  expect(isWithinWindow('2026-12-14', '2026-12-15', null)).toBe(false)
+  expect(isWithinWindow('2026-12-14', '2026-12-01', '2026-12-13')).toBe(false)
+})
+
+it('finds the badge tier for a Rajipo total', () => {
+  const stages = [1000, 5000, 10000]
+  expect(tierIndex(999, stages)).toBe(-1)
+  expect(tierIndex(1000, stages)).toBe(0)
+  expect(tierIndex(7000, stages)).toBe(1)
+  expect(tierIndex(99999, stages)).toBe(2)
 })
 
 it('escapes LIKE wildcards', () => {

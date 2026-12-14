@@ -20,11 +20,10 @@ type FeedbackValues = z.infer<typeof feedbackSchema>
 
 interface FeedbackFormProps {
   day: number | null
-  dateKey: string
   strings: ChaturmasStrings
 }
 
-export function FeedbackForm({ day, dateKey, strings }: FeedbackFormProps) {
+export function FeedbackForm({ day, strings }: FeedbackFormProps) {
   const [submitting, setSubmitting] = useState(false)
   const form = useForm<FeedbackValues>({
     resolver: zodResolver(feedbackSchema),
@@ -34,7 +33,7 @@ export function FeedbackForm({ day, dateKey, strings }: FeedbackFormProps) {
   const onSubmit = async (values: FeedbackValues) => {
     if (!day) return
     setSubmitting(true)
-    const res = await feedbackAction({ day, date: dateKey, note: values.note })
+    const res = await feedbackAction({ day, note: values.note })
     setSubmitting(false)
     if (res.ok) {
       form.reset()

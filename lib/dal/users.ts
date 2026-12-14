@@ -2,9 +2,8 @@ import 'server-only'
 import { and, eq, ilike, isNull, ne, or, sql } from 'drizzle-orm'
 import { db, schema } from '@/db'
 import { escapeLike, isAppAdmin, displayStreak, type Actor, type Role } from '@/lib/policy'
-import { POINTS_PER_TASK } from '@/lib/constants'
 
-const { users, legacyUsers, dailyLogs } = schema
+const { users, legacyUsers, activityLogs, activities } = schema
 
 /** Fields anyone signed in may see. Rajipo and email are deliberately excluded. */
 export const publicUserColumns = {
@@ -54,6 +53,7 @@ export interface OnboardingInput {
   username: string
   displayName: string
   kshetra: string
+  timezone: string
 }
 
 function bootstrapAdmins(): string[] {
@@ -100,6 +100,7 @@ export async function createUserFromOnboarding(input: OnboardingInput): Promise<
           displayName: input.displayName,
           avatarUrl: input.avatarUrl,
           kshetra: input.kshetra,
+          timezone: input.timezone,
           role,
           adminKshetras,
           rajipo: legacy?.wallet ?? 0,
@@ -108,37 +109,22 @@ export async function createUserFromOnboarding(input: OnboardingInput): Promise<
         .returning({ id: users.id })
 
       if (legacy) {
-        const logs = (legacy.dailyLogs ?? []) as Array<{
-          date?: string
-          tasks?: Record<string, boolean>
-          chaturmasReadings?: Record<string, boolean>
-          submitted?: boolean
-          pointsAwarded?: number
-        }>
-        const valid = logs.filter((l) => typeof l.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.date))
-        if (valid.length) {
-          await tx
-            .insert(dailyLogs)
-            .values(
-              valid.map((l) => ({
-                userId: created.id,
-                date: l.date!,
-                tasks: l.tasks ?? {},
-                chaturmasReadings: l.chaturmasReadings ?? {},
-                submitted: !!l.submitted,
-                pointsAwarded: Math.min(l.pointsAwarded ?? 0, 10 * POINTS_PER_TASK),
-              })),
-            )
-            .onConflictDoNothing()
-          const lastSubmitted = valid
-            .filter((l) => l.submitted)
-            .map((l) => l.date!)
-            .sort()
-            .at(-1)
-          if (lastSubmitted) {
-            await tx.update(users).set({ lastSubmittedDate: lastSubmitted }).where(eq(users.id, created.id))
-          }
+        // Re-create the live app's per-day ticks for tasks that exist here.
+        const known = new Set((await tx.select({ id: activities.id }).from(activities)).map((a) => a.id))
+        const rows = (legacy.dailyLogs ?? []).flatMap((day) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(day.date)
+            ? Object.entries(day.activities ?? {})
+                .filter(([id, pts]) => known.has(id) && Number.isFinite(pts))
+                .map(([id, pts]) => ({ userId: created.id, date: day.date, activityId: id, points: Math.max(0, Math.min(1000, Math.round(pts))) }))
+            : [],
+        )
+        for (let i = 0; i < rows.length; i += 500) {
+          await tx.insert(activityLogs).values(rows.slice(i, i + 500)).onConflictDoNothing()
         }
+        await tx
+          .update(users)
+          .set({ longestStreak: legacy.longestStreak, lastSubmittedDate: legacy.lastCompletedDate })
+          .where(eq(users.id, created.id))
         await tx.update(legacyUsers).set({ claimedBy: created.id }).where(eq(legacyUsers.email, legacy.email))
       }
     })

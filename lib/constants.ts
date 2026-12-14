@@ -1,24 +1,62 @@
 // Shared, client-safe constants.
 
-export const KSHETRAS = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8', 'K9', 'K10', 'K11', 'K12'] as const
+export const KSHETRAS = [
+  'K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'K8', 'K9', 'K10', 'K11', 'K12',
+  'K13', 'K14', 'K15', 'K16', 'K17', 'BSS', 'Pre-BSS',
+] as const
 export type Kshetra = (typeof KSHETRAS)[number]
 
-// Task names, in display order. These exact strings are also referenced by
-// Chaturmas texts (taskListMatch) to sync reading completion into the checklist.
-export const TASK_NAMES = [
-  'Morning Aarti',
-  'Evening Aarti',
-  '1st Mansi',
-  '2nd Mansi',
-  '3rd Mansi',
-  'Vachnamrut Vanchan',
-  'Swamini Vato Nu Vanchan',
-  'Nitya Prerna Shravan',
-  'Chesta',
-  'Pooja',
+export const ACTIVITY_GROUPS = ['aarti', 'mansi', 'vanchan', 'pooja', 'other'] as const
+export type ActivityGroup = (typeof ACTIVITY_GROUPS)[number]
+export const GROUP_LABEL: Record<ActivityGroup, string> = {
+  aarti: 'Aarti',
+  mansi: 'Mansi',
+  vanchan: 'Vanchan and shravan',
+  pooja: 'Chesta and pooja',
+  other: 'Other',
+}
+
+/**
+ * Default tasks, seeded by migration and then editable by admins.
+ * Main tasks fill the mala and count for the streak; bonus tasks add Rajipo only.
+ * Activity ids match the live (Firebase) app so history can be imported.
+ */
+export const DEFAULT_ACTIVITIES = [
+  { id: 'morning-aarti', name: 'Morning Aarti', group: 'aarti', kind: 'main' },
+  { id: 'evening-aarti', name: 'Evening Aarti', group: 'aarti', kind: 'main' },
+  { id: 'mansi-1', name: '1st Mansi', group: 'mansi', kind: 'main' },
+  { id: 'mansi-2', name: '2nd Mansi', group: 'mansi', kind: 'main' },
+  { id: 'mansi-3', name: '3rd Mansi', group: 'mansi', kind: 'main' },
+  { id: 'vachnamrut-vanchan', name: 'Vachnamrut Vanchan', group: 'vanchan', kind: 'main' },
+  { id: 'swamini-vato-vanchan', name: 'Swamini Vato Nu Vanchan', group: 'vanchan', kind: 'main' },
+  { id: 'nitya-prerna-shravan', name: 'Nitya Prerna Shravan', group: 'vanchan', kind: 'main' },
+  { id: 'chesta', name: 'Chesta', group: 'pooja', kind: 'main' },
+  { id: 'pooja', name: 'Pooja', group: 'pooja', kind: 'main' },
+  { id: 'mangla-aarti', name: 'Mangla Aarti', group: 'aarti', kind: 'bonus' },
+  { id: 'rajbhog-aarti', name: 'Rajbhog Aarti', group: 'aarti', kind: 'bonus' },
+  { id: 'shayan-aarti', name: 'Shayan Aarti', group: 'aarti', kind: 'bonus' },
+  { id: 'mansi-4', name: '4th Mansi', group: 'mansi', kind: 'bonus' },
+  { id: 'mansi-5', name: '5th Mansi', group: 'mansi', kind: 'bonus' },
+  { id: 'bhajan', name: 'Bhajan', group: 'other', kind: 'bonus' },
+  { id: 'dhyan', name: 'Dhyan', group: 'other', kind: 'bonus' },
+  { id: 'seva', name: 'Seva', group: 'other', kind: 'bonus' },
+  { id: 'satsang-sabha', name: 'Satsang Sabha', group: 'other', kind: 'bonus' },
+  { id: 'niyam', name: 'Niyam', group: 'other', kind: 'bonus' },
 ] as const
 
-export const POINTS_PER_TASK = 10
+export const DEFAULT_POINTS = 10
+export const DEFAULT_ACHIEVEMENT_STAGES = [1000, 5000, 10000, 20000, 30000, 40000]
+export const BADGE_TIERS = [
+  { name: 'Bronze', color: '#b06a1f' },
+  { name: 'Silver', color: '#8a96a8' },
+  { name: 'Gold', color: '#d4a20b' },
+  { name: 'Diamond', color: '#1aa3bf' },
+  { name: 'Platinum', color: '#7c5cd6' },
+  { name: 'Divine', color: '#e2561b' },
+] as const
+
+/** Before this local hour, you are still filling in yesterday's Aahanik. */
+export const DAY_START_HOUR = 6
 
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/
 export const GUN_MIN = 10

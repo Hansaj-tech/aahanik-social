@@ -1,7 +1,7 @@
 // Pure authorization + business rules. No I/O, so they are unit-testable and
 // shared by every Data Access Layer function.
 
-import { POINTS_PER_TASK, TASK_NAMES } from './constants'
+import { DAY_START_HOUR } from './constants'
 
 export type Role = 'member' | 'kshetra_admin' | 'admin'
 export type GunStatus = 'pending' | 'approved' | 'rejected' | 'hidden'
@@ -50,7 +50,7 @@ export function canHideGun(actor: Actor, gun: GunAccess): boolean {
 
 // ---------- Daily Aahanik ----------
 
-function addDays(dateKey: string, delta: number): string {
+export function addDays(dateKey: string, delta: number): string {
   const d = new Date(`${dateKey}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + delta)
   return d.toISOString().slice(0, 10)
@@ -60,45 +60,68 @@ export function utcDateKey(d: Date): string {
   return d.toISOString().slice(0, 10)
 }
 
-/**
- * The client tells us its local date. Accept it only if it is "today" in some
- * real timezone (UTC-12 … UTC+14), so nobody can back- or forward-date a log.
- */
-export function isPlausibleToday(dateKey: string, now: Date = new Date()): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return false
-  const earliest = utcDateKey(new Date(now.getTime() - 12 * 3600_000))
-  const latest = utcDateKey(new Date(now.getTime() + 14 * 3600_000))
-  return dateKey >= earliest && dateKey <= latest
-}
-
-export interface SubmissionResult {
-  points: number
-  streak: number
+export function isValidTimeZone(tz: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz })
+    return true
+  } catch {
+    return false
+  }
 }
 
 /**
- * Server-side scoring. Streak grows only when every task is done AND the
- * previous full submission was the day before; otherwise it restarts.
+ * The day a user is filling in: their local date, except before DAY_START_HOUR
+ * (6 AM) it is still the previous day. Computed on the server from the user's
+ * saved timezone, so clients never choose the date.
  */
-export function scoreSubmission(
-  tasks: Record<string, boolean>,
-  date: string,
-  prev: { streak: number; lastSubmittedDate: string | null },
-): SubmissionResult {
-  const done = TASK_NAMES.filter((t) => tasks[t] === true).length
-  const points = done * POINTS_PER_TASK
-  const allDone = done === TASK_NAMES.length
-  if (!allDone) return { points, streak: 0 }
-  const continues = prev.lastSubmittedDate !== null && addDays(prev.lastSubmittedDate, 1) === date
-  return { points, streak: continues ? prev.streak + 1 : 1 }
+export function activeDateFor(tz: string, now: Date = new Date()): string {
+  const zone = isValidTimeZone(tz) ? tz : 'Asia/Kolkata'
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  )
+  const local = `${parts.year}-${parts.month}-${parts.day}`
+  return Number(parts.hour) < DAY_START_HOUR ? addDays(local, -1) : local
 }
 
-/** Streak shown publicly: if the user skipped a day since their last full submission, it is broken. */
-export function displayStreak(streak: number, lastSubmittedDate: string | null, now: Date = new Date()): number {
-  if (!lastSubmittedDate || streak === 0) return 0
-  // Allow "yesterday" in the earliest timezone so streaks don't flicker before the user's day starts.
-  const earliestToday = utcDateKey(new Date(now.getTime() - 12 * 3600_000))
-  return addDays(lastSubmittedDate, 1) >= earliestToday ? streak : 0
+/**
+ * Consecutive-day streak from a set of completed dates. A streak that ended
+ * yesterday is still alive today (you haven't finished today yet).
+ */
+export function streakFromDates(dates: Iterable<string>, activeDate: string): number {
+  const set = new Set(dates)
+  let day = set.has(activeDate) ? activeDate : addDays(activeDate, -1)
+  let n = 0
+  while (set.has(day)) {
+    n++
+    day = addDays(day, -1)
+  }
+  return n
+}
+
+/** Streak shown publicly: broken if the last full day is before yesterday (in any timezone). */
+export function displayStreak(streak: number, lastCompletedDate: string | null, now: Date = new Date()): number {
+  if (!lastCompletedDate || streak === 0) return 0
+  // Earliest "active date" anywhere: UTC-12, minus the 6-hour morning grace.
+  const earliestActive = utcDateKey(new Date(now.getTime() - (12 + DAY_START_HOUR) * 3600_000))
+  return addDays(lastCompletedDate, 1) >= earliestActive ? streak : 0
+}
+
+export function isWithinWindow(date: string, start: string | null, end: string | null): boolean {
+  if (start && date < start) return false
+  if (end && date > end) return false
+  return true
+}
+
+/** Badge tier index reached for a lifetime Rajipo total, or -1 if none yet. */
+export function tierIndex(rajipo: number, stages: number[]): number {
+  const sorted = [...stages].sort((a, b) => a - b)
+  let idx = -1
+  sorted.forEach((m, i) => {
+    if (rajipo >= m) idx = i
+  })
+  return idx
 }
 
 // ---------- Feed ----------

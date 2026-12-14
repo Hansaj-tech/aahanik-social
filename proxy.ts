@@ -19,7 +19,8 @@ export default clerkMiddleware(
     contentSecurityPolicy: {
       strict: true,
       directives: {
-        'img-src': ['self', 'data:', 'blob:', 'https://img.clerk.com'],
+        // Admins can set guru images by https URL.
+        'img-src': ['self', 'data:', 'blob:', 'https:'],
         'frame-ancestors': ['none'],
         'object-src': ['none'],
         'base-uri': ['self'],

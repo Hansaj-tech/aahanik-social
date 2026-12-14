@@ -11,7 +11,7 @@ const TEXT_DEFS: Array<Omit<ChaturmasText, never>> = [
     nameGu: 'વચનામૃત',
     totalUnits: 273,
     order: 1,
-    taskListMatch: 'Vachnamrut Vanchan',
+    taskListMatch: 'vachnamrut-vanchan',
     gradient: 'from-amber-500 to-orange-500',
   },
   {
@@ -20,7 +20,7 @@ const TEXT_DEFS: Array<Omit<ChaturmasText, never>> = [
     nameGu: 'સ્વામીની વાતો',
     totalUnits: 120,
     order: 2,
-    taskListMatch: 'Swamini Vato Nu Vanchan',
+    taskListMatch: 'swamini-vato-vanchan',
     gradient: 'from-orange-500 to-red-500',
   },
   {

@@ -20,8 +20,17 @@ An **Aahanik tracker** for BAPS devotees, with a social side. The home screen is
 - **Server actions** (`app/actions/*`) re-authenticate, validate every input with zod, and return only safe error messages (`lib/dal/result.ts`).
 - **Points, streak and praise counts are computed on the server** inside row-locked transactions. A client can't award itself Rajipo or double-praise.
 - **Least-privilege DB role:** the app connects as `aahanik_app` (`APP_DATABASE_URL`), which can read and write rows but can't change the schema. Migrations use the owner role (`DATABASE_URL_UNPOOLED`). Setup: `scripts/create-app-role.mjs`.
-- **Privacy:** profiles show name, @username, Kshetra, bio and streak. Rajipo and daily logs are visible only to the owner; Kshetra admins can also read logs for their Kshetra.
+- **Privacy:** profiles show name, @username, Kshetra, bio and streak. Rajipo appears only on your own screens and on your Kshetra's leaderboard; daily task history stays private.
 - **Headers:** strict nonce-based CSP (via Clerk), HSTS, `X-Frame-Options: DENY`, `nosniff`, and a Referrer-Policy.
+
+## The tracker
+
+- **Main Aahanik:** 10 tasks (2 Aarti, 3 Mansi, Vachnamrut, Swamini Vato, Nitya Prerna, Chesta, Pooja). They fill the mala and count for the streak.
+- **Bonus Rajipo:** extra Aarti (Mangla, Rajbhog, Shayan), 4th and 5th Mansi, Bhajan, Dhyan, Seva, Satsang Sabha, Niyam, and any task an admin adds (daily, or one-time with dates).
+- **Ticking is instant:** each tick adds that task's Rajipo, and unticking removes it. Before 6 AM local time you are still filling in yesterday. The server works out the day from the user's saved timezone, so the browser never chooses the date.
+- **Streaks** are recalculated from history on every tick, so they can't drift. Each task also shows its own streak.
+- **Admins** edit tasks (name, points, group, order, link, one-time window) and home-screen content (This Week's Vanchan and links, quote and motivations, guru image, badge milestones) in /admin.
+- **Leaderboard:** Rajipo within your Kshetra, this month or all time. Kshetra admins and app admins can switch Kshetra.
 
 ## Roles
 
@@ -49,7 +58,7 @@ pnpm dev
 | `pnpm test` | unit tests + DAL integration tests against Neon (as the app role; test rows are cleaned up) |
 | `pnpm typecheck` | TypeScript |
 
-## Migrating from the Firebase version
+## Migrating from the live Firebase app (`master` branch)
 
 ```bash
 FIREBASE_SERVICE_ACCOUNT=/path/to/key.json pnpm tsx scripts/migrate-firestore.ts          # dry-run summary

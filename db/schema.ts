@@ -16,6 +16,7 @@ import {
 
 export const roleEnum = pgEnum('role', ['member', 'kshetra_admin', 'admin'])
 export const gunStatusEnum = pgEnum('gun_status', ['pending', 'approved', 'rejected', 'hidden'])
+export const activityKindEnum = pgEnum('activity_kind', ['main', 'bonus'])
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 
@@ -36,7 +37,11 @@ export const users = pgTable(
     streak: integer('streak').notNull().default(0),
     // Private (owner only)
     rajipo: integer('rajipo').notNull().default(0),
+    longestStreak: integer('longest_streak').notNull().default(0),
+    /** Last day on which every main task was done. */
     lastSubmittedDate: date('last_submitted_date'),
+    /** IANA timezone, used to work out the active day (6 AM cutoff) on the server. */
+    timezone: text('timezone').notNull().default('Asia/Kolkata'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -47,22 +52,69 @@ export const users = pgTable(
   ],
 )
 
-export const dailyLogs = pgTable(
-  'daily_logs',
+/** Admin-editable task list. Main tasks fill the mala and count for the streak. */
+export const activities = pgTable(
+  'activities',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    group: text('group').notNull().default('other'),
+    kind: activityKindEnum('kind').notNull().default('bonus'),
+    points: integer('points').notNull().default(10),
+    order: integer('order').notNull().default(0),
+    active: boolean('active').notNull().default(true),
+    /** Once-ever task (e.g. a special event) instead of daily. */
+    oneTime: boolean('one_time').notNull().default(false),
+    startDate: date('start_date'),
+    endDate: date('end_date'),
+    /** Link to complete the task: a YouTube video, a reading, etc. */
+    link: text('link'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('activity_id_format', sql`${t.id} ~ '^[a-z0-9-]{2,40}$'`),
+    check('activity_points_range', sql`${t.points} between 0 and 1000`),
+    check('activity_name_len', sql`char_length(${t.name}) between 1 and 60`),
+    check('activity_main_not_one_time', sql`not (${t.kind} = 'main' and ${t.oneTime})`),
+  ],
+)
+
+/** One row per task ticked on a day. Points are copied in, so later point changes don't rewrite history. */
+export const activityLogs = pgTable(
+  'activity_logs',
   {
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     date: date('date').notNull(),
-    tasks: jsonb('tasks').$type<Record<string, boolean>>().notNull().default({}),
-    chaturmasReadings: jsonb('chaturmas_readings').$type<Record<string, boolean>>().notNull().default({}),
-    submitted: boolean('submitted').notNull().default(false),
-    submittedAt: timestamp('submitted_at', { withTimezone: true }),
-    pointsAwarded: integer('points_awarded').notNull().default(0),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    activityId: text('activity_id')
+      .notNull()
+      .references(() => activities.id, { onDelete: 'cascade' }),
+    points: integer('points').notNull(),
+    createdAt: createdAt(),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.date] })],
+  (t) => [
+    primaryKey({ columns: [t.userId, t.date, t.activityId] }),
+    index('activity_logs_user_activity_idx').on(t.userId, t.activityId),
+    index('activity_logs_date_idx').on(t.date),
+  ],
 )
+
+export type AppConfigData = {
+  dailyQuote?: string
+  motivations?: string[]
+  motivationHours?: number
+  guruImages?: string[]
+  vanchan?: { vachnamrut?: string; vachnamrutLink?: string; swaminiVato?: string; swaminiVatoLink?: string }
+  achievementStages?: number[]
+}
+
+export const appConfig = pgTable('app_config', {
+  id: text('id').primaryKey(), // 'main'
+  data: jsonb('data').$type<AppConfigData>().notNull().default({}),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+})
 
 export const guns = pgTable(
   'guns',
@@ -197,6 +249,9 @@ export const legacyUsers = pgTable('legacy_users', {
   isAdmin: boolean('is_admin').notNull().default(false),
   isKshetraAdmin: boolean('is_kshetra_admin').notNull().default(false),
   adminKshetras: text('admin_kshetras').array(),
-  dailyLogs: jsonb('daily_logs').$type<Record<string, unknown>[]>().notNull().default([]),
+  /** Per-day ticks from the live app: [{ date, activities: { [activityId]: points } }]. */
+  dailyLogs: jsonb('daily_logs').$type<{ date: string; activities: Record<string, number> }[]>().notNull().default([]),
+  longestStreak: integer('longest_streak').notNull().default(0),
+  lastCompletedDate: date('last_completed_date'),
   claimedBy: uuid('claimed_by').references(() => users.id, { onDelete: 'set null' }),
 })
