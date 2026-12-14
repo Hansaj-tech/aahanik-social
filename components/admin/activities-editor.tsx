@@ -177,7 +177,7 @@ export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }
       <div>
         <h2 className="text-[24px] font-extrabold">Tasks</h2>
         <p className="mt-1 max-w-[60ch] text-muted-foreground">
-          Main tasks fill the mala and count for the streak. Changing points affects new ticks only; past days keep what they earned.
+          Main tasks fill the progress ring and count for the streak. Changing points affects new ticks only; past days keep what they earned.
         </p>
       </div>
       {section('main')}

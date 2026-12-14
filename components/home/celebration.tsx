@@ -1,7 +1,7 @@
 'use client'
 
-import { Flame } from 'lucide-react'
-import { Mala } from '@/components/mala'
+import { Check, Flame } from 'lucide-react'
+import { ProgressRing } from '@/components/progress-ring'
 
 /** Shown once, when the last main task of the day is ticked. */
 export function Celebration({ total, streak, onClose }: { total: number; streak: number; onClose: () => void }) {
@@ -15,9 +15,11 @@ export function Celebration({ total, streak, onClose }: { total: number; streak:
     >
       <div className="celebrate-card w-full max-w-sm rounded-3xl bg-ink px-6 pb-6 pt-6 text-center text-white" onClick={(e) => e.stopPropagation()}>
         <div className="flex justify-center">
-          <Mala done={Array.from({ length: total }, () => true)} size={132} tone="ink" />
+          <ProgressRing value={1} size={112} stroke={10}>
+            <Check className="h-10 w-10 text-white" strokeWidth={2.5} />
+          </ProgressRing>
         </div>
-        <h2 className="mt-2 text-[26px] font-extrabold">Aahanik complete</h2>
+        <h2 className="mt-4 text-[26px] font-extrabold">Aahanik complete</h2>
         <p className="mt-1 text-[15px] text-white/70">All {total} done today. Jai Swaminarayan.</p>
         <p className="mt-4 inline-flex items-center gap-1.5 text-[15px] text-white/80">
           <Flame className="h-4 w-4 text-kesar" />

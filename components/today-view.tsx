@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, ChevronDown, Clock, Flame } from 'lucide-react'
+import { ArrowRight, ChevronDown, Clock, Flame, Gem, Plus, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
-import { Mala } from '@/components/mala'
+import { ProgressRing } from '@/components/progress-ring'
+import { TaskGroup } from '@/components/home/task-group'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { WeekStrip } from '@/components/home/week-strip'
 import { TaskRow, type RowData } from '@/components/home/task-row'
 import { Celebration } from '@/components/home/celebration'
@@ -107,21 +109,12 @@ export function TodayView({ firstName, initial, config, motivation }: Props) {
     ACTIVITY_GROUPS.map((g) => {
       const items = list.filter((a) => groupOf(a.group) === g)
       if (!items.length) return null
-      const n = items.filter((a) => done.has(a.id)).length
       return (
-        <div key={g} className="mt-4">
-          <div className="mb-1.5 flex items-baseline justify-between px-1">
-            <h3 className="text-[15px] font-extrabold text-ink-soft">{GROUP_LABEL[g]}</h3>
-            <span className="text-[13px] tabular-nums text-muted-foreground">
-              {n} of {items.length}
-            </span>
-          </div>
-          <ul className="divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline bg-white">
-            {items.map((a) => (
-              <TaskRow key={a.id} task={rows.get(a.id)!} done={done.has(a.id)} streak={initial.streaks[a.id] ?? 0} onToggle={() => toggle(a.id)} />
-            ))}
-          </ul>
-        </div>
+        <TaskGroup key={g} group={g} done={items.filter((a) => done.has(a.id)).length} total={items.length}>
+          {items.map((a) => (
+            <TaskRow key={a.id} task={rows.get(a.id)!} done={done.has(a.id)} streak={initial.streaks[a.id] ?? 0} onToggle={() => toggle(a.id)} />
+          ))}
+        </TaskGroup>
       )
     })
 
@@ -145,93 +138,101 @@ export function TodayView({ firstName, initial, config, motivation }: Props) {
       )}
 
       {/* The 30%: one ink card carries today's progress. */}
-      <section aria-label="Today’s progress" className="mt-5 rounded-3xl bg-ink p-5 text-white">
-        <div className="flex items-center gap-5">
-          <Mala done={mainDone} size={124} tone="ink">
+      <section aria-label="Today’s progress" className="relative mt-5 overflow-hidden rounded-[28px] bg-ink p-5 text-white shadow-[0_20px_40px_-24px_rgba(31,25,21,0.6)]">
+        <div aria-hidden className="pointer-events-none absolute -left-16 -top-20 h-64 w-64 rounded-full bg-kesar/25 blur-3xl" />
+        <div className="relative flex items-center gap-5">
+          <ProgressRing value={main.length ? count / main.length : 0} size={128} stroke={12}>
             <span className="text-center leading-none">
-              <span className="block font-display text-[30px] font-extrabold tabular-nums">{count}</span>
-              <span className="text-[12px] text-white/60">of {main.length}</span>
+              <span className="block font-display text-[34px] font-extrabold tabular-nums">{count}</span>
+              <span className="text-[12px] text-white/55">of {main.length}</span>
             </span>
-          </Mala>
+          </ProgressRing>
           <div className="min-w-0 flex-1">
-            <p className="font-display text-[22px] font-extrabold leading-tight">
+            <span className="inline-flex rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-medium text-white/80">
+              {main.length ? Math.round((count / main.length) * 100) : 0}% complete
+            </span>
+            <p className="mt-2 font-display text-[24px] font-extrabold leading-[1.1]">
               {left === 0 ? 'All done today' : count === 0 ? 'Begin today’s Aahanik' : `${left} left today`}
             </p>
-            <dl className="mt-2 space-y-1 text-[14px] text-white/70">
-              <div className="flex items-center gap-1.5">
-                <Flame className="h-3.5 w-3.5 text-kesar" />
-                <dt className="sr-only">Streak</dt>
-                <dd>
-                  <span className="font-semibold text-white">{stats.streak}</span> day streak
-                </dd>
-              </div>
-              <div>
-                <dt className="sr-only">Rajipo</dt>
-                <dd>
-                  <span className="font-semibold text-white">{stats.rajipo.toLocaleString('en-IN')}</span> Rajipo
-                  <span className="text-white/50"> (+{stats.todayPoints} today)</span>
-                </dd>
-              </div>
-            </dl>
+            <p className="mt-1 text-[14px] text-white/60">{left === 0 ? 'Your streak is safe.' : 'Finish all to keep your streak.'}</p>
           </div>
         </div>
 
-        <div className="mt-5 border-t border-white/10 pt-4">
+        <dl className="relative mt-5 grid grid-cols-3 gap-2">
+          {[
+            { icon: <Flame className="h-4 w-4 text-kesar" />, value: String(stats.streak), label: 'Day streak' },
+            { icon: <Gem className="h-4 w-4 text-white/70" />, value: stats.rajipo.toLocaleString('en-IN'), label: 'Rajipo' },
+            { icon: <Plus className="h-4 w-4 text-white/70" />, value: String(stats.todayPoints), label: 'Today' },
+          ].map((s) => (
+            <div key={s.label} className="rounded-2xl bg-white/[0.06] px-3 py-2.5 ring-1 ring-white/[0.06]">
+              {s.icon}
+              <dd className="mt-1.5 font-display text-[19px] font-extrabold tabular-nums leading-none">{s.value}</dd>
+              <dt className="mt-1 text-[12px] text-white/55">{s.label}</dt>
+            </div>
+          ))}
+        </dl>
+
+        <div className="relative mt-4">
           <WeekStrip week={week} total={main.length} />
         </div>
 
         {next && (
           <a
             href={`#t-${next.id}`}
-            className="mt-4 flex h-12 items-center justify-between rounded-xl bg-white/[0.07] px-4 text-[15px] transition-colors duration-150 hover:bg-white/10 active:bg-white/15"
+            className="relative mt-4 flex h-12 items-center justify-between rounded-2xl bg-white px-4 text-[15px] text-ink transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.98]"
           >
             <span className="truncate">
-              <span className="text-white/60">Continue with </span>
+              <span className="text-ink/55">Continue with </span>
               <span className="font-semibold">{next.name}</span>
             </span>
-            <ArrowRight className="h-4 w-4 shrink-0 text-kesar" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-kesar text-white">
+              <ArrowRight className="h-4 w-4" />
+            </span>
           </a>
         )}
       </section>
 
       {(motivation || config.dailyQuote) && (
-        <blockquote className="mt-5 border-l-2 border-hairline pl-4 text-[15px] italic leading-relaxed text-ink-soft">{motivation || config.dailyQuote}</blockquote>
+        <figure className="mt-4 flex gap-3 rounded-2xl bg-surface px-4 py-3.5">
+          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-kesar" />
+          <blockquote className="text-[15px] leading-relaxed text-ink-soft">{motivation || config.dailyQuote}</blockquote>
+        </figure>
       )}
 
       <section aria-label="Today’s Aahanik" className="mt-7">
-        <div className="flex items-baseline justify-between">
+        <div className="mb-3 flex items-baseline justify-between">
           <h2 className="text-[22px] font-extrabold">Today’s Aahanik</h2>
           <span className="text-[14px] tabular-nums text-muted-foreground">
             {count} of {main.length}
           </span>
         </div>
-        {groups(main)}
+        <div className="flex flex-col gap-3">{groups(main)}</div>
       </section>
 
       {bonus.length > 0 && (
-        <section aria-label="Bonus Rajipo" className="mt-8">
-          <button
-            type="button"
-            onClick={() => {
-              setBonusOpen((o) => {
-                window.localStorage.setItem(BONUS_KEY, o ? '0' : '1')
-                return !o
-              })
-            }}
-            aria-expanded={bonusOpen}
-            className="flex w-full items-baseline justify-between text-left"
-          >
-            <span>
-              <span className="block text-[22px] font-extrabold">Bonus Rajipo</span>
-              <span className="text-[14px] text-muted-foreground">Extra seva and smaran. Adds Rajipo, not part of your streak.</span>
+        <Collapsible
+          open={bonusOpen}
+          onOpenChange={(o) => {
+            setBonusOpen(o)
+            window.localStorage.setItem(BONUS_KEY, o ? '1' : '0')
+          }}
+          className="mt-8"
+        >
+          <CollapsibleTrigger className="flex w-full items-center gap-3 rounded-2xl bg-surface p-4 text-left">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-kesar shadow-sm">
+              <Sparkles className="h-5 w-5" />
             </span>
-            <span className="flex shrink-0 items-center gap-1 pl-3 text-[14px] tabular-nums text-muted-foreground">
-              {bonusCount} of {bonus.length}
+            <span className="min-w-0 flex-1">
+              <span className="block text-[18px] font-extrabold leading-tight">Bonus Rajipo</span>
+              <span className="text-[13px] text-muted-foreground">Extra seva and smaran. Not part of your streak.</span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1 text-[13px] font-semibold tabular-nums text-muted-foreground">
+              {bonusCount}/{bonus.length}
               <ChevronDown className={cn('h-4 w-4 transition-transform duration-200 ease-[var(--ease-out)]', bonusOpen && 'rotate-180')} />
             </span>
-          </button>
-          {bonusOpen && groups(bonus)}
-        </section>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="mt-3 flex flex-col gap-3">{groups(bonus)}</CollapsibleContent>
+        </Collapsible>
       )}
 
       <BadgeStrip rajipo={stats.rajipo} stages={config.achievementStages ?? []} />

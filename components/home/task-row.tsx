@@ -29,12 +29,12 @@ export function TaskRow({ task, done, streak, onToggle }: { task: RowData; done:
         type="button"
         onClick={onToggle}
         aria-pressed={done}
-        className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-2 text-left transition-colors duration-150 active:bg-surface"
+        className="group flex min-h-[60px] min-w-0 flex-1 items-center gap-3 py-2.5 pl-4 pr-2 text-left transition-colors duration-150 active:bg-surface"
       >
         <span
           className={cn(
-            'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-[background-color,border-color] duration-150',
-            done ? 'border-kesar bg-kesar text-white' : 'border-[#cdc3bc] bg-white',
+            'flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full border-2 transition-[background-color,border-color,transform] duration-150 ease-[var(--ease-out)] group-active:scale-90',
+            done ? 'border-kesar bg-kesar text-white' : 'border-[#d4cbc4] bg-white',
           )}
         >
           <Check
@@ -44,20 +44,30 @@ export function TaskRow({ task, done, streak, onToggle }: { task: RowData; done:
           />
         </span>
         <span className="min-w-0 flex-1">
-          <span className={cn('block text-[16px] leading-snug transition-colors duration-150', done ? 'text-muted-foreground' : 'text-foreground')}>{task.name}</span>
-          {(streak > 1 || task.oneTime) && (
-            <span className="mt-0.5 flex items-center gap-2 text-[13px] text-muted-foreground">
-              {streak > 1 && (
-                <span className="inline-flex items-center gap-1">
-                  <Flame className="h-3 w-3" />
-                  {streak} days
-                </span>
-              )}
-              {task.oneTime && <span>Once{task.endDate ? `, until ${shortDay(task.endDate)}` : ''}</span>}
-            </span>
-          )}
+          <span className={cn('block text-[16px] font-medium leading-snug transition-colors duration-150', done ? 'text-muted-foreground line-through decoration-[#cfc6bf]' : 'text-foreground')}>
+            {task.name}
+          </span>
+          <span className="mt-0.5 flex items-center gap-2 text-[13px] text-muted-foreground">
+            {streak > 1 ? (
+              <span className="inline-flex items-center gap-1">
+                <Flame className="h-3 w-3 text-kesar" />
+                {streak}-day streak
+              </span>
+            ) : task.oneTime ? (
+              <span>One-time{task.endDate ? `, until ${shortDay(task.endDate)}` : ''}</span>
+            ) : task.reading ? (
+              <span>This week’s reading inside</span>
+            ) : null}
+          </span>
         </span>
-        <span className="shrink-0 text-[14px] tabular-nums text-muted-foreground">+{task.points}</span>
+        <span
+          className={cn(
+            'shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums transition-colors duration-150',
+            done ? 'bg-kesar/10 text-kesar-deep' : 'bg-surface text-muted-foreground',
+          )}
+        >
+          +{task.points}
+        </span>
       </button>
 
       {hasAction && (
@@ -67,7 +77,7 @@ export function TaskRow({ task, done, streak, onToggle }: { task: RowData; done:
               type="button"
               onClick={() => setSheet(true)}
               aria-label={`This week’s reading for ${task.name}`}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-ink-soft hover:bg-surface"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface"
             >
               <BookOpen className="h-[18px] w-[18px]" />
             </button>
@@ -77,7 +87,7 @@ export function TaskRow({ task, done, streak, onToggle }: { task: RowData; done:
               target="_blank"
               rel="noopener noreferrer"
               aria-label={isVideo(task.link!) ? `Play ${task.name}` : `Open link for ${task.name}`}
-              className="flex h-10 w-10 items-center justify-center rounded-full text-ink-soft hover:bg-surface"
+              className="flex h-10 w-10 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface"
             >
               {isVideo(task.link!) ? <Play className="h-[17px] w-[17px]" /> : <ExternalLink className="h-[17px] w-[17px]" />}
             </a>

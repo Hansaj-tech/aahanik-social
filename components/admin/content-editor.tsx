@@ -92,7 +92,7 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-1 text-[18px] font-extrabold">Guru image and badges</legend>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="cfg-guruImages">Image links, one per line (the first is shown inside the mala)</Label>
+          <Label htmlFor="cfg-guruImages">Image links, one per line (the first is shown next to the greeting)</Label>
           <Textarea {...bind('guruImages')} rows={3} placeholder="https://" />
         </div>
         <div className="flex flex-col gap-1.5">

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Flame } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { UserAvatar } from '@/components/user-avatar'
 import type { LeaderboardView, LeaderRow } from '@/lib/dal/leaderboard'
 import { cn } from '@/lib/utils'
@@ -12,7 +13,12 @@ import { cn } from '@/lib/utils'
 function Row({ r }: { r: LeaderRow }) {
   return (
     <li className={cn('flex items-center gap-3 rounded-xl px-2 py-2', r.isMe && 'bg-surface')}>
-      <span className={cn('w-6 shrink-0 text-center font-display text-[16px] font-extrabold tabular-nums', r.rank <= 3 ? 'text-ink' : 'text-muted-foreground')}>
+      <span
+        className={cn(
+          'flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-display text-[14px] font-extrabold tabular-nums',
+          r.rank === 1 ? 'bg-gradient-to-b from-[#ff9a5c] to-kesar text-white' : r.rank <= 3 ? 'bg-ink text-white' : 'text-muted-foreground',
+        )}
+      >
         {r.rank}
       </span>
       <Link href={`/u/${r.username}`} className="flex min-w-0 flex-1 items-center gap-3">
@@ -44,7 +50,7 @@ export function Leaderboard({ data, kshetraChoices }: { data: LeaderboardView; k
   const view = data[mode]
 
   return (
-    <section aria-label="Leaderboard" className="mx-4 mb-8 rounded-2xl border border-hairline p-3">
+    <section aria-label="Leaderboard" className="mx-4 mb-8 rounded-2xl bg-white p-3 shadow-[0_1px_2px_rgba(31,25,21,0.06),0_8px_24px_-16px_rgba(31,25,21,0.18)] ring-1 ring-hairline">
       <div className="flex flex-wrap items-center gap-2 px-1 pt-1">
         <h2 className="mr-auto text-[20px] font-extrabold">{data.kshetra} leaderboard</h2>
         {kshetraChoices.length > 1 && (
@@ -61,19 +67,12 @@ export function Leaderboard({ data, kshetraChoices }: { data: LeaderboardView; k
             </SelectContent>
           </Select>
         )}
-        <div role="tablist" className="flex rounded-full bg-muted p-1">
-          {(['monthly', 'lifetime'] as const).map((m) => (
-            <button
-              key={m}
-              role="tab"
-              aria-selected={mode === m}
-              onClick={() => setMode(m)}
-              className={cn('h-8 rounded-full px-3 text-[14px] font-medium', mode === m ? 'bg-white text-foreground shadow-sm' : 'text-muted-foreground')}
-            >
-              {m === 'monthly' ? 'This month' : 'All time'}
-            </button>
-          ))}
-        </div>
+        <Tabs value={mode} onValueChange={(v) => setMode(v as 'monthly' | 'lifetime')}>
+          <TabsList className="h-9 rounded-full">
+            <TabsTrigger value="monthly" className="rounded-full px-3 text-[13px]">This month</TabsTrigger>
+            <TabsTrigger value="lifetime" className="rounded-full px-3 text-[13px]">All time</TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
       {view.top.length === 0 ? (
         <p className="px-2 py-6 text-muted-foreground">No one in {data.kshetra} has earned Rajipo yet. Tick a task to start the board.</p>
