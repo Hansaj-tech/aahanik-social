@@ -44,6 +44,8 @@ export interface TrackerState {
   longestStreak: number
   /** The 7 days ending on `date`: how many main tasks were done each day. */
   week: { date: string; done: number }[]
+  /** The day before, which can still be filled in to save a streak. */
+  previous: { date: string; done: string[]; points: number; available: string[] }
 }
 
 export async function getTracker(actor: Actor): Promise<TrackerState> {
@@ -52,6 +54,7 @@ export async function getTracker(actor: Actor): Promise<TrackerState> {
   const calendarToday = activeDateFor(tz, new Date(Date.now() + 6 * 3600_000)) // local calendar date
   const acts = await listActivities(date)
   const since = addDays(date, -400)
+  const prevDate = addDays(date, -1)
 
   const [history, oneTime, me] = await Promise.all([
     db
@@ -100,6 +103,12 @@ export async function getTracker(actor: Actor): Promise<TrackerState> {
     streak: me[0]?.streak ?? 0,
     longestStreak: me[0]?.longestStreak ?? 0,
     week,
+    previous: {
+      date: prevDate,
+      done: acts.filter((a) => !a.oneTime && byActivity.get(a.id)?.includes(prevDate)).map((a) => a.id),
+      points: history.filter((h) => h.date === prevDate).reduce((n, h) => n + h.points, 0),
+      available: acts.filter((a) => !a.oneTime && isWithinWindow(prevDate, a.startDate, a.endDate)).map((a) => a.id),
+    },
   }
 }
 
@@ -112,12 +121,17 @@ export async function getTracker(actor: Actor): Promise<TrackerState> {
  * Four statements inside one transaction; the user row is locked so fast
  * repeated taps serialize.
  */
+export type Day = 'today' | 'previous'
+
 export async function setActivity(
   actor: Actor,
   activityId: string,
   done: boolean,
+  day: Day = 'today',
 ): Promise<{ todayPoints: number; rajipo: number; streak: number }> {
-  const date = await activeDate(actor)
+  // Only the active day, or the one before it (to fill in a forgotten day), can change.
+  const active = await activeDate(actor)
+  const date = day === 'previous' ? addDays(active, -1) : active
   return db.transaction(async (tx) => {
     // 1. Load the task and lock the user row in one round trip.
     const [act] = await tx
@@ -135,6 +149,7 @@ export async function setActivity(
       .where(eq(activities.id, activityId))
       .for('update', { of: users })
     if (!act || !act.active || !isWithinWindow(date, act.startDate, act.endDate)) throw new TrackerError('This task isn’t available today')
+    if (act.oneTime && day === 'previous') throw new TrackerError('One-time tasks can only be ticked on the day')
 
     // 2. Add or remove the tick.
     let delta = 0
@@ -183,7 +198,7 @@ export async function setActivity(
     const patch: Record<string, unknown> = { rajipo: sql`${users.rajipo} + ${delta}` }
     if (days !== null || act.kind === 'main') {
       const list = days ?? []
-      const streak = streakFromDates(list, date)
+      const streak = streakFromDates(list, active)
       patch.streak = streak
       patch.lastSubmittedDate = list.sort().at(-1) ?? null
       patch.longestStreak = sql`greatest(${users.longestStreak}, ${streak})`

@@ -26,8 +26,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const hours = config.motivationHours ?? 24
   const motivation = lines.length ? lines[Math.floor(Date.now() / (hours * 3600_000)) % lines.length] : null
   const chaturmasDay = chaturmas ? getChaturmasDayNumber(new Date(), chaturmas) : null
-  const mine = leaderboard.kshetra === me.kshetra ? (leaderboard.monthly.me ?? leaderboard.monthly.top.find((r) => r.isMe)) : null
-  const myRank = mine ? { rank: mine.rank, kshetra: me.kshetra } : null
 
   return (
     <>
@@ -37,7 +35,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         config={config}
         motivation={motivation}
         isStaff={me.role !== 'member'}
-        rank={myRank}
       />
       <Leaderboard data={leaderboard} kshetraChoices={choices} />
       {chaturmas && chaturmasDay && (

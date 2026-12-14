@@ -25,12 +25,13 @@ async function mkUser(name: string, kshetra: string, role: Actor['role'] = 'memb
   return { id: u.id, role: u.role, kshetra: u.kshetra, adminKshetras: u.adminKshetras }
 }
 
-let A: Actor, B: Actor, K2: Actor, K1: Actor, ADMIN: Actor
+let A: Actor, B: Actor, C: Actor, K2: Actor, K1: Actor, ADMIN: Actor
 let gunId: string
 
 beforeAll(async () => {
   A = await mkUser('alice', 'K1')
   B = await mkUser('bob', 'K2')
+  C = await mkUser('carol', 'K5')
   K2 = await mkUser('k2adm', 'K5', 'kshetra_admin', ['K2'])
   K1 = await mkUser('k1adm', 'K1', 'kshetra_admin', ['K1'])
   ADMIN = await mkUser('root', 'K1', 'admin')
@@ -137,6 +138,22 @@ describe('Aahanik tracker', () => {
     expect((await setActivity(B, 'pooja', false)).streak).toBe(0)
     const last = await setActivity(B, 'pooja', true)
     expect(last).toMatchObject({ streak: 1, rajipo: 100, todayPoints: 100 })
+  })
+
+  it('lets you fill in a forgotten previous day to keep the streak, but no further back', async () => {
+    for (const id of MAIN) await setActivity(C, id, true, 'previous')
+    const t = await getTracker(C)
+    expect(t.previous.done).toHaveLength(10)
+    expect(t.previous.points).toBe(100)
+    expect(t.streak).toBe(1) // yesterday complete, today not yet started: streak alive
+    for (const id of MAIN) await setActivity(C, id, true)
+    expect((await getTracker(C)).streak).toBe(2)
+    expect((await setActivity(C, 'pooja', false, 'previous')).streak).toBe(1) // unticking yesterday breaks the run
+  }, 90_000) // 21 sequential round trips to Neon
+
+  it('refuses one-time tasks on the previous day', async () => {
+    await db.insert(schema.activities).values({ id: `${run}-once2`, name: 'Event', kind: 'bonus', oneTime: true })
+    await expect(setActivity(C, `${run}-once2`, true, 'previous')).rejects.toThrow(/on the day/)
   })
 
   it('bonus tasks never affect the streak', async () => {

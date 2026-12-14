@@ -13,10 +13,11 @@ const activityId = z.string().regex(/^[a-z0-9-]{2,40}$/)
 export async function toggleActivityAction(
   id: string,
   done: boolean,
+  day: 'today' | 'previous' = 'today',
 ): Promise<Result<{ todayPoints: number; rajipo: number; streak: number }>> {
   return run(async () => {
     const me = await requireUser()
-    return setActivity(toActor(me), activityId.parse(id), z.boolean().parse(done))
+    return setActivity(toActor(me), activityId.parse(id), z.boolean().parse(done), z.enum(['today', 'previous']).parse(day))
   })
 }
 
