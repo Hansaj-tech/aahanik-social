@@ -1,12 +1,14 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Flame, PenLine } from 'lucide-react'
+import { Flame, Lock, PenLine } from 'lucide-react'
 import { requireUserPage, toActor } from '@/lib/dal/session'
 import { getPublicProfile } from '@/lib/dal/users'
 import { getProfileCounts, getProfileGuns } from '@/lib/dal/guns'
 import { Button } from '@/components/ui/button'
 import { UserAvatar } from '@/components/user-avatar'
 import { GunCard } from '@/components/gun-card'
+import { BadgeStrip } from '@/components/badge-strip'
+import { getConfig } from '@/lib/dal/config'
 import { USERNAME_RE } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
@@ -25,8 +27,12 @@ export default async function ProfilePage({
   if (!profile) notFound()
 
   const tab = rawTab === 'written' ? 'written' : 'received'
-  const [guns, counts] = await Promise.all([getProfileGuns(toActor(me), profile.id, tab), getProfileCounts(profile.id)])
   const isMe = profile.id === me.id
+  const [guns, counts, config] = await Promise.all([
+    getProfileGuns(toActor(me), profile.id, tab),
+    getProfileCounts(profile.id),
+    isMe ? getConfig() : null,
+  ])
   const first = profile.displayName.split(' ')[0]
 
   return (
@@ -37,7 +43,7 @@ export default async function ProfilePage({
           <UserAvatar name={profile.displayName} src={profile.avatarUrl} className="h-[88px] w-[88px] text-2xl ring-4 ring-white" />
           {isMe ? (
             <Button asChild variant="outline" className="h-10 rounded-full border-stone px-4">
-              <Link href="/me">Edit profile</Link>
+              <Link href="/settings">Edit profile</Link>
             </Button>
           ) : (
             <Button asChild className="h-10 gap-2 rounded-full px-4">
@@ -77,6 +83,20 @@ export default async function ProfilePage({
             </dd>
           </div>
         </dl>
+
+        {isMe && config && (
+          <section aria-label="Only you can see this" className="mt-5 rounded-[24px] bg-white p-4 shadow-[0_1px_2px_rgba(31,25,21,0.05)]">
+            <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+              <Lock className="h-3.5 w-3.5" />
+              Only you can see this
+            </p>
+            <p className="mt-1 text-[15px]">
+              <strong className="font-display text-[22px] font-extrabold tabular-nums">{me.rajipo.toLocaleString('en-IN')}</strong>{' '}
+              <span className="text-muted-foreground">Rajipo in total</span>
+            </p>
+            <BadgeStrip rajipo={me.rajipo} stages={config.achievementStages ?? []} />
+          </section>
+        )}
       </section>
 
       <nav aria-label="Profile sections" className="mt-5 flex border-b border-stone px-4">

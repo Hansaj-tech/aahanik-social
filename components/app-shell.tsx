@@ -4,23 +4,25 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { BookOpen, PenLine, ShieldCheck, Sun, User, Users } from 'lucide-react'
-import { UserButton } from '@clerk/nextjs'
+import { UserAvatar } from '@/components/user-avatar'
 import { cn } from '@/lib/utils'
 
 interface ShellProps {
   username: string
+  displayName: string
+  avatarUrl: string | null
   isStaff: boolean
   children: React.ReactNode
 }
 
-export function AppShell({ username, isStaff, children }: ShellProps) {
+export function AppShell({ username, displayName, avatarUrl, isStaff, children }: ShellProps) {
   const pathname = usePathname()
   const tabs = [
     { href: '/', label: 'Aahanik', icon: Sun, active: pathname === '/' },
     { href: '/feed', label: 'Gun feed', icon: Users, active: pathname.startsWith('/feed') || (pathname.startsWith('/gun/') && pathname !== '/gun/new') },
     { href: '/gun/new', label: 'Write', icon: PenLine, active: pathname === '/gun/new', primary: true },
     { href: '/chaturmas', label: 'Chaturmas', icon: BookOpen, active: pathname.startsWith('/chaturmas') },
-    { href: `/u/${username}`, label: 'Profile', icon: User, active: pathname === `/u/${username}` || pathname === '/me' },
+    { href: `/u/${username}`, label: 'Profile', icon: User, active: pathname === `/u/${username}` || pathname === '/settings' },
   ]
 
   return (
@@ -69,13 +71,9 @@ export function AppShell({ username, isStaff, children }: ShellProps) {
                 <span className="hidden sm:inline">Admin</span>
               </Link>
             )}
-            <div className="ml-1 flex items-center">
-              <UserButton>
-                <UserButton.MenuItems>
-                  <UserButton.Link label="Edit profile" labelIcon={<User className="h-4 w-4" />} href="/me" />
-                </UserButton.MenuItems>
-              </UserButton>
-            </div>
+            <Link href={`/u/${username}`} aria-label="Your profile" className="ml-1 rounded-full transition-transform duration-150 ease-[var(--ease-out)] active:scale-95">
+              <UserAvatar name={displayName} src={avatarUrl} className="h-8 w-8" />
+            </Link>
           </nav>
         </div>
       </header>

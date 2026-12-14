@@ -5,7 +5,6 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Flame, History, ShieldCheck } from 'lucide-react'
-import { UserButton } from '@clerk/nextjs'
 import { toast } from 'sonner'
 import { ProgressRing } from '@/components/progress-ring'
 import { SectionCard } from '@/components/home/section-card'
@@ -157,9 +156,6 @@ export function TodayView({ firstName, initial, config, isStaff }: Props) {
               <ShieldCheck className="h-[18px] w-[18px]" />
             </Link>
           )}
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/70 backdrop-blur sm:hidden">
-            <UserButton />
-          </span>
         </div>
 
         {/* The main card: today's progress and today's Rajipo, once. */}

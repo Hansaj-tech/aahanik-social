@@ -15,7 +15,7 @@ export function BadgeStrip({ rajipo, stages }: { rajipo: number; stages: number[
   const pct = nextIdx !== null ? Math.min(1, (rajipo - prev) / (target - prev)) : 1
 
   return (
-    <section aria-label="Badges" className="mt-8 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(31,25,21,0.06),0_8px_24px_-16px_rgba(31,25,21,0.18)] ring-1 ring-hairline">
+    <section aria-label="Badges" className="mt-4 border-t border-hairline pt-4">
       <div className="flex items-baseline justify-between">
         <h2 className="text-[18px] font-extrabold">Badges</h2>
         <span className="text-[13px] font-semibold tabular-nums text-muted-foreground">
