@@ -26,13 +26,22 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const hours = config.motivationHours ?? 24
   const motivation = lines.length ? lines[Math.floor(Date.now() / (hours * 3600_000)) % lines.length] : null
   const chaturmasDay = chaturmas ? getChaturmasDayNumber(new Date(), chaturmas) : null
+  const mine = leaderboard.kshetra === me.kshetra ? (leaderboard.monthly.me ?? leaderboard.monthly.top.find((r) => r.isMe)) : null
+  const myRank = mine ? { rank: mine.rank, kshetra: me.kshetra } : null
 
   return (
     <>
-      <TodayView firstName={me.displayName.split(' ')[0]} initial={tracker} config={config} motivation={motivation} />
+      <TodayView
+        firstName={me.displayName.split(' ')[0]}
+        initial={tracker}
+        config={config}
+        motivation={motivation}
+        isStaff={me.role !== 'member'}
+        rank={myRank}
+      />
       <Leaderboard data={leaderboard} kshetraChoices={choices} />
       {chaturmas && chaturmasDay && (
-        <Link href="/chaturmas" className="flex items-center gap-3 border-t border-stone px-4 py-4 hover:bg-muted/60">
+        <Link href="/chaturmas" className="mx-4 mb-8 flex items-center gap-3 rounded-[24px] bg-white px-4 py-4 shadow-[0_1px_2px_rgba(31,25,21,0.05)]">
           <BookOpen className="h-5 w-5 text-kesar" />
           <span className="flex-1">
             <span className="block font-display text-[18px] font-extrabold leading-tight">Chaturmas reading</span>

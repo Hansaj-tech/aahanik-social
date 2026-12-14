@@ -10,7 +10,7 @@ import './globals.css'
 // stack for Chaturmas readings.
 const raleway = Raleway({
   subsets: ['latin'],
-  weight: ['700', '800', '900'],
+  weight: ['500', '600', '700', '800'],
   variable: '--font-raleway',
 })
 

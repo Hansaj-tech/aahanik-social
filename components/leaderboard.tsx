@@ -50,9 +50,9 @@ export function Leaderboard({ data, kshetraChoices }: { data: LeaderboardView; k
   const view = data[mode]
 
   return (
-    <section aria-label="Leaderboard" className="mx-4 mb-8 rounded-2xl bg-white p-3 shadow-[0_1px_2px_rgba(31,25,21,0.06),0_8px_24px_-16px_rgba(31,25,21,0.18)] ring-1 ring-hairline">
+    <section aria-label="Leaderboard" className="mx-4 mb-4 rounded-[26px] bg-white p-3 shadow-[0_1px_2px_rgba(31,25,21,0.05)]">
       <div className="flex flex-wrap items-center gap-2 px-1 pt-1">
-        <h2 className="mr-auto text-[20px] font-extrabold">{data.kshetra} leaderboard</h2>
+        <h2 className="mr-auto text-[18px] font-bold">{data.kshetra} leaderboard</h2>
         {kshetraChoices.length > 1 && (
           <Select value={data.kshetra} onValueChange={(k) => router.push(`/?lb=${encodeURIComponent(k)}`, { scroll: false })}>
             <SelectTrigger aria-label="Kshetra" className="h-9 w-auto gap-1 rounded-full border-hairline text-[14px]">

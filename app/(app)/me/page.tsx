@@ -4,10 +4,12 @@ import { requireUserPage, toActor } from '@/lib/dal/session'
 import { getMyStats } from '@/lib/dal/users'
 import { Button } from '@/components/ui/button'
 import { ProfileForm } from '@/components/profile-form'
+import { BadgeStrip } from '@/components/badge-strip'
+import { getConfig } from '@/lib/dal/config'
 
 export default async function MePage() {
   const me = await requireUserPage()
-  const stats = await getMyStats(toActor(me))
+  const [stats, config] = await Promise.all([getMyStats(toActor(me)), getConfig()])
   return (
     <div className="flex flex-col gap-8 px-4 py-6">
       <div>
@@ -28,6 +30,9 @@ export default async function MePage() {
             </dd>
           </div>
         </dl>
+      </div>
+      <div className="-mt-4">
+        <BadgeStrip rajipo={stats.rajipo} stages={config.achievementStages ?? []} />
       </div>
       <ProfileForm initial={{ username: me.username, displayName: me.displayName, bio: me.bio, kshetra: me.kshetra }} />
       <SignOutButton redirectUrl="/sign-in">

@@ -24,8 +24,14 @@ export function AppShell({ username, isStaff, children }: ShellProps) {
   ]
 
   return (
-    <div className="min-h-dvh bg-background pb-[calc(72px+env(safe-area-inset-bottom))] sm:pb-0">
-      <header className="sticky top-0 z-40 border-b border-hairline bg-white/90 pt-[env(safe-area-inset-top)] text-ink backdrop-blur-md">
+    <div className="min-h-dvh bg-surface pb-[calc(92px+env(safe-area-inset-bottom))] sm:pb-0">
+      {/* Home has its own greeting row on phones, so the bar is hidden there. */}
+      <header
+        className={cn(
+          'sticky top-0 z-40 border-b border-hairline bg-white/90 pt-[env(safe-area-inset-top)] text-ink backdrop-blur-md',
+          pathname === '/' && 'hidden sm:block',
+        )}
+      >
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between gap-3 px-4">
           <Link href="/" className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-full">
@@ -76,9 +82,10 @@ export function AppShell({ username, isStaff, children }: ShellProps) {
 
       <main className="mx-auto max-w-2xl">{children}</main>
 
+      {/* Floating pill tab bar */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
+        className="fixed inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom))] z-40 rounded-full bg-white/95 p-1.5 shadow-[0_12px_32px_-12px_rgba(31,25,21,0.3)] ring-1 ring-hairline backdrop-blur-md sm:hidden"
       >
         <div className="mx-auto grid max-w-md grid-cols-5">
           {tabs.map((t) => (
@@ -87,18 +94,18 @@ export function AppShell({ username, isStaff, children }: ShellProps) {
               href={t.href}
               aria-current={t.active ? 'page' : undefined}
               className={cn(
-                'flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[12px] font-medium',
-                t.active ? 'text-ink' : 'text-muted-foreground',
+                'flex h-[54px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium transition-colors duration-150',
+                t.active ? 'bg-surface text-ink' : 'text-muted-foreground',
               )}
             >
               {t.primary ? (
-                <span className="-mt-6 mb-0.5 flex h-12 w-12 items-center justify-center rounded-full bg-ink text-white ring-4 ring-white transition-transform duration-150 active:scale-95">
-                  <t.icon className="h-5 w-5" />
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-ink text-white">
+                  <t.icon className="h-4 w-4" />
                 </span>
               ) : (
-                <t.icon className="h-[22px] w-[22px]" strokeWidth={t.active ? 2.4 : 1.8} />
+                <t.icon className="h-[21px] w-[21px]" strokeWidth={t.active ? 2.3 : 1.8} />
               )}
-              {t.label}
+              {!t.primary && t.label}
             </Link>
           ))}
         </div>
