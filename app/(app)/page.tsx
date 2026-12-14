@@ -18,7 +18,7 @@ export default async function TodayPage() {
         <Link href="/chaturmas" className="flex items-center gap-3 border-t border-stone px-4 py-4 hover:bg-muted/60">
           <BookOpen className="h-5 w-5 text-kesar" />
           <span className="flex-1">
-            <span className="block font-display text-[18px] font-bold leading-tight">Chaturmas reading</span>
+            <span className="block font-display text-[18px] font-extrabold leading-tight">Chaturmas reading</span>
             <span className="text-[14px] text-muted-foreground">
               Day {chaturmasDay} of {chaturmas.totalDays}
             </span>

@@ -11,19 +11,19 @@ export default async function MePage() {
   return (
     <div className="flex flex-col gap-8 px-4 py-6">
       <div>
-        <h1 className="text-[32px] font-bold">Your profile</h1>
+        <h1 className="text-[32px] font-extrabold">Your profile</h1>
         <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[15px]">
           <div className="flex items-center gap-1.5">
             <Flame className="h-4 w-4 fill-genda text-genda" />
             <dt className="sr-only">Streak</dt>
             <dd>
-              <strong className="font-semibold">{stats.streak}</strong> <span className="text-muted-foreground">day streak, shown on your profile</span>
+              <strong className="font-extrabold">{stats.streak}</strong> <span className="text-muted-foreground">day streak, shown on your profile</span>
             </dd>
           </div>
           <div>
             <dt className="sr-only">Rajipo</dt>
             <dd>
-              <strong className="font-semibold">{stats.rajipo.toLocaleString('en-IN')}</strong>{' '}
+              <strong className="font-extrabold">{stats.rajipo.toLocaleString('en-IN')}</strong>{' '}
               <span className="text-muted-foreground">Rajipo, only you can see this</span>
             </dd>
           </div>

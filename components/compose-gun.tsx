@@ -61,7 +61,7 @@ export function ComposeGun({ preselected }: { preselected: PublicUser | null }) 
           <div className="mt-2 flex items-center gap-3">
             <UserAvatar name={subject.displayName} src={subject.avatarUrl} className="h-12 w-12" />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-display text-[22px] font-bold leading-tight">{subject.displayName}</p>
+              <p className="truncate font-display text-[22px] font-extrabold leading-tight">{subject.displayName}</p>
               <p className="truncate text-[14px] text-muted-foreground">
                 @{subject.username}, {subject.kshetra}
               </p>

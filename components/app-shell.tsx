@@ -31,7 +31,7 @@ export function AppShell({ username, isStaff, children }: ShellProps) {
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white">
               <Image src="/baps-logo.png" alt="" width={24} height={24} className="object-contain" />
             </span>
-            <span className="font-display text-[22px] font-bold leading-none">Aahanik</span>
+            <span className="font-display text-[22px] font-extrabold leading-none">Aahanik</span>
           </Link>
           <nav className="flex items-center gap-1" aria-label="Main">
             <div className="hidden items-center sm:flex">

@@ -1,21 +1,23 @@
 import type { Metadata, Viewport } from 'next'
-import { DM_Sans, Inter, Noto_Sans_Gujarati } from 'next/font/google'
+import { DM_Sans, Noto_Sans_Gujarati, Raleway } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { ClerkProvider } from '@clerk/nextjs'
 import { Toaster } from '@/components/ui/sonner'
 import './globals.css'
 
-// DM Sans for headings, Inter for text. Neither has Gujarati glyphs, so
-// Noto Sans Gujarati sits behind both in the stack for Chaturmas readings.
-const dmSans = DM_Sans({
+// Raleway (heavy) for headings and bold text, DM Sans for everything else.
+// Neither has Gujarati glyphs, so Noto Sans Gujarati sits behind both in the
+// stack for Chaturmas readings.
+const raleway = Raleway({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-dm-sans',
+  weight: ['700', '800', '900'],
+  variable: '--font-raleway',
 })
 
-const inter = Inter({
+const dmSans = DM_Sans({
   subsets: ['latin'],
-  variable: '--font-inter',
+  weight: ['400', '500', '600'],
+  variable: '--font-dm-sans',
 })
 
 const gujarati = Noto_Sans_Gujarati({
@@ -61,15 +63,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           colorMutedForeground: '#74625b',
           colorBackground: '#ffffff',
           borderRadius: '0.875rem',
-          fontFamily: 'var(--font-inter), var(--font-gujarati), system-ui, sans-serif',
+          fontFamily: 'var(--font-dm-sans), var(--font-gujarati), system-ui, sans-serif',
         },
         elements: {
           cardBox: 'shadow-none border border-stone',
-          headerTitle: 'font-display text-[22px] font-bold tracking-tight',
+          headerTitle: 'font-display text-[22px] font-extrabold',
         },
       }}
     >
-      <html lang="en" className={`${dmSans.variable} ${inter.variable} ${gujarati.variable}`}>
+      <html lang="en" className={`${raleway.variable} ${dmSans.variable} ${gujarati.variable}`}>
         <body className="font-sans antialiased">
           {children}
           <Toaster position="top-center" />

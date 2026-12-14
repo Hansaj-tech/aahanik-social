@@ -125,7 +125,7 @@ export function Feed({ sort, range, kshetra, initial, initialHasMore, viewerUser
 
       {items.length === 0 ? (
         <div className="px-4 py-14">
-          <h2 className="text-[26px] font-bold">
+          <h2 className="text-[26px] font-extrabold">
             {sort === 'top' && range !== 'all'
               ? `No Guns ${{ day: 'today', week: 'this week', month: 'this month' }[range]}${kshetra ? ` in ${kshetra}` : ''} yet`
               : `No Guns${kshetra ? ` in ${kshetra}` : ''} yet`}

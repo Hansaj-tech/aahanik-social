@@ -49,8 +49,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), var(--font-gujarati), system-ui, sans-serif;
-  --font-display: var(--font-dm-sans), var(--font-gujarati), system-ui, sans-serif;
+  --font-sans: var(--font-dm-sans), var(--font-gujarati), system-ui, sans-serif;
+  --font-display: var(--font-raleway), var(--font-gujarati), system-ui, sans-serif;
   --color-kesar: var(--kesar);
   --color-kesar-deep: var(--kesar-deep);
   --color-kumkum: var(--kumkum);
@@ -103,13 +103,21 @@
     @apply bg-background text-foreground;
     font-size: 16px;
     line-height: 1.55;
-    font-feature-settings: 'cv11', 'ss01';
     -webkit-font-smoothing: antialiased;
   }
-  h1, h2, h3 {
+  /* Headings and bold text: heavy Raleway. Raleway defaults to old-style
+     figures, so force lining numerals for counts like "4 of 10". */
+  h1, h2, h3, strong, b, .font-display, .font-bold, .font-extrabold {
     font-family: var(--font-display);
+    font-variant-numeric: lining-nums;
+  }
+  h1, h2, h3 {
+    font-weight: 800;
     line-height: 1.1;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.015em;
+  }
+  strong, b, .font-bold {
+    font-weight: 800;
   }
   :focus-visible {
     outline: 2px solid var(--kesar);

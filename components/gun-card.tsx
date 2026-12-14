@@ -74,7 +74,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
           <div className="flex items-baseline gap-2">
             <Link
               href={`/u/${gun.subject.username}`}
-              className="truncate font-display text-[20px] font-bold leading-tight text-foreground hover:text-kesar-deep"
+              className="truncate font-display text-[20px] font-extrabold leading-tight text-foreground hover:text-kesar-deep"
             >
               {gun.subject.displayName}
             </Link>

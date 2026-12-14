@@ -32,7 +32,7 @@ export function TodayStrip() {
     <Link href="/" className="flex items-center gap-4 border-b border-stone px-4 py-3 hover:bg-muted/60">
       <Mala done={done} size={52} />
       <div className="min-w-0 flex-1">
-        <p className="font-display text-[18px] font-bold leading-tight">{text}</p>
+        <p className="font-display text-[18px] font-extrabold leading-tight">{text}</p>
         <p className="text-[14px] text-muted-foreground">{state?.submitted ? 'See your streak and Rajipo' : 'Tick off what you’ve done'}</p>
       </div>
       <ChevronRight className="h-5 w-5 text-muted-foreground" />

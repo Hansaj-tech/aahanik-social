@@ -49,7 +49,7 @@ export default async function ProfilePage({
           )}
         </div>
 
-        <h1 className="mt-3 text-[32px] font-bold">{profile.displayName}</h1>
+        <h1 className="mt-3 text-[32px] font-extrabold">{profile.displayName}</h1>
         <p className="text-[15px] text-muted-foreground">
           @{profile.username}, {profile.kshetra}
         </p>
@@ -60,20 +60,20 @@ export default async function ProfilePage({
             <Flame className="h-4 w-4 fill-genda text-genda" />
             <dt className="sr-only">Streak</dt>
             <dd>
-              <strong className="font-semibold">{profile.streak}</strong> <span className="text-muted-foreground">day streak</span>
+              <strong className="font-extrabold">{profile.streak}</strong> <span className="text-muted-foreground">day streak</span>
             </dd>
           </div>
           <div>
             <dt className="sr-only">Guns received</dt>
             <dd>
-              <strong className="font-semibold">{counts.received}</strong>{' '}
+              <strong className="font-extrabold">{counts.received}</strong>{' '}
               <span className="text-muted-foreground">{counts.received === 1 ? 'Gun received' : 'Guns received'}</span>
             </dd>
           </div>
           <div>
             <dt className="sr-only">Praise</dt>
             <dd>
-              <strong className="font-semibold">{counts.praise}</strong> <span className="text-muted-foreground">praise</span>
+              <strong className="font-extrabold">{counts.praise}</strong> <span className="text-muted-foreground">praise</span>
             </dd>
           </div>
         </dl>

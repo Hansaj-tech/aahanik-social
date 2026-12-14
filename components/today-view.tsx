@@ -74,7 +74,7 @@ export function TodayView({ firstName, rajipo, streak }: { firstName: string; ra
   return (
     <>
       <section className="px-4 pt-6">
-        <h1 className="text-[34px] font-bold">Jai Swaminarayan, {firstName}</h1>
+        <h1 className="text-[34px] font-extrabold">Jai Swaminarayan, {firstName}</h1>
         <p className="mt-1 text-muted-foreground">{dateLabel}</p>
 
         <div className="mt-6 flex flex-col items-center">
@@ -88,18 +88,18 @@ export function TodayView({ firstName, rajipo, streak }: { firstName: string; ra
               priority
             />
           </Mala>
-          <p className="mt-1 font-display text-[28px] font-bold leading-none" aria-live="polite">
+          <p className="mt-1 font-display text-[28px] font-extrabold leading-none" aria-live="polite">
             {loading ? ' ' : `${count} of ${TASK_NAMES.length}`}
           </p>
           <div className="mt-3 flex items-center gap-5 text-[15px] text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <Flame className="h-4 w-4 fill-genda text-genda" />
               <span>
-                <strong className="font-semibold text-foreground">{streak}</strong>-day streak
+                <strong className="font-extrabold text-foreground">{streak}</strong>-day streak
               </span>
             </span>
             <span>
-              <strong className="font-semibold text-foreground">{rajipo.toLocaleString('en-IN')}</strong> Rajipo
+              <strong className="font-extrabold text-foreground">{rajipo.toLocaleString('en-IN')}</strong> Rajipo
             </span>
           </div>
         </div>
@@ -108,7 +108,7 @@ export function TodayView({ firstName, rajipo, streak }: { firstName: string; ra
       <section aria-label="Today’s tasks" className="mt-6">
         {GROUPS.map((g) => (
           <div key={g.title} className="border-t border-stone">
-            <h2 className="px-4 pb-1 pt-4 text-[17px] font-bold text-muted-foreground">{g.title}</h2>
+            <h2 className="px-4 pb-1 pt-4 text-[17px] font-extrabold text-muted-foreground">{g.title}</h2>
             <ul>
               {g.tasks.map((name) => {
                 const isDone = !!tasks?.[name]
@@ -146,7 +146,7 @@ export function TodayView({ firstName, rajipo, streak }: { firstName: string; ra
         {submitted ? (
           <p className="flex min-h-12 items-center gap-2 text-[16px]">
             <Check className="h-5 w-5 text-[#b86e00]" strokeWidth={3} />
-            Submitted for today. You earned <strong className="font-semibold">{points} Rajipo</strong>.
+            Submitted for today. You earned <strong className="font-extrabold">{points} Rajipo</strong>.
           </p>
         ) : (
           <Button onClick={submit} disabled={submitting || loading || count === 0} className="h-12 w-full rounded-full text-[16px] font-semibold">

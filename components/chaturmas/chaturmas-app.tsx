@@ -63,7 +63,7 @@ export function ChaturmasApp({ config, texts }: { config: ChaturmasSeasonConfig 
           className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <div>
-            <h1 className="text-[32px] font-bold">{t.title}</h1>
+            <h1 className="text-[32px] font-extrabold">{t.title}</h1>
             <p className="mt-1 text-muted-foreground">{t.subtitle}</p>
           </div>
           <LanguageToggle value={lang} onChange={setLang} />
