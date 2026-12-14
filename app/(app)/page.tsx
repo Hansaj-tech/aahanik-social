@@ -21,10 +21,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const choices = [me.kshetra, ...(mod === null ? KSHETRAS : mod)].filter((k, i, a) => a.indexOf(k) === i)
   const leaderboard = await getLeaderboard(actor, lb && choices.includes(lb) ? lb : me.kshetra, `${tracker.date.slice(0, 7)}-01`)
 
-  // Rotating motivation: one line per window, chosen here so server and browser agree.
-  const lines = config.motivations ?? []
-  const hours = config.motivationHours ?? 24
-  const motivation = lines.length ? lines[Math.floor(Date.now() / (hours * 3600_000)) % lines.length] : null
   const chaturmasDay = chaturmas ? getChaturmasDayNumber(new Date(), chaturmas) : null
 
   return (
@@ -33,7 +29,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         firstName={me.displayName.split(' ')[0]}
         initial={tracker}
         config={config}
-        motivation={motivation}
         isStaff={me.role !== 'member'}
       />
       <Leaderboard data={leaderboard} kshetraChoices={choices} />
