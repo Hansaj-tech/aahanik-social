@@ -6,7 +6,7 @@ const SAMPLE = [true, true, true, true, true, true, true, false, false, false]
 
 export default function SignInPage() {
   return (
-    <div className="grid min-h-screen md:grid-cols-[1.1fr_1fr]">
+    <div className="grid min-h-dvh md:grid-cols-[1.1fr_1fr]">
       <section className="flex flex-col items-start justify-end gap-6 bg-kesar px-6 pb-10 pt-12 text-white md:justify-center md:px-14">
         <Mala done={SAMPLE} size={196} tone="kesar" className="self-center md:self-start">
           <span className="flex h-[92px] w-[92px] items-center justify-center rounded-full bg-white">

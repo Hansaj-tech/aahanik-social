@@ -42,6 +42,8 @@ export interface TrackerState {
   rajipo: number
   streak: number
   longestStreak: number
+  /** The 7 days ending on `date`: how many main tasks were done each day. */
+  week: { date: string; done: number }[]
 }
 
 export async function getTracker(actor: Actor): Promise<TrackerState> {
@@ -77,6 +79,13 @@ export async function getTracker(actor: Actor): Promise<TrackerState> {
   }
   const oneTimeDone = new Set(oneTime.map((o) => o.activityId))
   const done = acts.filter((a) => (a.oneTime ? oneTimeDone.has(a.id) : byActivity.get(a.id)?.includes(date))).map((a) => a.id)
+  const mainIds = new Set(acts.filter((a) => a.kind === 'main').map((a) => a.id))
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(date, i - 6)
+    let n = 0
+    for (const h of history) if (h.date === d && mainIds.has(h.activityId)) n++
+    return { date: d, done: n }
+  })
   const streaks: Record<string, number> = {}
   for (const a of acts) if (!a.oneTime) streaks[a.id] = streakFromDates(byActivity.get(a.id) ?? [], date)
 
@@ -90,6 +99,7 @@ export async function getTracker(actor: Actor): Promise<TrackerState> {
     rajipo: me[0]?.rajipo ?? 0,
     streak: me[0]?.streak ?? 0,
     longestStreak: me[0]?.longestStreak ?? 0,
+    week,
   }
 }
 

@@ -40,9 +40,14 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
+  // One colour on purpose: the app has a single (light) theme and the status
+  // bar should match the kesar header.
   themeColor: '#e2561b',
   width: 'device-width',
   initialScale: 1,
+  // Lets env(safe-area-inset-*) work (notch, home indicator); never disable zoom.
+  viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

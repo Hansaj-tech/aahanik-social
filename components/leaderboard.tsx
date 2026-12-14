@@ -11,8 +11,13 @@ import { cn } from '@/lib/utils'
 
 function Row({ r }: { r: LeaderRow }) {
   return (
-    <li className={cn('flex items-center gap-3 px-4 py-2.5', r.isMe && 'bg-genda-soft')}>
-      <span className={cn('w-6 text-center font-display text-[17px] font-extrabold tabular-nums', r.rank <= 3 ? 'text-kesar-deep' : 'text-muted-foreground')}>
+    <li className={cn('flex items-center gap-3 rounded-2xl px-2 py-2', r.isMe && 'bg-genda-soft')}>
+      <span
+        className={cn(
+          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-display text-[15px] font-extrabold tabular-nums',
+          r.rank === 1 ? 'bg-[#d4a20b] text-white' : r.rank === 2 ? 'bg-[#8a96a8] text-white' : r.rank === 3 ? 'bg-[#b06a1f] text-white' : 'text-muted-foreground',
+        )}
+      >
         {r.rank}
       </span>
       <Link href={`/u/${r.username}`} className="flex min-w-0 flex-1 items-center gap-3">
@@ -44,8 +49,8 @@ export function Leaderboard({ data, kshetraChoices }: { data: LeaderboardView; k
   const view = data[mode]
 
   return (
-    <section aria-label="Leaderboard" className="border-t border-stone pb-2">
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-4">
+    <section aria-label="Leaderboard" className="mx-4 mb-6 mt-2 rounded-3xl border-2 border-b-[5px] border-stone p-3">
+      <div className="flex flex-wrap items-center gap-2 px-1 pt-1">
         <h2 className="mr-auto text-[22px] font-extrabold">{data.kshetra} leaderboard</h2>
         {kshetraChoices.length > 1 && (
           <Select value={data.kshetra} onValueChange={(k) => router.push(`/?lb=${encodeURIComponent(k)}`, { scroll: false })}>
@@ -76,7 +81,7 @@ export function Leaderboard({ data, kshetraChoices }: { data: LeaderboardView; k
         </div>
       </div>
       {view.top.length === 0 ? (
-        <p className="px-4 py-6 text-muted-foreground">No one in {data.kshetra} has earned Rajipo yet. Tick a task to start the board.</p>
+        <p className="px-2 py-6 text-muted-foreground">No one in {data.kshetra} has earned Rajipo yet. Tick a task to start the board.</p>
       ) : (
         <ol className="mt-2">
           {view.top.map((r) => (
@@ -84,7 +89,7 @@ export function Leaderboard({ data, kshetraChoices }: { data: LeaderboardView; k
           ))}
           {view.me && (
             <>
-              <li aria-hidden className="px-4 text-center text-muted-foreground">⋯</li>
+              <li aria-hidden className="text-center text-muted-foreground">⋯</li>
               <Row r={view.me} />
             </>
           )}

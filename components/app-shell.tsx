@@ -24,8 +24,8 @@ export function AppShell({ username, isStaff, children }: ShellProps) {
   ]
 
   return (
-    <div className="min-h-screen bg-background pb-[calc(72px+env(safe-area-inset-bottom))] sm:pb-0">
-      <header className="sticky top-0 z-40 bg-kesar text-white">
+    <div className="min-h-dvh bg-background pb-[calc(72px+env(safe-area-inset-bottom))] sm:pb-0">
+      <header className="sticky top-0 z-40 bg-kesar pt-[env(safe-area-inset-top)] text-white">
         <div className="mx-auto flex h-14 max-w-2xl items-center justify-between gap-3 px-4">
           <Link href="/" className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white">

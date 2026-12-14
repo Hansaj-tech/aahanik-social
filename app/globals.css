@@ -125,22 +125,64 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
+/* Mobile baseline: no tap flash, no font inflation, taps fire immediately. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+button, a, [role='button'], [role='tab'] {
+  touch-action: manipulation;
+}
+button, [role='button'], [role='tab'] {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-/* A bead settles into place when its task is ticked. */
-.mala-bead {
-  transform-box: view-box;
-  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
-.mala-bead[data-filled='true'] {
-  animation: bead-fill 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+
+/* Chunky pressable surface: the lip is a shadow, the press is a transform. */
+.press {
+  box-shadow: 0 4px 0 var(--lip, var(--stone));
+  transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
 }
-@keyframes bead-fill {
-  0% { transform: scale(0.7); }
-  100% { transform: scale(1); }
+.press:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--lip, var(--stone));
+}
+
+/* Reduced motion: keep fades, drop movement. */
+@media (prefers-reduced-motion: reduce) {
+  .press:active { transform: none; }
+  .petal { display: none; }
+  .celebrate-card { animation: celebrate-fade 200ms ease-out; }
+}
+@keyframes celebrate-fade {
+  from { opacity: 0; }
+}
+
+
+
+/* Day complete: marigold petals burst out from the centre */
+.petal {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 14px;
+  height: 22px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 35% 30%, #ffd27a, #e8900c);
+  animation: petal 1400ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+@keyframes petal {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(0) scale(0.4); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(1); }
+}
+.celebrate-card {
+  animation: celebrate-card 300ms var(--ease-out);
+}
+@keyframes celebrate-card {
+  from { opacity: 0; transform: scale(0.95); }
 }
