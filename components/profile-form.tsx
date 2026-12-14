@@ -3,7 +3,6 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -28,36 +27,38 @@ export function ProfileForm({ initial }: Props) {
     startSave(async () => {
       const res = await updateProfileAction({ username, displayName, bio, kshetra: kshetra as Kshetra })
       if (res.ok) {
-        toast.success('Profile saved')
+        toast.success('Changes saved')
         router.push(`/u/${res.data.username}`)
       } else toast.error(res.error)
     })
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Edit profile</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+    <form
+      className="flex max-w-md flex-col gap-5"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save()
+      }}
+    >
         <div className="flex flex-col gap-2">
           <Label htmlFor="username">Username</Label>
           <div className="relative">
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">@</span>
-            <Input id="username" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} maxLength={20} className="pl-7" />
+            <Input id="username" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} maxLength={20} className="h-11 pl-7" />
           </div>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="name">Name</Label>
-          <Input id="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={60} />
+          <Input id="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={60} className="h-11" />
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor="bio">Bio</Label>
           <Textarea id="bio" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={280} rows={3} placeholder="A line about you" />
         </div>
         <div className="flex flex-col gap-2">
-          <Label>Kshetra</Label>
+          <Label htmlFor="kshetra">Kshetra</Label>
           <Select value={kshetra} onValueChange={setKshetra}>
-            <SelectTrigger>
+            <SelectTrigger id="kshetra" className="h-11">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -69,10 +70,9 @@ export function ProfileForm({ initial }: Props) {
             </SelectContent>
           </Select>
         </div>
-        <Button onClick={save} disabled={saving} className="self-end">
-          {saving ? 'Saving…' : 'Save'}
+        <Button type="submit" disabled={saving} className="h-11 self-start rounded-full px-6">
+          {saving ? 'Saving…' : 'Save changes'}
         </Button>
-      </CardContent>
-    </Card>
+    </form>
   )
 }

@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BookOpen, CheckSquare, Home, PenLine, ShieldCheck, User } from 'lucide-react'
+import { BookOpen, Home, PenLine, ShieldCheck, Sun, User } from 'lucide-react'
 import { UserButton } from '@clerk/nextjs'
 import { cn } from '@/lib/utils'
 
@@ -17,32 +17,34 @@ export function AppShell({ username, isStaff, children }: ShellProps) {
   const pathname = usePathname()
   const tabs = [
     { href: '/', label: 'Feed', icon: Home, active: pathname === '/' },
-    { href: '/today', label: 'Today', icon: CheckSquare, active: pathname.startsWith('/today') },
-    { href: '/gun/new', label: 'Gun', icon: PenLine, active: pathname === '/gun/new', primary: true },
+    { href: '/today', label: 'Today', icon: Sun, active: pathname.startsWith('/today') },
+    { href: '/gun/new', label: 'Write', icon: PenLine, active: pathname === '/gun/new', primary: true },
     { href: '/chaturmas', label: 'Chaturmas', icon: BookOpen, active: pathname.startsWith('/chaturmas') },
     { href: `/u/${username}`, label: 'Profile', icon: User, active: pathname === `/u/${username}` || pathname === '/me' },
   ]
 
   return (
-    <div className="min-h-screen bg-background pb-20 sm:pb-0">
-      <header className="sticky top-0 z-40 border-b border-border bg-card/80 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
+    <div className="min-h-screen bg-background pb-[calc(72px+env(safe-area-inset-bottom))] sm:pb-0">
+      <header className="sticky top-0 z-40 bg-kesar text-white">
+        <div className="mx-auto flex h-14 max-w-2xl items-center justify-between gap-3 px-4">
           <Link href="/" className="flex items-center gap-2">
-            <Image src="/baps-logo.png" alt="" width={30} height={30} className="object-contain" />
-            <span className="text-lg font-bold text-foreground">Aahanik</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white">
+              <Image src="/baps-logo.png" alt="" width={24} height={24} className="object-contain" />
+            </span>
+            <span className="font-display text-[22px] font-bold leading-none">Aahanik</span>
           </Link>
-          <nav className="flex items-center gap-1">
-            <div className="hidden items-center gap-1 sm:flex">
+          <nav className="flex items-center gap-1" aria-label="Main">
+            <div className="hidden items-center sm:flex">
               {tabs.map((t) => (
                 <Link
                   key={t.href}
                   href={t.href}
+                  aria-current={t.active ? 'page' : undefined}
                   className={cn(
-                    'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors',
-                    t.active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground',
+                    'rounded-full px-3 py-1.5 text-[15px] font-medium transition-colors',
+                    t.active ? 'bg-white text-kesar-deep' : 'text-white/85 hover:text-white',
                   )}
                 >
-                  <t.icon className="h-4 w-4" />
                   {t.label}
                 </Link>
               ))}
@@ -51,16 +53,17 @@ export function AppShell({ username, isStaff, children }: ShellProps) {
               <Link
                 href="/admin"
                 aria-label="Admin"
+                aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
                 className={cn(
-                  'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium',
-                  pathname.startsWith('/admin') ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground',
+                  'flex h-9 items-center gap-1.5 rounded-full px-3 text-[15px] font-medium',
+                  pathname.startsWith('/admin') ? 'bg-white text-kesar-deep' : 'text-white/85 hover:text-white',
                 )}
               >
                 <ShieldCheck className="h-4 w-4" />
                 <span className="hidden sm:inline">Admin</span>
               </Link>
             )}
-            <div className="ml-1">
+            <div className="ml-1 flex items-center rounded-full ring-2 ring-white/70">
               <UserButton>
                 <UserButton.MenuItems>
                   <UserButton.Link label="Edit profile" labelIcon={<User className="h-4 w-4" />} href="/me" />
@@ -71,25 +74,29 @@ export function AppShell({ username, isStaff, children }: ShellProps) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-2xl">{children}</main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur-md sm:hidden">
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-stone bg-white pb-[env(safe-area-inset-bottom)] sm:hidden"
+      >
         <div className="mx-auto grid max-w-md grid-cols-5">
           {tabs.map((t) => (
             <Link
               key={t.href}
               href={t.href}
+              aria-current={t.active ? 'page' : undefined}
               className={cn(
-                'flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium',
-                t.active ? 'text-primary' : 'text-muted-foreground',
+                'flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[12px] font-medium',
+                t.active ? 'text-kesar' : 'text-muted-foreground',
               )}
             >
               {t.primary ? (
-                <span className="-mt-5 flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg">
+                <span className="-mt-6 mb-0.5 flex h-12 w-12 items-center justify-center rounded-full bg-kesar text-white ring-4 ring-white">
                   <t.icon className="h-5 w-5" />
                 </span>
               ) : (
-                <t.icon className="h-5 w-5" />
+                <t.icon className="h-[22px] w-[22px]" strokeWidth={t.active ? 2.4 : 1.8} />
               )}
               {t.label}
             </Link>

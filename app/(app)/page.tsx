@@ -4,6 +4,7 @@ import { listForUser } from '@/lib/dal/announcements'
 import { feedQuery } from '@/app/actions/schemas'
 import { Feed } from '@/components/feed'
 import { AnnouncementBanner } from '@/components/announcement-banner'
+import { TodayStrip } from '@/components/today-strip'
 
 export default async function FeedPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const me = await requireUserPage()
@@ -14,8 +15,8 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
+      <TodayStrip />
       <AnnouncementBanner announcements={announcements} />
-      <h1 className="mb-4 text-2xl font-bold text-foreground">Gun Feed</h1>
       <Feed
         sort={q.sort}
         range={q.range}

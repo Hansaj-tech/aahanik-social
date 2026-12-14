@@ -9,9 +9,9 @@ export default async function ChaturmasAdminPage() {
   if (me.role !== 'admin') notFound()
   const texts = await getTexts()
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 px-4 py-6">
       <div>
-        <h1 className="text-2xl font-bold text-foreground">Chaturmas Content Admin</h1>
+        <h1 className="text-[32px] font-extrabold">Chaturmas Content Admin</h1>
         <p className="mt-1 text-muted-foreground">Load sample data or edit daily readings.</p>
       </div>
       <SeedButton />

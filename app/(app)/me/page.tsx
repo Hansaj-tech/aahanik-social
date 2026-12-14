@@ -1,8 +1,7 @@
 import { SignOutButton } from '@clerk/nextjs'
-import { LogOut } from 'lucide-react'
+import { Flame, LogOut } from 'lucide-react'
 import { requireUserPage, toActor } from '@/lib/dal/session'
 import { getMyStats } from '@/lib/dal/users'
-import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { ProfileForm } from '@/components/profile-form'
 
@@ -10,24 +9,29 @@ export default async function MePage() {
   const me = await requireUserPage()
   const stats = await getMyStats(toActor(me))
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardContent className="grid grid-cols-2 gap-4 py-5 text-center">
-          <div>
-            <p className="text-sm text-muted-foreground">Rajipo balance</p>
-            <p className="text-3xl font-bold">{stats.rajipo}</p>
-            <p className="text-xs text-muted-foreground">Only you can see this</p>
+    <div className="flex flex-col gap-8 px-4 py-6">
+      <div>
+        <h1 className="text-[32px] font-extrabold">Your profile</h1>
+        <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[15px]">
+          <div className="flex items-center gap-1.5">
+            <Flame className="h-4 w-4 fill-genda text-genda" />
+            <dt className="sr-only">Streak</dt>
+            <dd>
+              <strong className="font-semibold">{stats.streak}</strong> <span className="text-muted-foreground">day streak, shown on your profile</span>
+            </dd>
           </div>
           <div>
-            <p className="text-sm text-muted-foreground">Streak</p>
-            <p className="text-3xl font-bold">🔥 {stats.streak}</p>
-            <p className="text-xs text-muted-foreground">Shown on your profile</p>
+            <dt className="sr-only">Rajipo</dt>
+            <dd>
+              <strong className="font-semibold">{stats.rajipo.toLocaleString('en-IN')}</strong>{' '}
+              <span className="text-muted-foreground">Rajipo, only you can see this</span>
+            </dd>
           </div>
-        </CardContent>
-      </Card>
+        </dl>
+      </div>
       <ProfileForm initial={{ username: me.username, displayName: me.displayName, bio: me.bio, kshetra: me.kshetra }} />
       <SignOutButton redirectUrl="/sign-in">
-        <Button variant="outline" className="gap-2 text-destructive">
+        <Button variant="outline" className="h-11 gap-2 self-start rounded-full border-stone text-kumkum">
           <LogOut className="h-4 w-4" />
           Sign out
         </Button>

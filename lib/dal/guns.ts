@@ -256,3 +256,16 @@ export async function togglePraise(actor: Actor, id: string, praise: boolean): P
     return { praiseCount: after.praiseCount, praised: praise }
   })
 }
+
+/** Public counts for a profile header (approved Guns only). */
+export async function getProfileCounts(profileUserId: string): Promise<{ received: number; praise: number; written: number }> {
+  const [r] = await db
+    .select({
+      received: sql<number>`count(*) filter (where ${guns.subjectId} = ${profileUserId})::int`,
+      praise: sql<number>`coalesce(sum(${guns.praiseCount}) filter (where ${guns.subjectId} = ${profileUserId}), 0)::int`,
+      written: sql<number>`count(*) filter (where ${guns.authorId} = ${profileUserId})::int`,
+    })
+    .from(guns)
+    .where(and(eq(guns.status, 'approved'), sql`(${guns.subjectId} = ${profileUserId} or ${guns.authorId} = ${profileUserId})`))
+  return r ?? { received: 0, praise: 0, written: 0 }
+}

@@ -2,7 +2,6 @@
 
 import { useActionState, useEffect, useState } from 'react'
 import { Check, X } from 'lucide-react'
-import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
@@ -28,9 +27,7 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
   }, [username])
 
   return (
-    <Card>
-      <CardContent className="p-6">
-        <form action={formAction} className="flex flex-col gap-5">
+        <form action={formAction} className="flex flex-col gap-6">
           <div className="flex flex-col gap-2">
             <Label htmlFor="username">Username</Label>
             <div className="relative">
@@ -43,7 +40,7 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
                 autoComplete="off"
                 autoCapitalize="none"
                 maxLength={20}
-                className="pl-7 pr-9"
+                className="h-12 pl-7 pr-9 text-[16px]"
                 required
               />
               {availability && (
@@ -53,20 +50,20 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              {availability?.error ?? (availability?.available === false ? 'That username is taken' : 'Friends will find and tag you by this name.')}
+              {availability?.error ?? (availability?.available === false ? 'That username is taken' : 'Friends use this to find you and write about you.')}
             </p>
           </div>
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="displayName">Name</Label>
-            <Input id="displayName" name="displayName" defaultValue={suggestedName} maxLength={60} required />
+            <Input id="displayName" name="displayName" defaultValue={suggestedName} maxLength={60} required className="h-12 text-[16px]" />
           </div>
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="kshetra">Kshetra</Label>
             <input type="hidden" name="kshetra" value={kshetra} />
             <Select value={kshetra} onValueChange={setKshetra}>
-              <SelectTrigger id="kshetra">
+              <SelectTrigger id="kshetra" className="h-12 text-[16px]">
                 <SelectValue placeholder="Select your Kshetra" />
               </SelectTrigger>
               <SelectContent>
@@ -81,11 +78,9 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
 
           {state?.error && <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{state.error}</p>}
 
-          <Button type="submit" size="lg" disabled={pending || !kshetra || availability?.available !== true}>
-            {pending ? 'Setting up…' : 'Continue'}
+          <Button type="submit" className="h-12 rounded-full text-[16px] font-semibold" disabled={pending || !kshetra || availability?.available !== true}>
+            {pending ? 'Creating your profile…' : 'Create profile'}
           </Button>
         </form>
-      </CardContent>
-    </Card>
   )
 }

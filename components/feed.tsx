@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Flame, Sparkles, TrendingUp } from 'lucide-react'
+import { PenLine } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { GunCard } from '@/components/gun-card'
@@ -12,10 +12,10 @@ import { KSHETRAS, type FeedRange, type FeedSort, type Kshetra } from '@/lib/con
 import type { GunView } from '@/lib/dal/guns'
 import { cn } from '@/lib/utils'
 
-const SORTS: { id: FeedSort; label: string; icon: typeof Flame }[] = [
-  { id: 'hot', label: 'Hot', icon: Flame },
-  { id: 'new', label: 'New', icon: Sparkles },
-  { id: 'top', label: 'Top', icon: TrendingUp },
+const SORTS: { id: FeedSort; label: string }[] = [
+  { id: 'hot', label: 'Hot' },
+  { id: 'new', label: 'New' },
+  { id: 'top', label: 'Top' },
 ]
 const RANGES: { id: FeedRange; label: string }[] = [
   { id: 'day', label: 'Today' },
@@ -40,7 +40,7 @@ export function Feed({ sort, range, kshetra, initial, initialHasMore, viewerUser
   const [page, setPage] = useState(0)
   const [loading, startLoading] = useTransition()
 
-  // Reset local paging when the server sends a new first page (filters changed).
+  // Reset paging when the server sends a new first page (filters changed).
   const [key, setKey] = useState(`${sort}|${range}|${kshetra}`)
   const nextKey = `${sort}|${range}|${kshetra}`
   if (key !== nextKey) {
@@ -62,7 +62,7 @@ export function Feed({ sort, range, kshetra, initial, initialHasMore, viewerUser
     router.push(qs ? `/?${qs}` : '/', { scroll: false })
   }
 
-  const loadMore = () => {
+  const loadMore = () =>
     startLoading(async () => {
       const res = await loadFeedAction({ sort, range, kshetra: kshetra as Kshetra | null, page: page + 1 })
       if (res.ok) {
@@ -71,61 +71,73 @@ export function Feed({ sort, range, kshetra, initial, initialHasMore, viewerUser
         setPage((p) => p + 1)
       }
     })
-  }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-full bg-muted p-1">
+    <section aria-label="Gun feed">
+      <div className="sticky top-14 z-30 flex items-center gap-2 border-b border-stone bg-white px-4">
+        <div role="tablist" aria-label="Sort" className="flex">
           {SORTS.map((s) => (
             <button
               key={s.id}
+              role="tab"
+              aria-selected={sort === s.id}
               onClick={() => navigate({ sort: s.id })}
               className={cn(
-                'flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors',
-                sort === s.id ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                'relative h-12 px-3 font-display text-[17px] font-semibold transition-colors',
+                sort === s.id ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              <s.icon className="h-4 w-4" />
               {s.label}
+              {sort === s.id && <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-t bg-kesar" />}
             </button>
           ))}
         </div>
-        {sort === 'top' && (
-          <Select value={range} onValueChange={(v) => navigate({ range: v as FeedRange })}>
-            <SelectTrigger className="h-9 w-[130px] rounded-full">
+        <div className="ml-auto flex items-center gap-2">
+          {sort === 'top' && (
+            <Select value={range} onValueChange={(v) => navigate({ range: v as FeedRange })}>
+              <SelectTrigger aria-label="Time range" className="h-9 w-auto gap-1 rounded-full border-stone text-[14px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {RANGES.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <Select value={kshetra ?? 'all'} onValueChange={(v) => navigate({ k: v === 'all' ? null : v })}>
+            <SelectTrigger aria-label="Kshetra" className="h-9 w-auto gap-1 rounded-full border-stone text-[14px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {RANGES.map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.label}
+              <SelectItem value="all">All Kshetras</SelectItem>
+              {KSHETRAS.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {k}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        )}
-        <Select value={kshetra ?? 'all'} onValueChange={(v) => navigate({ k: v === 'all' ? null : v })}>
-          <SelectTrigger className="ml-auto h-9 w-[130px] rounded-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Kshetras</SelectItem>
-            {KSHETRAS.map((k) => (
-              <SelectItem key={k} value={k}>
-                {k}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        </div>
       </div>
 
       {items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border p-10 text-center">
-          <p className="font-medium text-foreground">No Guns here yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">Noticed something good in a friend? Be the first to share it.</p>
-          <Button asChild className="mt-4">
-            <Link href="/gun/new">Share a Gun</Link>
+        <div className="px-4 py-14">
+          <h2 className="text-[26px] font-bold">
+            {sort === 'top' && range !== 'all'
+              ? `No Guns ${{ day: 'today', week: 'this week', month: 'this month' }[range]}${kshetra ? ` in ${kshetra}` : ''} yet`
+              : `No Guns${kshetra ? ` in ${kshetra}` : ''} yet`}
+          </h2>
+          <p className="mt-2 max-w-[46ch] text-muted-foreground">
+            Noticed a friend doing seva quietly, or staying patient when it was hard? Write it down so others can see it too.
+          </p>
+          <Button asChild className="mt-5 h-11 gap-2 rounded-full px-5 text-[15px]">
+            <Link href="/gun/new">
+              <PenLine className="h-4 w-4" />
+              Write a Gun
+            </Link>
           </Button>
         </div>
       ) : (
@@ -133,10 +145,12 @@ export function Feed({ sort, range, kshetra, initial, initialHasMore, viewerUser
       )}
 
       {hasMore && (
-        <Button variant="outline" onClick={loadMore} disabled={loading} className="self-center rounded-full">
-          {loading ? 'Loading…' : 'Load more'}
-        </Button>
+        <div className="px-4 py-6">
+          <Button variant="outline" onClick={loadMore} disabled={loading} className="h-11 w-full rounded-full border-stone">
+            {loading ? 'Loading…' : 'Show more Guns'}
+          </Button>
+        </div>
       )}
-    </div>
+    </section>
   )
 }

@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { eq, like } from 'drizzle-orm'
 import { db, schema } from '@/db'
-import { createGun, getFeed, getGun, getProfileGuns, listPending, reviewGun, setHidden, togglePraise } from '@/lib/dal/guns'
+import { createGun, getFeed, getGun, getProfileCounts, getProfileGuns, listPending, reviewGun, setHidden, togglePraise } from '@/lib/dal/guns'
 import { getLog, setTask, submitDay } from '@/lib/dal/daily'
 import { createUserFromOnboarding, getMyStats, getPublicProfile, searchUsers, setRole } from '@/lib/dal/users'
 import type { Actor } from '@/lib/policy'
@@ -87,6 +87,11 @@ describe('Gun lifecycle', () => {
     expect((await togglePraise(A, gunId, false)).praiseCount).toBe(1) // no negative drift
     const hot = await getFeed(A, { sort: 'hot', range: 'all', kshetra: null, page: 0 })
     expect(hot.items.find((g) => g.id === gunId)?.praisedByMe).toBe(false)
+  })
+
+  it('counts approved Guns and praise on a profile', async () => {
+    expect(await getProfileCounts(B.id)).toEqual({ received: 1, praise: 1, written: 0 })
+    expect(await getProfileCounts(A.id)).toEqual({ received: 0, praise: 0, written: 1 })
   })
 
   it('lets only the subject hide a Gun, which removes it from the feed and blocks praise', async () => {
