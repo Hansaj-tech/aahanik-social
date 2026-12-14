@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { BookOpen, Home, PenLine, ShieldCheck, Sun, User } from 'lucide-react'
+import { BookOpen, PenLine, ShieldCheck, Sun, User, Users } from 'lucide-react'
 import { UserButton } from '@clerk/nextjs'
 import { cn } from '@/lib/utils'
 
@@ -16,8 +16,8 @@ interface ShellProps {
 export function AppShell({ username, isStaff, children }: ShellProps) {
   const pathname = usePathname()
   const tabs = [
-    { href: '/', label: 'Feed', icon: Home, active: pathname === '/' },
-    { href: '/today', label: 'Today', icon: Sun, active: pathname.startsWith('/today') },
+    { href: '/', label: 'Aahanik', icon: Sun, active: pathname === '/' },
+    { href: '/feed', label: 'Gun feed', icon: Users, active: pathname.startsWith('/feed') || (pathname.startsWith('/gun/') && pathname !== '/gun/new') },
     { href: '/gun/new', label: 'Write', icon: PenLine, active: pathname === '/gun/new', primary: true },
     { href: '/chaturmas', label: 'Chaturmas', icon: BookOpen, active: pathname.startsWith('/chaturmas') },
     { href: `/u/${username}`, label: 'Profile', icon: User, active: pathname === `/u/${username}` || pathname === '/me' },

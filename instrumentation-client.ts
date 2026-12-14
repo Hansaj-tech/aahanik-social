@@ -4,7 +4,7 @@ import { initBotId } from 'botid/client/core'
 // where Guns are written and praised (checked server-side with checkBotId()).
 initBotId({
   protect: [
-    { path: '/', method: 'POST' },
+    { path: '/feed', method: 'POST' },
     { path: '/gun/*', method: 'POST' },
     { path: '/u/*', method: 'POST' },
   ],

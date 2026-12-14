@@ -11,7 +11,7 @@ export default async function NewGunPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <header className="px-4 pb-2 pt-6">
-        <h1 className="text-[32px] font-extrabold">Write a Gun</h1>
+        <h1 className="text-[32px] font-bold">Write a Gun</h1>
         <p className="mt-1 max-w-[52ch] text-muted-foreground">Share a good quality or a prasang you saw in a friend. It shows on their profile and in the feed.</p>
       </header>
       <ComposeGun preselected={pre} />

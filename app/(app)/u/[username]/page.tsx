@@ -49,7 +49,7 @@ export default async function ProfilePage({
           )}
         </div>
 
-        <h1 className="mt-3 text-[32px] font-extrabold">{profile.displayName}</h1>
+        <h1 className="mt-3 text-[32px] font-bold">{profile.displayName}</h1>
         <p className="text-[15px] text-muted-foreground">
           @{profile.username}, {profile.kshetra}
         </p>

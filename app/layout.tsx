@@ -1,21 +1,27 @@
 import type { Metadata, Viewport } from 'next'
-import { Baloo_Bhai_2, Hind_Vadodara } from 'next/font/google'
+import { DM_Sans, Inter, Noto_Sans_Gujarati } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { ClerkProvider } from '@clerk/nextjs'
 import { Toaster } from '@/components/ui/sonner'
 import './globals.css'
 
-// Both families cover Gujarati as well as Latin.
-const baloo = Baloo_Bhai_2({
-  subsets: ['latin', 'gujarati'],
-  weight: ['500', '600', '700', '800'],
-  variable: '--font-baloo',
+// DM Sans for headings, Inter for text. Neither has Gujarati glyphs, so
+// Noto Sans Gujarati sits behind both in the stack for Chaturmas readings.
+const dmSans = DM_Sans({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-dm-sans',
 })
 
-const hind = Hind_Vadodara({
-  subsets: ['latin', 'gujarati'],
-  weight: ['400', '500', '600'],
-  variable: '--font-hind',
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+})
+
+const gujarati = Noto_Sans_Gujarati({
+  subsets: ['gujarati'],
+  weight: ['400', '600'],
+  variable: '--font-gujarati',
 })
 
 export const metadata: Metadata = {
@@ -55,15 +61,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           colorMutedForeground: '#74625b',
           colorBackground: '#ffffff',
           borderRadius: '0.875rem',
-          fontFamily: 'var(--font-hind), system-ui, sans-serif',
+          fontFamily: 'var(--font-inter), var(--font-gujarati), system-ui, sans-serif',
         },
         elements: {
           cardBox: 'shadow-none border border-stone',
-          headerTitle: 'font-display text-[24px] font-bold',
+          headerTitle: 'font-display text-[22px] font-bold tracking-tight',
         },
       }}
     >
-      <html lang="en" className={`${baloo.variable} ${hind.variable}`}>
+      <html lang="en" className={`${dmSans.variable} ${inter.variable} ${gujarati.variable}`}>
         <body className="font-sans antialiased">
           {children}
           <Toaster position="top-center" />

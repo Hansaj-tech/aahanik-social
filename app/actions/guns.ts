@@ -71,7 +71,7 @@ export async function reviewGunAction(input: z.input<typeof reviewSchema>): Prom
     const { id, approve, reason } = reviewSchema.parse(input)
     await reviewGun(toActor(me), id, approve, approve ? null : reason || null)
     revalidatePath('/admin')
-    revalidatePath('/')
+    revalidatePath('/feed')
     return undefined
   })
 }

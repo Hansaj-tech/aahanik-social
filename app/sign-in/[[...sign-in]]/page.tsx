@@ -14,7 +14,7 @@ export default function SignInPage() {
           </span>
         </Mala>
         <div>
-          <h1 className="text-[52px] font-extrabold leading-[1.02] text-white">Aahanik</h1>
+          <h1 className="text-[52px] font-bold leading-[1.02] text-white">Aahanik</h1>
           <p className="mt-3 max-w-[30ch] text-[19px] leading-snug text-white/90">
             Keep your daily Aahanik, and share the good you see in your friends.
           </p>

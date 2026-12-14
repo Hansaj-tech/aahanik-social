@@ -59,7 +59,7 @@ export function Feed({ sort, range, kshetra, initial, initialHasMore, viewerUser
     if (s === 'top' && r !== 'week') params.set('range', r)
     if (k) params.set('k', k)
     const qs = params.toString()
-    router.push(qs ? `/?${qs}` : '/', { scroll: false })
+    router.push(qs ? `/feed?${qs}` : '/feed', { scroll: false })
   }
 
   const loadMore = () =>

@@ -29,7 +29,7 @@ export function TodayStrip() {
         : `${count} of ${TASK_NAMES.length} done today`
 
   return (
-    <Link href="/today" className="flex items-center gap-4 border-b border-stone px-4 py-3 hover:bg-muted/60">
+    <Link href="/" className="flex items-center gap-4 border-b border-stone px-4 py-3 hover:bg-muted/60">
       <Mala done={done} size={52} />
       <div className="min-w-0 flex-1">
         <p className="font-display text-[18px] font-bold leading-tight">{text}</p>

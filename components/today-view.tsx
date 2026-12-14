@@ -74,7 +74,7 @@ export function TodayView({ firstName, rajipo, streak }: { firstName: string; ra
   return (
     <>
       <section className="px-4 pt-6">
-        <h1 className="text-[34px] font-extrabold">Jai Swaminarayan, {firstName}</h1>
+        <h1 className="text-[34px] font-bold">Jai Swaminarayan, {firstName}</h1>
         <p className="mt-1 text-muted-foreground">{dateLabel}</p>
 
         <div className="mt-6 flex flex-col items-center">

@@ -1,6 +1,6 @@
 # Aahanik — daily sadhana & Gun
 
-A social app for BAPS devotees. Each person has a profile and an @username, tracks their **daily Aahanik**, and shares **Gun**: a positive prasang or good quality they noticed in a friend. A Kshetra admin approves each Gun before it is shown. Approved Guns appear in a feed sorted like Reddit (Hot / New / Top today, this week, this month, all time) and on the friend's profile, where others can **praise** them.
+An **Aahanik tracker** for BAPS devotees, with a social side. The home screen is the daily Aahanik: tick off each practice and keep your streak. Each person also has a profile and an @username, and can share **Gun**: a positive prasang or good quality they noticed in a friend. A Kshetra admin approves each Gun before it is shown. Approved Guns appear in a feed sorted like Reddit (Hot / New / Top today, this week, this month, all time) and on the friend's profile, where others can **praise** them.
 
 ## Stack
 
@@ -62,7 +62,7 @@ Old accounts are staged in `legacy_users`. When someone signs in with the same v
 
 ```
 app/
-  (app)/            signed-in pages: feed, today, gun/new, gun/[id], u/[username], me, admin, chaturmas
+  (app)/            signed-in pages: / (Aahanik tracker, home), feed, gun/new, gun/[id], u/[username], me, admin, chaturmas
   actions/          server actions (auth + zod + DAL)
   onboarding/       pick username + Kshetra
   sign-in/          Clerk sign-in

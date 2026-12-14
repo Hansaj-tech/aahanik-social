@@ -49,8 +49,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-hind), 'Hind Vadodara', system-ui, sans-serif;
-  --font-display: var(--font-baloo), 'Baloo Bhai 2', system-ui, sans-serif;
+  --font-sans: var(--font-inter), var(--font-gujarati), system-ui, sans-serif;
+  --font-display: var(--font-dm-sans), var(--font-gujarati), system-ui, sans-serif;
   --color-kesar: var(--kesar);
   --color-kesar-deep: var(--kesar-deep);
   --color-kumkum: var(--kumkum);
@@ -103,11 +103,13 @@
     @apply bg-background text-foreground;
     font-size: 16px;
     line-height: 1.55;
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3 {
     font-family: var(--font-display);
     line-height: 1.1;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.025em;
   }
   :focus-visible {
     outline: 2px solid var(--kesar);

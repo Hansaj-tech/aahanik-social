@@ -23,7 +23,7 @@ export async function submitDayAction(date: string): Promise<Result<{ points: nu
   return run(async () => {
     const me = await requireUser()
     const res = await submitDay(toActor(me), dateKey.parse(date))
-    revalidatePath('/today')
+    revalidatePath('/')
     revalidatePath(`/u/${me.username}`)
     return res
   })

@@ -14,7 +14,7 @@ export default async function GunPage({ params }: { params: Promise<{ id: string
   if (!gun) notFound()
   return (
     <>
-      <Link href="/" className="flex h-12 items-center gap-1 border-b border-stone px-3 text-[15px] text-muted-foreground hover:text-foreground">
+      <Link href="/feed" className="flex h-12 items-center gap-1 border-b border-stone px-3 text-[15px] text-muted-foreground hover:text-foreground">
         <ChevronLeft className="h-5 w-5" />
         Feed
       </Link>
