@@ -96,26 +96,26 @@ async function add() {
   for (const [i, u] of people.entries()) {
     const [, , , diligence, earlier] = PEOPLE[i]
     const rows: (typeof activityLogs.$inferInsert)[] = []
-    const fullDays: string[] = []
+    const loggedDays: string[] = []
     for (let d = 34; d >= 0; d--) {
       const date = addDays(today, -d)
       const fullDay = rand() < diligence
       const doneMain = fullDay ? main : main.filter(() => rand() < diligence * 0.6)
-      if (fullDay && doneMain.length) fullDays.push(date)
+      if (doneMain.length) loggedDays.push(date)
       const doneBonus = bonus.filter(() => rand() < diligence * 0.35)
       for (const a of [...doneMain, ...doneBonus]) rows.push({ userId: u.id, date, activityId: a.id, points: a.points })
     }
     if (rows.length) await db.insert(activityLogs).values(rows)
     logs += rows.length
     const points = rows.reduce((s, r) => s + r.points, 0)
-    const streak = streakFromDates(fullDays, today)
+    const streak = streakFromDates(loggedDays, today)
     await db
       .update(users)
       .set({
         rajipo: points + earlier,
         streak,
         longestStreak: Math.max(streak, Math.round(diligence * 30)),
-        lastSubmittedDate: fullDays.at(-1) ?? null,
+        lastSubmittedDate: loggedDays.at(-1) ?? null,
       })
       .where(eq(users.id, u.id))
   }

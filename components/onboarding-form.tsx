@@ -1,11 +1,10 @@
 'use client'
 
 import { useActionState, useEffect, useState } from 'react'
-import { Check, X } from 'lucide-react'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { AtSign } from '@/components/icons'
+import { Input } from '@/components/base/input/input'
+import { Button } from '@/components/base/buttons/button'
+import { Select } from '@/components/base/select/select'
 import { KSHETRAS, USERNAME_RE } from '@/lib/constants'
 import { checkUsernameAction, completeOnboardingAction } from '@/app/actions/onboarding'
 
@@ -28,62 +27,50 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
     return () => clearTimeout(t)
   }, [username])
 
+  const missing = [availability?.available !== true && 'a free username', !kshetra && 'your Kshetra'].filter(Boolean)
+
   return (
         <form action={formAction} className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="username">Username</Label>
-            <div className="relative">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">@</span>
-              <Input
-                id="username"
-                name="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value.toLowerCase())}
-                autoComplete="off"
-                autoCapitalize="none"
-                maxLength={20}
-                className="h-12 pl-7 pr-9 text-body"
-                required
-              />
-              {availability && (
-                <span className="absolute right-3 top-1/2 -translate-y-1/2">
-                  {availability.available ? <Check className="h-4 w-4 text-green-600" /> : <X className="h-4 w-4 text-destructive" />}
-                </span>
-              )}
-            </div>
-            <p className="text-micro text-muted-foreground">
-              {availability?.error ?? (availability?.available === false ? 'That username is taken' : 'Friends use this to find you and write about you.')}
-            </p>
-          </div>
+          <Input
+            label="Username"
+            id="username"
+            name="username"
+            icon={AtSign}
+            value={username}
+            onChange={(v) => setUsername(v.toLowerCase())}
+            autoComplete="off"
+            maxLength={20}
+            isRequired
+            isInvalid={availability?.available === false}
+            hint={
+              availability?.error ??
+              (availability?.available === false
+                ? 'That username is taken'
+                : availability?.available
+                  ? 'This username is free'
+                  : 'Friends use this to find you and write about you.')
+            }
+          />
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="displayName">Name</Label>
-            <Input id="displayName" name="displayName" defaultValue={suggestedName} maxLength={60} required className="h-12 text-body" />
-          </div>
+          <Input label="Name" id="displayName" name="displayName" defaultValue={suggestedName} maxLength={60} isRequired />
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="kshetra">Kshetra</Label>
-            <input type="hidden" name="kshetra" value={kshetra} />
-            <input type="hidden" name="timezone" value={timezone} />
-            <Select value={kshetra} onValueChange={setKshetra}>
-              <SelectTrigger id="kshetra" className="h-12 text-body">
-                <SelectValue placeholder="Select your Kshetra" />
-              </SelectTrigger>
-              <SelectContent>
-                {KSHETRAS.map((k) => (
-                  <SelectItem key={k} value={k}>
-                    {k}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <input type="hidden" name="kshetra" value={kshetra} />
+          <input type="hidden" name="timezone" value={timezone} />
+          <Select
+            label="Kshetra"
+            placeholder="Select your Kshetra"
+            value={kshetra}
+            onChange={(key) => setKshetra(String(key))}
+            items={[...KSHETRAS.map((k) => ({ id: k, label: k }))]}
+          >
+            {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+          </Select>
 
-          {state?.error && <p className="rounded-md bg-destructive/10 p-3 text-body text-destructive">{state.error}</p>}
+          {state?.error && <p className="rounded-2xl bg-destructive/10 p-3 text-body text-destructive">{state.error}</p>}
 
-          <Button type="submit" className="h-12 rounded-full text-body font-semibold" disabled={pending || !kshetra || availability?.available !== true}>
-            {pending ? 'Creating your profile…' : 'Create profile'}
-          </Button>
+          <Button type="submit" className="h-12 rounded-full text-body font-medium" isDisabled={pending || !kshetra || availability?.available !== true}>
+            {pending ? 'Creating your profile…' : 'Create profile'}</Button>
+          {missing.length > 0 && <p className="-mt-3 text-center text-caption text-muted-foreground">Still needed: {missing.join(', ')}</p>}
         </form>
   )
 }

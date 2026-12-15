@@ -18,7 +18,7 @@ export default async function OnboardingPage() {
     <div className="min-h-dvh bg-white">
       <div className="mx-auto max-w-md px-4 py-10">
         <h1 className="text-display font-display">Jai Swaminarayan</h1>
-        <p className="mt-2 text-subhead text-muted-foreground">Choose how friends will find you. You can change this later.</p>
+        <p className="mt-2 text-body text-muted-foreground">Choose how friends will find you. You can change this later.</p>
         <div className="mt-8">
           <OnboardingForm suggestedUsername={suggested} suggestedName={name} />
         </div>

@@ -1,15 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { feedbackAction } from '@/app/actions/chaturmas'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Textarea } from '@/components/ui/textarea'
-import { Button } from '@/components/ui/button'
-import { Form, FormField, FormItem, FormControl, FormMessage } from '@/components/ui/form'
+import { TextArea } from '@/components/base/textarea/textarea'
+import { Button } from '@/components/base/buttons/button'
 import type { ChaturmasStrings } from '@/lib/chaturmas-i18n'
 
 const feedbackSchema = z.object({
@@ -42,31 +40,34 @@ export function FeedbackForm({ day, strings }: FeedbackFormProps) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-body">{strings.feedbackPrompt}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-3">
-            <FormField
-              control={form.control}
-              name="note"
-              render={({ field }) => (
-                <FormItem>
-                  <FormControl>
-                    <Textarea placeholder={strings.feedbackPrompt} maxLength={280} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <Button type="submit" disabled={submitting || !day} className="self-end">
-              {submitting ? '...' : strings.feedbackSubmit}
-            </Button>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+    <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+      <header className="flex flex-col gap-1 px-6 pt-6">
+        <h2 className="font-display text-heading">{strings.feedbackPrompt}</h2>
+      </header>
+      <div className="px-6 py-6">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-3">
+          <Controller
+            control={form.control}
+            name="note"
+            render={({ field, fieldState }) => (
+              <TextArea
+                aria-label={strings.feedbackPrompt}
+                placeholder={strings.feedbackPrompt}
+                maxLength={280}
+                name={field.name}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                isInvalid={fieldState.invalid}
+                hint={fieldState.error?.message}
+              />
+            )}
+          />
+          <Button type="submit" color="secondary" isDisabled={submitting || !day} className="self-end">
+            {submitting ? '…' : strings.feedbackSubmit}
+          </Button>
+        </form>
+      </div>
+    </section>
   )
 }

@@ -3,10 +3,9 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
+import { Button } from '@/components/base/buttons/button'
+import { Input } from '@/components/base/input/input'
+import { TextArea } from '@/components/base/textarea/textarea'
 import { saveConfigAction } from '@/app/actions/admin'
 import type { AppConfigData } from '@/db/schema'
 
@@ -28,7 +27,7 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
   const bind = (k: keyof typeof f) => ({
     id: `cfg-${k}`,
     value: f[k],
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value })),
+    onChange: (v: string) => setF((x) => ({ ...x, [k]: v })),
   })
 
   const save = () =>
@@ -54,56 +53,28 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
       </div>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1 text-subhead font-display">This week’s Vanchan</legend>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="cfg-vachnamrut">Vachnamrut reading</Label>
-          <Textarea {...bind('vachnamrut')} rows={2} placeholder="e.g. Gadhada Pratham 1 to 5" />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="cfg-vachnamrutLink">Vachnamrut link</Label>
-          <Input {...bind('vachnamrutLink')} placeholder="https://" className="h-11" />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="cfg-swaminiVato">Swamini Vato reading</Label>
-          <Textarea {...bind('swaminiVato')} rows={2} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="cfg-swaminiVatoLink">Swamini Vato link</Label>
-          <Input {...bind('swaminiVatoLink')} placeholder="https://" className="h-11" />
-        </div>
+        <legend className="mb-1 text-heading font-display">This week’s Vanchan</legend>
+        <TextArea label="Vachnamrut reading" {...bind('vachnamrut')} rows={2} placeholder="e.g. Gadhada Pratham 1 to 5" />
+        <Input label="Vachnamrut link" {...bind('vachnamrutLink')} placeholder="https://" />
+        <TextArea label="Swamini Vato reading" {...bind('swaminiVato')} rows={2} />
+        <Input label="Swamini Vato link" {...bind('swaminiVatoLink')} placeholder="https://" />
       </fieldset>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1 text-subhead font-display">Quote and motivations</legend>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="cfg-dailyQuote">Quote (shown when there are no motivations)</Label>
-          <Textarea {...bind('dailyQuote')} rows={2} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="cfg-motivations">Motivations, one per line (they take turns)</Label>
-          <Textarea {...bind('motivations')} rows={4} />
-        </div>
-        <div className="flex flex-col gap-1.5 sm:w-56">
-          <Label htmlFor="cfg-motivationHours">Hours before the next one</Label>
-          <Input {...bind('motivationHours')} type="number" min={1} max={168} className="h-11" />
-        </div>
+        <legend className="mb-1 text-heading font-display">Quote and motivations</legend>
+        <TextArea label="Quote (shown when there are no motivations)" {...bind('dailyQuote')} rows={2} />
+        <TextArea label="Motivations, one per line (they take turns)" {...bind('motivations')} rows={4} />
+        <div className="sm:w-56"><Input label="Hours before the next one" {...bind('motivationHours')} type="number" /></div>
       </fieldset>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1 text-subhead font-display">Guru image and badges</legend>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="cfg-guruImages">Image links, one per line (the first is shown next to the greeting)</Label>
-          <Textarea {...bind('guruImages')} rows={3} placeholder="https://" />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="cfg-achievementStages">Badge milestones in Rajipo, comma separated</Label>
-          <Input {...bind('achievementStages')} className="h-11" />
-        </div>
+        <legend className="mb-1 text-heading font-display">Guru image and badges</legend>
+        <TextArea label="Image links, one per line (the first is shown next to the greeting)" {...bind('guruImages')} rows={3} placeholder="https://" />
+        <Input label="Badge milestones in Rajipo, comma separated" {...bind('achievementStages')} />
       </fieldset>
 
-      <Button type="submit" disabled={pending} className="h-11 self-start rounded-full px-6">
-        {pending ? 'Saving…' : 'Save home screen'}
-      </Button>
+      <Button type="submit" isDisabled={pending} className="h-11 self-start rounded-full px-6">
+        {pending ? 'Saving…' : 'Save home screen'}</Button>
     </form>
   )
 }

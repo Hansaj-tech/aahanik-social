@@ -2,13 +2,12 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowUp, Pencil, Plus } from 'lucide-react'
+import { ArrowDown, ArrowUp, Pencil, Plus } from '@/components/icons'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Button } from '@/components/base/buttons/button'
+import { Input } from '@/components/base/input/input'
+import { Toggle } from '@/components/base/toggle/toggle'
+import { Select } from '@/components/base/select/select'
 import { createActivityAction, moveActivityAction, updateActivityAction } from '@/app/actions/admin'
 import { ACTIVITY_GROUPS, GROUP_LABEL, type ActivityGroup } from '@/lib/constants'
 import { cn } from '@/lib/utils'
@@ -39,72 +38,52 @@ function Form({ initial, onSave, onCancel, saving }: { initial: Draft; onSave: (
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }))
   return (
     <form
-      className="flex flex-col gap-3 rounded-xl border border-stone bg-white p-4"
+      className="flex flex-col gap-3 rounded-2xl border border-hairline bg-white p-4"
       onSubmit={(e) => {
         e.preventDefault()
         onSave(d)
       }}
     >
       <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="act-name">Name</Label>
-          <Input id="act-name" value={d.name} onChange={(e) => set('name', e.target.value)} maxLength={60} required className="h-11" />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="act-points">Rajipo</Label>
-          <Input id="act-points" type="number" min={0} max={1000} value={d.points} onChange={(e) => set('points', Number(e.target.value))} className="h-11" />
-        </div>
+        <Input label="Name" id="act-name" value={d.name} onChange={(v) => set('name', v)} maxLength={60} isRequired />
+        <Input label="Rajipo" id="act-points" type="number" value={String(d.points)} onChange={(v) => set('points', Number(v))} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <Label>List</Label>
-          <Select value={d.kind} onValueChange={(v) => setD((x) => ({ ...x, kind: v as Draft['kind'], oneTime: v === 'main' ? false : x.oneTime }))}>
-            <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="main">Main Aahanik (counts for streak)</SelectItem>
-              <SelectItem value="bonus">Bonus Rajipo</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label>Group</Label>
-          <Select value={d.group} onValueChange={(v) => set('group', v as ActivityGroup)}>
-            <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {ACTIVITY_GROUPS.map((g) => (
-                <SelectItem key={g} value={g}>{GROUP_LABEL[g]}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <Select
+          label="List"
+          value={d.kind}
+          onChange={(key) => {
+            const v = String(key)
+            setD((x) => ({ ...x, kind: v as Draft['kind'], oneTime: v === 'main' ? false : x.oneTime }))
+          }}
+          items={[{ id: 'main', label: "Main Aahanik (counts for streak)" }, { id: 'bonus', label: "Bonus Rajipo" }]}
+        >
+          {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+        </Select>
+        <Select
+          label="Group"
+          value={d.group}
+          onChange={(key) => {
+            const v = String(key)
+            set('group', v as ActivityGroup)
+          }}
+          items={[...ACTIVITY_GROUPS.map((g) => ({ id: g, label: GROUP_LABEL[g] }))]}
+        >
+          {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+        </Select>
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="act-link">Link (YouTube video, reading, etc.)</Label>
-        <Input id="act-link" value={d.link} onChange={(e) => set('link', e.target.value)} placeholder="https://" className="h-11" />
-      </div>
+      <Input label="Link (YouTube video, reading, etc.)" id="act-link" value={d.link} onChange={(v) => set('link', v)} placeholder="https://" />
       {d.kind === 'bonus' && (
-        <label className="flex items-center gap-3 text-body">
-          <Switch checked={d.oneTime} onCheckedChange={(v) => set('oneTime', v)} />
-          One-time task (can be done once, not daily)
-        </label>
+        <Toggle size="md" label="One-time task" hint="Can be done once, not daily" isSelected={d.oneTime} onChange={(v) => set('oneTime', v)} />
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="act-start">Show from (optional)</Label>
-          <Input id="act-start" type="date" value={d.startDate ?? ''} onChange={(e) => set('startDate', e.target.value || null)} className="h-11" />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="act-end">Show until (optional)</Label>
-          <Input id="act-end" type="date" value={d.endDate ?? ''} onChange={(e) => set('endDate', e.target.value || null)} className="h-11" />
-        </div>
+        <Input label="Show from (optional)" id="act-start" type="date" value={d.startDate ?? ''} onChange={(v) => set('startDate', v || null)} />
+        <Input label="Show until (optional)" id="act-end" type="date" value={d.endDate ?? ''} onChange={(v) => set('endDate', v || null)} />
       </div>
-      <label className="flex items-center gap-3 text-body">
-        <Switch checked={d.active} onCheckedChange={(v) => set('active', v)} />
-        Shown to everyone
-      </label>
+      <Toggle size="md" label="Shown to everyone" isSelected={d.active} onChange={(v) => set('active', v)} />
       <div className="flex gap-2">
-        <Button type="submit" disabled={saving || !d.name.trim()} className="h-10 rounded-full px-5">{saving ? 'Saving…' : 'Save task'}</Button>
-        <Button type="button" variant="ghost" onClick={onCancel} className="h-10 rounded-full">Cancel</Button>
+        <Button type="submit" isDisabled={saving || !d.name.trim()} >{saving ? 'Saving…' : 'Save task'}</Button>
+        <Button type="button" color="tertiary" onPress={onCancel}>Cancel</Button>
       </div>
     </form>
   )
@@ -137,8 +116,8 @@ export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }
     const list = activities.filter((a) => a.kind === kind)
     return (
       <div>
-        <h3 className="mb-2 text-subhead font-display">{kind === 'main' ? 'Main Aahanik' : 'Bonus Rajipo'}</h3>
-        <ul className="divide-y divide-stone rounded-xl border border-stone">
+        <h3 className="mb-2 text-heading font-display">{kind === 'main' ? 'Main Aahanik' : 'Bonus Rajipo'}</h3>
+        <ul className="divide-y divide-hairline rounded-[24px] bg-white px-1 shadow-card">
           {list.map((a, i) =>
             editing === a.id ? (
               <li key={a.id} className="p-2">
@@ -155,15 +134,9 @@ export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }
                     {a.link ? ', has link' : ''}
                   </p>
                 </div>
-                <Button variant="ghost" size="icon" aria-label={`Move ${a.name} up`} disabled={pending || i === 0} onClick={() => move(a.id, -1)}>
-                  <ArrowUp className="h-4 w-4" />
-                </Button>
-                <Button variant="ghost" size="icon" aria-label={`Move ${a.name} down`} disabled={pending || i === list.length - 1} onClick={() => move(a.id, 1)}>
-                  <ArrowDown className="h-4 w-4" />
-                </Button>
-                <Button variant="ghost" size="icon" aria-label={`Edit ${a.name}`} onClick={() => setEditing(a.id)}>
-                  <Pencil className="h-4 w-4" />
-                </Button>
+                <Button color="tertiary" size="sm" aria-label={`Move ${a.name} up`} isDisabled={pending || i === 0} onPress={() => move(a.id, -1)} iconLeading={ArrowUp} />
+                <Button color="tertiary" size="sm" aria-label={`Move ${a.name} down`} isDisabled={pending || i === list.length - 1} onPress={() => move(a.id, 1)} iconLeading={ArrowDown} />
+                <Button color="tertiary" size="sm" aria-label={`Edit ${a.name}`} onPress={() => setEditing(a.id)} iconLeading={Pencil} />
               </li>
             ),
           )}
@@ -185,10 +158,7 @@ export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }
       {editing === 'new' ? (
         <Form initial={blank} saving={pending} onCancel={() => setEditing(null)} onSave={(d) => save('new', d)} />
       ) : (
-        <Button variant="outline" className="h-11 gap-2 self-start rounded-full border-stone" onClick={() => setEditing('new')}>
-          <Plus className="h-4 w-4" />
-          Add a task
-        </Button>
+        <Button color="secondary" className="h-11 gap-2 self-start rounded-full border-hairline" onPress={() => setEditing('new')} iconLeading={Plus}>Add a task</Button>
       )}
     </section>
   )

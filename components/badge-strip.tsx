@@ -1,4 +1,4 @@
-import { Award, Lock } from 'lucide-react'
+import { BadgeIcon, Lock } from '@/components/icons'
 import { BADGE_TIERS } from '@/lib/constants'
 import { tierIndex } from '@/lib/policy'
 import { cn } from '@/lib/utils'
@@ -17,28 +17,28 @@ export function BadgeStrip({ rajipo, stages }: { rajipo: number; stages: number[
   return (
     <section aria-label="Badges" className="mt-4 border-t border-hairline pt-4">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-subhead font-display">Badges</h2>
-        <span className="text-caption font-semibold tabular-nums text-muted-foreground">
+        <h2 className="text-heading font-display">Badges</h2>
+        <span className="text-caption font-medium tabular-nums text-muted-foreground">
           {Math.max(reached + 1, 0)}/{sorted.length}
         </span>
       </div>
-      <ol className="mt-3 grid grid-cols-6 gap-1">
+      <ol className="-mx-3 mt-3 grid grid-cols-6 gap-1">
         {sorted.map((m, i) => {
           const t = tierAt(i)
           const earned = i <= reached
           const isNext = i === nextIdx
           return (
-            <li key={m} className="flex flex-col items-center gap-1.5" title={`${t.name}: ${m.toLocaleString('en-IN')} Rajipo`}>
+            <li key={m} className="flex flex-col items-center gap-2" title={`${t.name}: ${m.toLocaleString('en-IN')} Rajipo`}>
               <span
                 className={cn(
                   'flex h-11 w-11 items-center justify-center rounded-full transition-colors',
-                  earned ? 'text-white shadow-[inset_0_-3px_0_rgba(0,0,0,0.15)]' : isNext ? 'border-2 border-dashed border-[#d4cbc4] bg-surface text-ink-soft' : 'bg-surface text-[#c3b8b0]',
+                  earned ? 'text-white shadow-[inset_0_-3px_0_rgba(0,0,0,0.15)]' : isNext ? 'border-2 border-dashed border-zinc-300 bg-surface text-ink-soft' : 'bg-surface text-zinc-400',
                 )}
                 style={earned ? { backgroundColor: t.color } : undefined}
               >
-                {earned || isNext ? <Award className="h-5 w-5" /> : <Lock className="h-4 w-4" />}
+                {earned || isNext ? <BadgeIcon className="h-5 w-5" /> : <Lock className="h-4 w-4" />}
               </span>
-              <span className={cn('text-micro', earned ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{t.name}</span>
+              <span className={cn('text-caption', earned ? 'font-medium text-foreground' : 'text-muted-foreground')}>{t.name}</span>
             </li>
           )
         })}
@@ -46,10 +46,10 @@ export function BadgeStrip({ rajipo, stages }: { rajipo: number; stages: number[
       {nextIdx !== null ? (
         <>
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-surface" aria-hidden>
-            <div className="h-full origin-left rounded-full bg-kesar" style={{ transform: `scaleX(${pct})` }} />
+            <div className="h-full origin-left rounded-full" style={{ transform: `scaleX(${pct})`, backgroundColor: tierAt(nextIdx).color }} />
           </div>
           <p className="mt-2 text-caption text-muted-foreground">
-            <span className="font-semibold text-foreground">{(target - rajipo).toLocaleString('en-IN')}</span> Rajipo to {tierAt(nextIdx).name}
+            <span className="font-medium text-foreground">{(target - rajipo).toLocaleString('en-IN')}</span> Rajipo to {tierAt(nextIdx).name}
           </p>
         </>
       ) : (

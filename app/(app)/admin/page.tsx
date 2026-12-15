@@ -1,12 +1,12 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { BookOpen } from 'lucide-react'
+import { ChaturmasIcon } from '@/components/icons'
 import { requireUserPage, toActor } from '@/lib/dal/session'
 import { listPending } from '@/lib/dal/guns'
 import { listAll } from '@/lib/dal/announcements'
 import { listStaff } from '@/lib/dal/users'
 import { isAppAdmin } from '@/lib/policy'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/base/buttons/button'
 import { ModerationQueue } from '@/components/admin/moderation-queue'
 import { NotificationComposer } from '@/components/admin/notification-composer'
 import { RoleManager } from '@/components/admin/role-manager'
@@ -31,7 +31,7 @@ export default async function AdminPage() {
   return (
     <div className="flex flex-col gap-6 px-4 py-6">
       <div>
-        <h1 className="text-title font-display">Admin</h1>
+        <h1 className="text-display font-display">Admin</h1>
         <p className="mt-1 text-muted-foreground">{appAdmin ? 'App administrator' : `Kshetra admin · ${me.adminKshetras.join(', ')}`}</p>
       </div>
       <ModerationQueue initial={pending} scope={appAdmin ? 'all Kshetras' : me.adminKshetras.join(', ')} />
@@ -41,12 +41,7 @@ export default async function AdminPage() {
           <ContentEditor config={config} />
           <NotificationComposer announcements={announcements} />
           <RoleManager staff={staff} />
-          <Button asChild variant="outline" className="gap-2 self-start">
-            <Link href="/chaturmas/admin">
-              <BookOpen className="h-4 w-4" />
-              Chaturmas content
-            </Link>
-          </Button>
+          <Button color="secondary" className="gap-2 self-start" href="/chaturmas/admin" iconLeading={<ChaturmasIcon data-icon="leading" />}>Chaturmas content</Button>
         </>
       )}
     </div>

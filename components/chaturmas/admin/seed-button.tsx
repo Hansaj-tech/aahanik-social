@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/base/buttons/button'
 import { seedChaturmasAction } from '@/app/actions/chaturmas'
 
 export function SeedButton() {
@@ -21,8 +21,7 @@ export function SeedButton() {
   }
 
   return (
-    <Button onClick={handleSeed} disabled={seeding} variant="outline" className="self-start">
-      {seeding ? 'Loading sample data...' : 'Load Sample Data'}
-    </Button>
+    <Button onPress={handleSeed} isDisabled={seeding} color="secondary" className="self-start">
+      {seeding ? 'Loading sample data...' : 'Load Sample Data'}</Button>
   )
 }

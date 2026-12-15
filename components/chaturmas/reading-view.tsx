@@ -1,7 +1,7 @@
 'use client'
 
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { chip } from '@/components/segmented'
+import { Tab, TabList, TabPanel, Tabs } from '@/components/application/tabs/tabs'
 import { StoryCardCarousel } from './story-card-carousel'
 import { pick, type ChaturmasReading, type Lang } from '@/lib/chaturmas'
 import type { ChaturmasStrings } from '@/lib/chaturmas-i18n'
@@ -10,51 +10,46 @@ interface ReadingViewProps {
   reading: ChaturmasReading
   lang: Lang
   strings: ChaturmasStrings
+  /** Shown after the text, e.g. Mark as read. */
+  footer?: React.ReactNode
 }
 
-export function ReadingView({ reading, lang, strings }: ReadingViewProps) {
+export function ReadingView({ reading, lang, strings, footer }: ReadingViewProps) {
   return (
-    <Card>
-      <CardHeader className="border-b border-border bg-muted/50">
-        <CardTitle className="text-subhead">{pick(reading.unitLabel, lang)}</CardTitle>
-        <CardDescription>Day {reading.day}</CardDescription>
-      </CardHeader>
-      <CardContent className="pt-6">
-        <Tabs defaultValue="original">
-          <TabsList className="mb-4 h-auto w-full flex-wrap">
-            <TabsTrigger value="original" className="flex-1">
-              {strings.viewOriginal}
-            </TabsTrigger>
-            <TabsTrigger value="story" className="flex-1">
-              {strings.viewStoryCards}
-            </TabsTrigger>
-            <TabsTrigger value="teaching" className="flex-1">
-              {strings.viewKeyTeaching}
-            </TabsTrigger>
-            <TabsTrigger value="memorable" className="flex-1">
-              {strings.viewMemorable}
-            </TabsTrigger>
-          </TabsList>
+    <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+      <header className="flex flex-col gap-1 px-4 pt-4">
+        <h2 className="font-display text-heading">{pick(reading.unitLabel, lang)}</h2>
+        <p className="text-body text-muted-foreground">{strings.day} {reading.day}</p>
+      </header>
+      <div className="p-4">
+        <Tabs defaultSelectedKey="original">
+          <TabList aria-label={strings.viewOriginal} className="scrollbar-hide -mx-4 mb-4 gap-2 overflow-x-auto px-4 py-0.5">
+            <Tab id="original" label={strings.viewOriginal} className={({ isSelected }) => chip(isSelected)} />
+            <Tab id="story" label={strings.viewStoryCards} className={({ isSelected }) => chip(isSelected)} />
+            <Tab id="teaching" label={strings.viewKeyTeaching} className={({ isSelected }) => chip(isSelected)} />
+            <Tab id="memorable" label={strings.viewMemorable} className={({ isSelected }) => chip(isSelected)} />
+          </TabList>
 
-          <TabsContent value="original">
+          <TabPanel id="original">
             <p className="whitespace-pre-line leading-relaxed text-foreground">{pick(reading.original, lang)}</p>
-          </TabsContent>
+          </TabPanel>
 
-          <TabsContent value="story">
+          <TabPanel id="story">
             <StoryCardCarousel reading={reading} lang={lang} strings={strings} />
-          </TabsContent>
+          </TabPanel>
 
-          <TabsContent value="teaching">
+          <TabPanel id="teaching">
             <p className="whitespace-pre-line leading-relaxed text-foreground">{pick(reading.keyTeaching, lang)}</p>
-          </TabsContent>
+          </TabPanel>
 
-          <TabsContent value="memorable">
-            <blockquote className="border-l-4 border-primary pl-4 italic text-foreground">
+          <TabPanel id="memorable">
+            <blockquote className="border-l-4 border-ink pl-4 italic text-foreground">
               {pick(reading.memorablePassage, lang)}
             </blockquote>
-          </TabsContent>
+          </TabPanel>
         </Tabs>
-      </CardContent>
-    </Card>
+        {footer && <div className="mt-6 flex">{footer}</div>}
+      </div>
+    </section>
   )
 }

@@ -17,7 +17,16 @@ export async function toggleActivityAction(
 ): Promise<Result<{ todayPoints: number; rajipo: number; streak: number }>> {
   return run(async () => {
     const me = await requireUser()
-    return setActivity(toActor(me), activityId.parse(id), z.boolean().parse(done), z.enum(['today', 'previous']).parse(day))
+    return setActivity(toActor(me), activityId.parse(id), z.boolean().parse(done), z.enum(['today', 'previous']).parse(day), me.timezone)
+  })
+}
+
+/** Called once after a burst of ticks: clears remembered pages so the leaderboard and profile catch up. */
+export async function ticksSettledAction(): Promise<Result> {
+  return run(async () => {
+    await requireUser()
+    revalidatePath('/', 'layout')
+    return undefined
   })
 }
 

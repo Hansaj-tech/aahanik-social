@@ -33,14 +33,17 @@ export async function activeDate(actor: Actor): Promise<string> {
 export interface TrackerState {
   date: string
   isYesterday: boolean
+  /** Local hour of the day (0-23), for the line of encouragement on home. */
+  hour: number
   activities: Activity[]
   /** Ids ticked for this day (daily tasks) or ever (one-time tasks). */
   done: string[]
+  /** Days in a row with at least one main task ticked. */
+  streak: number
   /** Consecutive-day streak per task id. */
   streaks: Record<string, number>
   todayPoints: number
   rajipo: number
-  streak: number
   longestStreak: number
   /** The 7 days ending on `date`: how many main tasks were done each day. */
   week: { date: string; done: number }[]
@@ -48,8 +51,9 @@ export interface TrackerState {
   previous: { date: string; done: string[]; points: number; available: string[] }
 }
 
-export async function getTracker(actor: Actor): Promise<TrackerState> {
-  const tz = await getTimezone(actor)
+/** Pass `knownTz` when the user row is already loaded, to save a query. */
+export async function getTracker(actor: Actor, knownTz?: string): Promise<TrackerState> {
+  const tz = knownTz ?? (await getTimezone(actor))
   const date = activeDateFor(tz)
   const calendarToday = activeDateFor(tz, new Date(Date.now() + 6 * 3600_000)) // local calendar date
   const acts = await listActivities(date)
@@ -58,8 +62,9 @@ export async function getTracker(actor: Actor): Promise<TrackerState> {
 
   const [history, oneTime, me] = await Promise.all([
     db
-      .select({ activityId: activityLogs.activityId, date: activityLogs.date, points: activityLogs.points })
+      .select({ activityId: activityLogs.activityId, date: activityLogs.date, points: activityLogs.points, kind: activities.kind })
       .from(activityLogs)
+      .innerJoin(activities, eq(activities.id, activityLogs.activityId))
       .where(and(eq(activityLogs.userId, actor.id), gte(activityLogs.date, since))),
     db
       .select({ activityId: activityLogs.activityId })
@@ -67,7 +72,7 @@ export async function getTracker(actor: Actor): Promise<TrackerState> {
       .innerJoin(activities, eq(activities.id, activityLogs.activityId))
       .where(and(eq(activityLogs.userId, actor.id), eq(activities.oneTime, true))),
     db
-      .select({ rajipo: users.rajipo, streak: users.streak, longestStreak: users.longestStreak })
+      .select({ rajipo: users.rajipo, longestStreak: users.longestStreak })
       .from(users)
       .where(eq(users.id, actor.id))
       .limit(1),
@@ -95,12 +100,14 @@ export async function getTracker(actor: Actor): Promise<TrackerState> {
   return {
     date,
     isYesterday: date !== calendarToday,
+    hour: Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date())),
     activities: acts,
     done,
     streaks,
     todayPoints,
     rajipo: me[0]?.rajipo ?? 0,
-    streak: me[0]?.streak ?? 0,
+    // From history, not the saved column, so a broken streak shows as 0 straight away.
+    streak: streakFromDates(history.filter((h) => h.kind === 'main').map((h) => h.date), date),
     longestStreak: me[0]?.longestStreak ?? 0,
     week,
     previous: {
@@ -128,9 +135,10 @@ export async function setActivity(
   activityId: string,
   done: boolean,
   day: Day = 'today',
+  knownTz?: string,
 ): Promise<{ todayPoints: number; rajipo: number; streak: number }> {
   // Only the active day, or the one before it (to fill in a forgotten day), can change.
-  const active = await activeDate(actor)
+  const active = knownTz ? activeDateFor(knownTz) : await activeDate(actor)
   const date = day === 'previous' ? addDays(active, -1) : active
   return db.transaction(async (tx) => {
     // 1. Load the task and lock the user row in one round trip.
@@ -177,19 +185,15 @@ export async function setActivity(
       delta = -removed.reduce((n, r) => n + r.points, 0)
     }
 
-    // 3. Today's points, plus (for main tasks) every day on which all main tasks were done.
+    // 3. Today's points, plus (for main tasks) every day with at least one main task ticked.
     const { rows } = await tx.execute<{ today: number; days: string[] | null }>(sql`
       select
         (select coalesce(sum(points), 0)::int from ${activityLogs} where user_id = ${actor.id} and date = ${date}) as today,
         ${
           act.kind === 'main'
-            ? sql`(select array_agg(d::text) from (
-                select date as d from ${activityLogs}
+            ? sql`(select array_agg(distinct date::text) from ${activityLogs}
                 where user_id = ${actor.id} and date >= ${addDays(date, -400)}
-                  and activity_id in (select id from ${activities} where kind = 'main' and active)
-                group by date
-                having count(*) >= (select count(*) from ${activities} where kind = 'main' and active)
-              ) x)`
+                  and activity_id in (select id from ${activities} where kind = 'main'))`
             : sql`null`
         } as days`)
     const { today, days } = rows[0]

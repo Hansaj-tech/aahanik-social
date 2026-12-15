@@ -45,7 +45,9 @@ export async function praiseAction(id: string, praise: boolean): Promise<Result<
   return run(async () => {
     await assertHuman()
     const me = await requireUser()
-    return togglePraise(toActor(me), uuid.parse(id), z.boolean().parse(praise))
+    const res = await togglePraise(toActor(me), uuid.parse(id), z.boolean().parse(praise))
+    revalidatePath('/feed') // also clears remembered pages, so the heart is right after switching tabs
+    return res
   })
 }
 

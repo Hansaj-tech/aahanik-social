@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { CheckCircle2 } from 'lucide-react'
+import { Check } from '@/components/icons'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { Button } from '@/components/base/buttons/button'
 import { markReadAction } from '@/app/actions/chaturmas'
 import type { ChaturmasStrings } from '@/lib/chaturmas-i18n'
 
@@ -29,16 +29,12 @@ export function MarkAsReadButton({ day, textId, isRead, strings, onMarked }: Mar
 
   if (isRead) {
     return (
-      <Button variant="outline" disabled className="gap-2">
-        <CheckCircle2 className="h-4 w-4 text-primary" />
-        {strings.alreadyRead}
-      </Button>
+      <Button color="secondary" isDisabled className="w-full gap-2" iconLeading={Check}>{strings.alreadyRead}</Button>
     )
   }
 
   return (
-    <Button onClick={handleClick} disabled={saving} className="gap-2">
-      {saving ? strings.savingRead : strings.markAsRead}
-    </Button>
+    <Button onPress={handleClick} isDisabled={saving} className="w-full gap-2">
+      {saving ? strings.savingRead : strings.markAsRead}</Button>
   )
 }

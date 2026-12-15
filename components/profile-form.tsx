@@ -3,11 +3,11 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Input } from '@/components/base/input/input'
+import { TextArea } from '@/components/base/textarea/textarea'
+import { Button } from '@/components/base/buttons/button'
+import { AtSign } from '@/components/icons'
+import { Select } from '@/components/base/select/select'
 import { updateProfileAction } from '@/app/actions/profile'
 import { KSHETRAS, type Kshetra } from '@/lib/constants'
 
@@ -28,7 +28,7 @@ export function ProfileForm({ initial }: Props) {
       const res = await updateProfileAction({ username, displayName, bio, kshetra: kshetra as Kshetra })
       if (res.ok) {
         toast.success('Changes saved')
-        router.push(`/u/${res.data.username}`)
+        router.replace(`/u/${res.data.username}`)
       } else toast.error(res.error)
     })
 
@@ -40,39 +40,19 @@ export function ProfileForm({ initial }: Props) {
         save()
       }}
     >
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="username">Username</Label>
-          <div className="relative">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">@</span>
-            <Input id="username" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} maxLength={20} className="h-11 pl-7" />
-          </div>
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="name">Name</Label>
-          <Input id="name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={60} className="h-11" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="bio">Bio</Label>
-          <Textarea id="bio" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={280} rows={3} placeholder="A line about you" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="kshetra">Kshetra</Label>
-          <Select value={kshetra} onValueChange={setKshetra}>
-            <SelectTrigger id="kshetra" className="h-11">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {KSHETRAS.map((k) => (
-                <SelectItem key={k} value={k}>
-                  {k}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button type="submit" disabled={saving} className="h-11 self-start rounded-full px-6">
-          {saving ? 'Saving…' : 'Save changes'}
-        </Button>
+        <Input label="Username" id="username" icon={AtSign} value={username} onChange={(v) => setUsername(v.toLowerCase())} maxLength={20} />
+        <Input label="Name" id="name" value={displayName} onChange={(v) => setDisplayName(v)} maxLength={60} />
+        <TextArea label="Bio" id="bio" value={bio} onChange={(v) => setBio(v)} maxLength={280} rows={3} placeholder="A line about you" />
+        <Select
+          label="Kshetra"
+          value={kshetra}
+          onChange={(key) => setKshetra(String(key))}
+          items={[...KSHETRAS.map((k) => ({ id: k, label: k }))]}
+        >
+          {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+        </Select>
+        <Button type="submit" isDisabled={saving} className="h-11 self-start rounded-full px-6">
+          {saving ? 'Saving…' : 'Save changes'}</Button>
     </form>
   )
 }

@@ -14,6 +14,9 @@ const nextConfig = {
   },
   experimental: {
     taint: true,
+    // Keep visited pages for 3 minutes so going back to a tab is instant. Server actions that
+    // change data call revalidatePath, which clears this.
+    staleTimes: { dynamic: 180 },
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }]

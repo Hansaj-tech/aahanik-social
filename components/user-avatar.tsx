@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar } from '@/components/base/avatar/avatar'
 import { cn } from '@/lib/utils'
 
 export function initials(name: string): string {
@@ -10,11 +10,28 @@ export function initials(name: string): string {
     .slice(0, 2)
 }
 
-export function UserAvatar({ name, src, className }: { name: string; src: string | null; className?: string }) {
+/**
+ * A person's photo, or their initials. Untitled UI's Avatar; size it with
+ * className (h-/w-), and tint the initials background with fallbackClassName.
+ */
+export function UserAvatar({
+  name,
+  src,
+  className,
+  fallbackClassName,
+}: {
+  name: string
+  src: string | null
+  className?: string
+  fallbackClassName?: string
+}) {
   return (
-    <Avatar className={cn('h-9 w-9', className)}>
-      {src && <AvatarImage src={src} alt={name} />}
-      <AvatarFallback className="bg-primary/15 text-micro font-semibold text-primary">{initials(name)}</AvatarFallback>
-    </Avatar>
+    <Avatar
+      src={src}
+      alt={name}
+      initials={initials(name)}
+      className={cn('h-9 w-9 [&_span]:text-caption [&_span]:font-medium [&_span]:text-ink-soft', className)}
+      contentClassName={cn('bg-surface', fallbackClassName)}
+    />
   )
 }

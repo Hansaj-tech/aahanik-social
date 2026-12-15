@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button } from '@/components/ui/button'
+import Link from 'next/link'
+import { Button } from '@/components/base/buttons/button'
 import { GunCard } from '@/components/gun-card'
 import { loadFeedAction } from '@/app/actions/guns'
 import type { Kshetra } from '@/lib/constants'
 import type { GunView } from '@/lib/dal/guns'
-import { cn } from '@/lib/utils'
+import { FilterMenu } from '@/components/filter-menu'
 
 interface FeedProps {
   /** null = everyone; otherwise only posts about people in this Kshetra. */
@@ -61,41 +62,37 @@ export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMo
     return () => io.disconnect()
   }, [hasMore, items.length])
 
-  const scopes = [
-    { id: null, label: 'Everyone' },
-    { id: myKshetra, label: myKshetra },
-  ]
-
   return (
     <section aria-label="Posts" className="flex flex-col gap-3">
-      <div role="radiogroup" aria-label="Whose posts" className="flex gap-2">
-        {scopes.map((s) => {
-          const on = kshetra === s.id
-          return (
-            <button
-              key={s.label}
-              role="radio"
-              aria-checked={on}
-              onClick={() => router.push(s.id ? `/feed?k=${s.id}` : '/feed', { scroll: false })}
-              className={cn(
-                'h-8 rounded-full px-3.5 text-caption font-medium transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97]',
-                on ? 'bg-ink text-white' : 'bg-white text-muted-foreground shadow-[0_1px_2px_rgba(31,25,21,0.05)]',
-              )}
-            >
-              {s.label}
-            </button>
-          )
-        })}
-      </div>
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="text-display">Feed</h1>
+        <FilterMenu
+          label={kshetra ?? 'Everyone'}
+          sections={[
+            {
+              title: 'Posts from',
+              value: kshetra ?? 'all',
+              options: [
+                { id: 'all', label: 'Everyone' },
+                { id: myKshetra, label: `My Kshetra (${myKshetra})` },
+              ],
+              onChange: (id) => router.push(id === 'all' ? '/feed' : `/feed?k=${id}`, { scroll: false }),
+            },
+          ]}
+        />
+      </header>
 
       {notice}
 
       {items.length === 0 ? (
-        <div className="rounded-[24px] bg-white px-5 py-10 text-center shadow-[0_1px_2px_rgba(31,25,21,0.05)]">
+        <div className="rounded-[24px] bg-white px-6 py-12 text-center shadow-card">
           <h2 className="text-heading font-display">No ગુણ{kshetra ? ` in ${kshetra}` : ''} yet</h2>
           <p className="mx-auto mt-2 max-w-[40ch] text-body text-muted-foreground">
             Seen a friend doing seva quietly, or staying patient when it was hard? Write it down so others can see it too.
           </p>
+          <Link href="/gun/new" className="mt-6 inline-flex h-11 items-center rounded-full bg-surface px-6 text-body font-medium text-ink">
+            Write the first ગુણ
+          </Link>
         </div>
       ) : (
         items.map((g) => <GunCard key={g.id} gun={g} viewerUsername={viewerUsername} />)
@@ -103,9 +100,8 @@ export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMo
 
       {hasMore && (
         <div ref={sentinel} className="pt-2">
-          <Button variant="ghost" onClick={loadMore} disabled={loading} className="h-11 w-full rounded-full text-muted-foreground">
-            {loading ? 'Loading…' : 'Show more'}
-          </Button>
+          <Button color="tertiary" onPress={loadMore} isDisabled={loading} className="h-11 w-full rounded-full text-muted-foreground">
+            {loading ? 'Loading…' : 'Show more'}</Button>
         </div>
       )}
     </section>

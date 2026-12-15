@@ -1,41 +1,54 @@
 'use client'
 
-import { Check, Flame } from 'lucide-react'
+import { FullDayIcon, StreakIcon } from '@/components/icons'
+import { Heading } from 'react-aria-components'
+import { Dialog, Modal, ModalOverlay } from '@/components/application/modals/modal'
 import { ProgressRing } from '@/components/progress-ring'
 
-/** Shown once, when the last main task of the day is ticked. */
-export function Celebration({ total, streak, onClose }: { total: number; streak: number; onClose: () => void }) {
+const KEY = 'aahanik-celebrated'
+
+/** True the first time it is called for a date, so re-ticking the last task does not celebrate again. */
+export function shouldCelebrate(date: string): boolean {
+  try {
+    if (window.localStorage.getItem(KEY) === date) return false
+    window.localStorage.setItem(KEY, date)
+  } catch {
+    /* storage blocked: celebrate anyway */
+  }
+  return true
+}
+
+/** Shown once a day, when the last main task is ticked. */
+export function Celebration({ isOpen, total, streak, onClose }: { isOpen: boolean; total: number; streak: number; onClose: () => void }) {
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Today’s Aahanik is complete"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center"
-      onClick={onClose}
-    >
-      <div className="celebrate-card w-full max-w-sm rounded-3xl bg-ink px-6 pb-6 pt-6 text-center text-white" onClick={(e) => e.stopPropagation()}>
-        <div className="flex justify-center">
-          <ProgressRing value={1} size={112} stroke={10}>
-            <Check className="h-10 w-10 text-white" strokeWidth={2.5} />
-          </ProgressRing>
-        </div>
-        <h2 className="mt-4 text-title font-display">Aahanik complete</h2>
-        <p className="mt-1 text-body text-white/70">All {total} done today. Jai Swaminarayan.</p>
-        <p className="mt-4 inline-flex items-center gap-1.5 text-body text-white/80">
-          <Flame className="h-4 w-4 text-kesar" />
-          <span>
-            <span className="font-semibold text-white">{streak}</span> day streak
-          </span>
-        </p>
-        <button
-          type="button"
-          onClick={onClose}
-          autoFocus
-          className="mt-6 flex h-12 w-full items-center justify-center rounded-xl bg-white text-body font-semibold text-ink transition-transform duration-150 active:scale-[0.98]"
-        >
-          Continue
-        </button>
-      </div>
-    </div>
+    <ModalOverlay isOpen={isOpen} onOpenChange={(open) => !open && onClose()} isDismissable className="bg-black/40 pb-[calc(16px+env(safe-area-inset-bottom))] backdrop-blur-none">
+      <Modal className="max-w-sm rounded-[24px] [background:var(--gradient-joy)] sm:rounded-[24px]">
+        <Dialog className="p-6 text-center text-white">
+          <div className="flex justify-center">
+            <ProgressRing value={1} size={112} stroke={10} color="#ffffff">
+              <FullDayIcon className="h-16 w-16 text-genda" />
+            </ProgressRing>
+          </div>
+          <Heading slot="title" className="mt-4 text-display font-display">
+            100% Aahanik
+          </Heading>
+          <p className="mt-1 text-body text-white/90">All {total} done today. Jai Swaminarayan.</p>
+          <p className="mt-4 inline-flex items-center gap-2 text-body text-white/90">
+            <StreakIcon aria-hidden className="h-4 w-4 text-genda" />
+            <span>
+              <span className="font-medium text-white">{streak}</span> {streak === 1 ? 'day' : 'days'} in a row
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            autoFocus
+            className="mt-6 flex h-12 w-full items-center justify-center rounded-full bg-white text-body font-medium text-ink outline-white transition-transform duration-150 active:scale-[0.98]"
+          >
+            Continue
+          </button>
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
   )
 }

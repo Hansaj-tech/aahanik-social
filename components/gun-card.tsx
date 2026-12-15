@@ -1,10 +1,11 @@
 'use client'
 
 import { useState, useTransition } from 'react'
-import Link from 'next/link'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { Eye, EyeOff, Flame, HandHeart, Share } from 'lucide-react'
+import { Eye, EyeOff, StreakIcon, Share } from '@/components/icons'
 import { toast } from 'sonner'
+import { PraiseHeart } from '@/components/praise-heart'
+import { TapLink } from '@/components/tap-link'
 import { UserAvatar } from '@/components/user-avatar'
 import { hideGunAction, praiseAction } from '@/app/actions/guns'
 import type { GunView } from '@/lib/dal/guns'
@@ -19,6 +20,8 @@ const STATUS_NOTE: Record<GunView['status'], string | null> = {
 
 export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername: string }) {
   const [praised, setPraised] = useState(gun.praisedByMe)
+  // Plays only for the tap that praises, never on load.
+  const [burst, setBurst] = useState(false)
   const [count, setCount] = useState(gun.praiseCount)
   const [status, setStatus] = useState(gun.status)
   const [pending, startTransition] = useTransition()
@@ -28,6 +31,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
   const onPraise = () => {
     const next = !praised
     setPraised(next)
+    setBurst(next)
     setCount((c) => c + (next ? 1 : -1))
     startTransition(async () => {
       const res = await praiseAction(gun.id, next)
@@ -67,54 +71,53 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
   const press = 'transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.96]'
 
   return (
-    <article className="rounded-[24px] bg-white p-4 shadow-[0_1px_2px_rgba(31,25,21,0.05)]">
+    <article className="rounded-[24px] bg-white px-4 pb-2 pt-4 shadow-card">
       <header className="flex items-center gap-3">
-        <Link href={`/u/${gun.subject.username}`} className="shrink-0">
+        <TapLink href={`/u/${gun.subject.username}`} className="shrink-0">
           <UserAvatar name={gun.subject.displayName} src={gun.subject.avatarUrl} className="h-11 w-11" />
-        </Link>
+        </TapLink>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <Link href={`/u/${gun.subject.username}`} className="truncate font-display text-subhead leading-tight">
+          <div className="flex items-center gap-2">
+            <TapLink href={`/u/${gun.subject.username}`} className="truncate font-display text-body leading-tight">
               {gun.subject.displayName}
-            </Link>
+            </TapLink>
             {gun.subject.streak > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-0.5 text-caption font-semibold tabular-nums text-ink-soft" title={`${gun.subject.streak}-day streak`}>
-                <Flame className="h-3.5 w-3.5 fill-genda text-genda" />
+              <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium tabular-nums text-ink-soft" title={`${gun.subject.streak}-day streak`}>
+                <StreakIcon className="h-3.5 w-3.5 text-genda" />
                 {gun.subject.streak}
               </span>
             )}
           </div>
-          <p className="text-caption text-muted-foreground">
+          {/* The age can tick over between the server's render and the browser's; that is not an error. */}
+          <p suppressHydrationWarning className="text-caption text-muted-foreground">
             {gun.kshetra} · {formatDistanceToNowStrict(new Date(when), { addSuffix: true })}
           </p>
         </div>
       </header>
 
-      <Link href={`/gun/${gun.id}`} className="mt-3 block">
+      <TapLink href={`/gun/${gun.id}`} className="mt-3 block">
         <p className="whitespace-pre-wrap break-words text-body leading-[1.6]">{gun.body}</p>
-      </Link>
+      </TapLink>
 
       {STATUS_NOTE[status] && (
-        <p className="mt-3 rounded-[14px] bg-surface px-3 py-2 text-body">
+        <p className="mt-3 rounded-2xl bg-surface px-3 py-2 text-body">
           {STATUS_NOTE[status]}
           {status === 'rejected' && gun.rejectReason ? ` Reason: ${gun.rejectReason}` : ''}
         </p>
       )}
 
-      <footer className="mt-4 flex items-center gap-2">
-        <Link href={`/u/${gun.author.username}`} className="flex min-w-0 flex-1 items-center gap-2 text-caption text-muted-foreground">
-          <UserAvatar name={gun.author.displayName} src={gun.author.avatarUrl} className="h-6 w-6 text-micro" />
-          <span className="truncate">
-            Noticed by <span className="font-medium text-foreground">{gun.author.displayName}</span>
-          </span>
-        </Link>
+      <footer className="mt-2 flex items-center gap-1">
+        <TapLink href={`/u/${gun.author.username}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-caption leading-tight text-muted-foreground">
+          Noticed by
+          <span className="break-words font-medium text-ink">{gun.author.displayName}</span>
+        </TapLink>
         {isSubject && (status === 'approved' || status === 'hidden') && (
           <button
             type="button"
             onClick={onHide}
             disabled={pending}
             aria-label={status === 'approved' ? 'Hide from my profile' : 'Show on my profile again'}
-            className={cn('flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground active:bg-surface', press)}
+            className={cn('flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground active:bg-surface', press)}
           >
             {status === 'approved' ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
           </button>
@@ -124,7 +127,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
             type="button"
             onClick={onCopy}
             aria-label="Share"
-            className={cn('flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground active:bg-surface', press)}
+            className={cn('flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground active:bg-surface', press)}
           >
             <Share className="h-[18px] w-[18px]" />
           </button>
@@ -136,12 +139,12 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
           aria-pressed={praised}
           aria-label={praised ? 'Remove praise' : 'Praise'}
           className={cn(
-            'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-body font-semibold tabular-nums disabled:opacity-50',
+            'inline-flex h-11 items-center -mr-3 gap-1.5 rounded-full px-3 text-body font-medium tabular-nums',
             press,
-            praised ? 'bg-kumkum/10 text-kumkum' : 'bg-surface text-ink',
+            praised ? 'text-rose-600' : 'text-muted-foreground',
           )}
         >
-          <HandHeart className={cn('h-[18px] w-[18px] text-kumkum transition-[fill] duration-150', praised && 'fill-kumkum/25')} />
+          <PraiseHeart on={praised} burst={burst} onDone={() => setBurst(false)} />
           {count}
         </button>
       </footer>

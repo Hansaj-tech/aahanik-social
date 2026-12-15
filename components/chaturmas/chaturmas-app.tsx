@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Card, CardContent } from '@/components/ui/card'
-import { getChaturmasDayNumber, type ChaturmasSeasonConfig, type ChaturmasText, type Lang } from '@/lib/chaturmas'
+import { getChaturmasDayNumber, pick, type ChaturmasSeasonConfig, type ChaturmasText, type Lang } from '@/lib/chaturmas'
 import { useReading, useChaturmasProgress } from '@/lib/chaturmas-hooks'
 import { chaturmasStrings } from '@/lib/chaturmas-i18n'
-import { TextTabs } from './text-tabs'
+import { Select } from '@/components/base/select/select'
 import { ReadingView } from './reading-view'
 import { LanguageToggle } from './language-toggle'
 import { SeasonProgress } from './season-progress'
@@ -58,56 +57,65 @@ export function ChaturmasApp({ config, texts }: { config: ChaturmasSeasonConfig 
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+          className="mb-4 flex items-start justify-between gap-3"
         >
           <div>
-            <h1 className="text-title font-display">{t.title}</h1>
+            <h1 className="text-display font-display">{t.title}</h1>
             <p className="mt-1 text-muted-foreground">{t.subtitle}</p>
           </div>
           <LanguageToggle value={lang} onChange={setLang} />
         </motion.div>
 
-        <Card className="mb-6">
-          <CardContent className="py-4">
-            <SeasonProgress currentDay={currentDay} totalDays={config.totalDays} label={t.seasonProgress} />
-          </CardContent>
-        </Card>
+        <div className="mb-4">
+          <SeasonProgress currentDay={currentDay} totalDays={config.totalDays} label={t.seasonProgress} dayLabel={t.day} inactiveLabel={t.notActive} />
+        </div>
 
         {!currentDay ? (
-          <Card>
-            <CardContent className="py-8 text-center text-muted-foreground">
+          <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+            <div className="px-6 py-8 text-center text-muted-foreground">
               {seasonHasNotStarted ? t.notStarted : t.seasonOver}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         ) : (
           <>
-            <div className="mb-4">
-              <TextTabs texts={texts} value={selectedTextId ?? ''} onChange={setSelectedTextId} lang={lang} />
-            </div>
-
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <DayPicker selectedDay={selectedDay ?? currentDay} maxDay={currentDay} onSelectDay={setSelectedDay} />
-              {selectedText && selectedDay && (
-                <MarkAsReadButton
-                  day={selectedDay}
-                  textId={selectedText.id}
-                  isRead={completedDays.includes(selectedDay)}
-                  strings={t}
-                  onMarked={refresh}
-                />
-              )}
+            <div className="mb-4 flex flex-col gap-2">
+              <Select
+                aria-label={t.book}
+                value={selectedTextId ?? ''}
+                onChange={(key) => setSelectedTextId(String(key))}
+                items={texts.map((x) => ({ id: x.id, label: pick({ en: x.name, gu: x.nameGu }, lang) }))}
+              >
+                {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+              </Select>
+              <DayPicker selectedDay={selectedDay ?? currentDay} maxDay={currentDay} onSelectDay={setSelectedDay} strings={t} />
             </div>
 
             {readingLoading ? (
-              <Card>
-                <CardContent className="py-12 text-center text-muted-foreground">Loading...</CardContent>
-              </Card>
+              <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+                <div className="px-6 py-12 text-center text-muted-foreground">{t.loading}</div>
+              </section>
             ) : reading ? (
-              <ReadingView reading={reading} lang={lang} strings={t} />
+              <ReadingView
+                reading={reading}
+                lang={lang}
+                strings={t}
+                footer={
+                  selectedText &&
+                  selectedDay && (
+                    <MarkAsReadButton
+                      day={selectedDay}
+                      textId={selectedText.id}
+                      isRead={completedDays.includes(selectedDay)}
+                      strings={t}
+                      onMarked={refresh}
+                    />
+                  )
+                }
+              />
             ) : (
-              <Card>
-                <CardContent className="py-12 text-center text-muted-foreground">{t.comingSoon}</CardContent>
-              </Card>
+              <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+                <div className="px-6 py-12 text-center text-muted-foreground">{t.comingSoon}</div>
+              </section>
             )}
 
             <div className="mt-6">

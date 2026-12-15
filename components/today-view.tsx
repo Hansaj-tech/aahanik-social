@@ -1,14 +1,15 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { Flame } from 'lucide-react'
 import { toast } from 'sonner'
+import { Button } from '@/components/base/buttons/button'
 import { ProgressRing } from '@/components/progress-ring'
 import { SectionCard } from '@/components/home/section-card'
 import { TaskButton, type TaskData } from '@/components/home/task-button'
-import { Celebration } from '@/components/home/celebration'
-import { toggleActivityAction } from '@/app/actions/tracker'
+import { Celebration, shouldCelebrate } from '@/components/home/celebration'
+import { ticksSettledAction, toggleActivityAction } from '@/app/actions/tracker'
+import { WeekStrip, type WeekDay } from '@/components/home/week-strip'
+import { encouragement } from '@/lib/encouragement'
 import { ACTIVITY_GROUPS, type ActivityGroup } from '@/lib/constants'
 import type { TrackerState } from '@/lib/dal/tracker'
 import type { AppConfigData } from '@/db/schema'
@@ -21,13 +22,11 @@ interface Props {
   config: AppConfigData
 }
 
-const SHORT: Record<ActivityGroup, string> = { aarti: 'Aarti', mansi: 'Mansi', vanchan: 'Vanchan', pooja: 'Pooja', other: 'Seva' }
 const groupOf = (g: string): ActivityGroup => ((ACTIVITY_GROUPS as readonly string[]).includes(g) ? (g as ActivityGroup) : 'other')
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', o)
 
 
 export function TodayView({ initial, config }: Props) {
-  const router = useRouter()
   const [day, setDay] = useState<Day>('today')
   const [doneBy, setDoneBy] = useState(() => ({ today: new Set(initial.done), previous: new Set(initial.previous.done) }))
   const [pointsBy, setPointsBy] = useState({ today: initial.todayPoints, previous: initial.previous.points })
@@ -46,7 +45,11 @@ export function TodayView({ initial, config }: Props) {
   }
   useEffect(() => {
     return () => {
-      if (refreshTimer.current) clearTimeout(refreshTimer.current)
+      // Leaving before the timer fired: settle now, so remembered pages are not out of date.
+      if (refreshTimer.current) {
+        clearTimeout(refreshTimer.current)
+        void ticksSettledAction()
+      }
     }
   }, [])
 
@@ -56,8 +59,16 @@ export function TodayView({ initial, config }: Props) {
   const bonus = acts.filter((a) => a.kind === 'bonus')
   const done = doneBy[day]
   const count = main.filter((a) => done.has(a.id)).length
-  const mainPossible = main.reduce((n, a) => n + a.points, 0)
+  const bonusCount = bonus.filter((a) => done.has(a.id)).length
   const prevMain = initial.activities.filter((a) => a.kind === 'main' && prevAvailable.has(a.id))
+  // Today and yesterday follow the ticks on screen; older days come from the server.
+  const week: WeekDay[] = initial.week.map((w) => {
+    const isPrev = w.date === initial.previous.date
+    const live = isPrev || w.date === initial.date
+    const list = isPrev ? prevMain : initial.activities.filter((a) => a.kind === 'main')
+    const n = live ? list.filter((a) => doneBy[isPrev ? 'previous' : 'today'].has(a.id)).length : w.done
+    return { date: w.date, mark: n === 0 ? 'none' : n >= list.length ? 'full' : 'some' }
+  })
   const prevLeft = prevMain.filter((a) => !doneBy.previous.has(a.id)).length
 
   const tasks = useMemo(() => {
@@ -95,17 +106,18 @@ export function TodayView({ initial, config }: Props) {
     if (res.ok) {
       setPointsBy((p) => ({ ...p, [d]: res.data.todayPoints }))
       setTotals({ rajipo: res.data.rajipo, streak: res.data.streak })
-      if (completesToday) setCelebrate(true)
+      if (completesToday && shouldCelebrate(initial.date)) setCelebrate(true)
       if (refreshTimer.current) clearTimeout(refreshTimer.current)
-      refreshTimer.current = setTimeout(() => router.refresh(), 2500) // let the leaderboard catch up
+      refreshTimer.current = setTimeout(() => {
+        refreshTimer.current = null
+        void ticksSettledAction()
+      }, 2500)
     } else {
       apply(!on, -pts)
       toast.error(res.error)
     }
   }
 
-  // Up next: the first unfinished tasks of the day, main ones first.
-  const upNext = [...main, ...bonus].filter((a) => !done.has(a.id)).slice(0, 8)
   const dayDate = day === 'today' ? initial.date : initial.previous.date
   const todayLabel = initial.isYesterday ? 'Yesterday' : 'Today'
   const prevLabel = initial.isYesterday ? fmt(initial.previous.date, { weekday: 'short', day: 'numeric' }) : 'Yesterday'
@@ -121,6 +133,7 @@ export function TodayView({ initial, config }: Props) {
               key={a.id}
               task={tasks.get(a.id)!}
               done={done.has(a.id)}
+              bonus={a.kind === 'bonus'}
               streak={day === 'today' ? (initial.streaks[a.id] ?? 0) : 0}
               onToggle={() => toggle(a.id)}
             />
@@ -132,75 +145,45 @@ export function TodayView({ initial, config }: Props) {
   return (
     <div className="pb-6">
       <section className="px-4 pb-5 pt-4">
-        {/* The main card: today's progress and today's Rajipo, once. */}
-        <section aria-label="Today’s progress" className="rounded-[28px] bg-white p-5 shadow-[0_1px_2px_rgba(31,25,21,0.05),0_12px_32px_-20px_rgba(31,25,21,0.35)]">
-          <div className="flex items-center gap-5">
-            <ProgressRing value={main.length ? count / main.length : 0} size={112} stroke={11} track="var(--surface)">
-              <span className="text-center leading-none">
-                <span className="block font-display text-title tabular-nums">{count}</span>
-                <span className="text-micro text-muted-foreground">of {main.length}</span>
-              </span>
-            </ProgressRing>
-            <div className="min-w-0 flex-1">
-              <p className="text-caption text-muted-foreground">{day === 'today' ? 'Today’s progress' : `Progress on ${fmt(dayDate, { weekday: 'long' })}`}</p>
-              <p className="mt-1 flex items-baseline gap-1.5">
-                <span className="font-display text-display tabular-nums">{pointsBy[day]}</span>
-                <span className="text-body text-muted-foreground">Rajipo</span>
-              </p>
-              <p className="mt-2 text-caption text-muted-foreground">
-                {count === main.length ? 'All Aahanik done' : `${main.length - count} Aahanik left`}
+        {/* The main card: one metric. Total Rajipo in the ring; the ring fills with Aahanik, marigold with bonus. */}
+        <section
+          aria-label={day === 'today' ? 'Today’s Rajipo' : `Rajipo on ${fmt(dayDate, { weekday: 'long' })}`}
+          className="rounded-[24px] bg-white p-4 shadow-card"
+        >
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-caption text-muted-foreground">{day === 'today' ? 'Today’s' : `${fmt(dayDate, { weekday: 'long' })}’s`} Rajipo</p>
+              <h2 aria-live="polite" className="mt-1 text-balance text-heading text-ink">
+                {encouragement({ left: main.filter((a) => !done.has(a.id)).map((a) => ({ name: a.name, group: groupOf(a.group) })), total: main.length, hour: initial.hour, day })}
+              </h2>
+              <p className="sr-only">
+                {count} of {main.length} Aahanik done. {bonusCount} of {bonus.length} bonus done.
               </p>
             </div>
+
+            <ProgressRing value={main.length ? count / main.length : 0} inner={bonus.length ? bonusCount / bonus.length : 0} size={148} stroke={14} track="var(--surface)">
+              <span key={pointsBy[day]} className="num-bump font-display text-display leading-none tabular-nums text-ink">
+                {pointsBy[day].toLocaleString('en-IN')}
+              </span>
+            </ProgressRing>
           </div>
-          <div className="mt-4 flex items-center justify-between border-t border-hairline pt-3 text-caption text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <Flame className="h-4 w-4 text-kesar" />
-              <span className="font-semibold text-ink tabular-nums">{totals.streak}</span> day streak
-            </span>
-            <span>Saves as you tap</span>
-          </div>
+          <WeekStrip days={week} streak={totals.streak} current={dayDate} />
         </section>
       </section>
 
       <div className="flex flex-col gap-3 px-4">
-        <div className="mt-2 flex items-center justify-between gap-3 px-1">
+        <div className="mt-2 flex items-center justify-between gap-3">
           <h2 className="text-heading font-display">{day === 'today' ? 'Today’s Aahanik' : `Aahanik on ${fmt(dayDate, { weekday: 'long' })}`}</h2>
           {day === 'previous' && (
-            <button
-              type="button"
-              onClick={() => setDay('today')}
-              className="inline-flex h-8 shrink-0 items-center rounded-full bg-ink px-3 text-caption font-medium text-white"
-            >
+            <Button color="secondary" className="shrink-0" onPress={() => setDay('today')}>
               Back to {todayLabel.toLowerCase()}
-            </button>
+            </Button>
           )}
         </div>
         {day === 'previous' && (
-          <p className="-mt-1 px-1 text-caption text-muted-foreground">
+          <p className="-mt-1 text-caption text-muted-foreground">
             Forgot something on {fmt(dayDate, { weekday: 'long', day: 'numeric', month: 'short' })}? Tick it here to keep your streak.
           </p>
-        )}
-
-        {/* Up next: small, scrollable chips; tap to tick. */}
-        {upNext.length > 0 && (
-          <div>
-          <h3 className="mb-2 px-1 text-subhead">Up next</h3>
-          <ul aria-label="Up next" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {upNext.map((a) => (
-              <li key={a.id} className="shrink-0">
-                <button
-                  type="button"
-                  onClick={() => toggle(a.id)}
-                  className="flex h-11 items-center gap-2 rounded-full bg-white pl-2 pr-4 text-body font-medium shadow-[0_1px_2px_rgba(31,25,21,0.06)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.96]"
-                >
-                  <span className="h-6 w-6 rounded-full ring-1 ring-inset ring-[#d9d0c9]" aria-hidden />
-                  {a.name}
-                  <span className="text-micro text-muted-foreground">{a.kind === 'bonus' ? 'Bonus' : SHORT[groupOf(a.group)]}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          </div>
         )}
 
         {sections(main)}
@@ -210,7 +193,7 @@ export function TodayView({ initial, config }: Props) {
           <button
             type="button"
             onClick={() => setDay('previous')}
-            className="self-center py-2 text-caption text-muted-foreground underline-offset-4 transition-colors hover:text-ink hover:underline"
+            className="min-h-11 self-center px-4 text-caption text-muted-foreground underline-offset-4 transition-colors hover:text-ink hover:underline"
           >
             Missed something {prevLabel === 'Yesterday' ? 'yesterday' : `on ${prevLabel}`}? Fill it in
           </button>
@@ -218,16 +201,16 @@ export function TodayView({ initial, config }: Props) {
 
         {bonus.length > 0 && (
           <>
-            <div className="mt-4 px-1">
+            <div className="mt-4">
               <h2 className="text-heading font-display">Bonus Rajipo</h2>
-              <p className="text-caption text-muted-foreground">Extra seva and smaran. Adds Rajipo, not part of your streak.</p>
+              <p className="mt-1 text-caption text-muted-foreground">Extra seva and smaran. Adds Rajipo, not part of your streak.</p>
             </div>
             {sections(bonus)}
           </>
         )}
       </div>
 
-      {celebrate && <Celebration total={main.length} streak={totals.streak} onClose={() => setCelebrate(false)} />}
+      <Celebration isOpen={celebrate} total={main.length} streak={totals.streak} onClose={() => setCelebrate(false)} />
     </div>
   )
 }

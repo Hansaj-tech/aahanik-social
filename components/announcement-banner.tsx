@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X, Megaphone } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Button } from "@/components/ui/button";
+import { X, NoticeIcon } from '@/components/icons'
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/base/buttons/button";
 import type { Announcement } from "@/lib/dal/announcements";
 
 const DISMISSED_KEY = "dismissed-announcements";
@@ -22,6 +22,7 @@ export function AnnouncementBanner({
   announcements: Announcement[];
 }) {
   const [dismissed, setDismissed] = useState<string[] | null>(null);
+  const [closing, setClosing] = useState<string | null>(null);
 
   useEffect(() => {
     setDismissed(getDismissed());
@@ -32,48 +33,39 @@ export function AnnouncementBanner({
 
   const dismiss = (id: string) => {
     const next = [...dismissed, id];
-    setDismissed(next);
     window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
+    setClosing(id);
+    setTimeout(() => setDismissed(next), 200); // after it has folded away
   };
 
   if (visible.length === 0) return null;
 
   return (
     <div className="flex flex-col">
-      <AnimatePresence initial={false}>
         {visible.map((a, i) => (
-          <motion.div
+          <div
             key={a.id}
-            className="overflow-hidden"
-            initial={{ opacity: 0, transform: "translateY(-6px)" }}
-            animate={{ opacity: 1, transform: "translateY(0px)" }}
-            exit={{
-              opacity: 0,
-              height: 0,
-              transition: { duration: 0.2, ease: [0.23, 1, 0.32, 1] },
-            }}
-            transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1] }}
+            className={cn(
+              "grid transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none",
+              closing === a.id ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]",
+            )}
           >
-            <div className={i > 0 ? "pt-2" : undefined}>
-              <div className="flex items-start gap-3 rounded-[20px] bg-ink px-4 py-3 text-white">
-                <Megaphone className="mt-0.5 h-5 w-5 shrink-0 text-white/70" />
+            <div className={cn("min-h-0 overflow-hidden", i > 0 && "pt-2")}>
+              <div className="flex items-start gap-3 rounded-2xl bg-genda-soft px-4 py-3 text-ink">
+                <NoticeIcon className="mt-1 h-5 w-5 shrink-0 text-genda-deep" />
                 <p className="flex-1 whitespace-pre-wrap text-body">
                   {a.message}
                 </p>
                 <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="-mr-1 shrink-0 text-white/70 hover:bg-white/10 hover:text-white"
-                  onClick={() => dismiss(a.id)}
-                  aria-label="Dismiss announcement"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
+                  color="tertiary"
+                  size="sm"
+                  className="-mr-1 shrink-0 hover:bg-genda/20"
+                  onPress={() => dismiss(a.id)}
+                  aria-label="Dismiss announcement" iconLeading={X} />
               </div>
             </div>
-          </motion.div>
+          </div>
         ))}
-      </AnimatePresence>
     </div>
   );
 }

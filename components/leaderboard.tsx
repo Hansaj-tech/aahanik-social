@@ -1,63 +1,74 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Crown } from '@/components/icons'
+import { FilterMenu } from '@/components/filter-menu'
+import { TapLink } from '@/components/tap-link'
 import { UserAvatar } from '@/components/user-avatar'
 import type { LeaderboardView, LeaderRow } from '@/lib/dal/leaderboard'
 import { cn } from '@/lib/utils'
 
 type Mode = 'monthly' | 'lifetime'
 
-const first = (r: LeaderRow) => (r.isMe ? 'You' : r.displayName.split(' ')[0])
 const pts = (n: number) => n.toLocaleString('en-IN')
 
-/** One podium place. Columns sit in 2-1-3 order; 1st is taller and the only accent. */
+/**
+ * Block geometry per place. The top face is a lit trapezoid whose outer edge
+ * slants back; the front face fades to white so the podium melts into the sheet.
+ */
+const BLOCK = {
+  1: { front: 'h-36 from-white/35 to-white/90', face: 'h-6 [clip-path:polygon(7%_0,93%_0,100%_100%,0_100%)]' },
+  2: { front: 'h-28 from-white/25 to-white/75', face: 'h-5 [clip-path:polygon(12%_0,100%_0,100%_100%,0_100%)]' },
+  3: { front: 'h-28 from-white/25 to-white/75', face: 'h-5 [clip-path:polygon(0_0,88%_0,100%_100%,0_100%)]' },
+} as const
+
+/** One podium place: the person floats above a block that carries the big number. */
 function Place({ r, place, delay }: { r: LeaderRow | undefined; place: 1 | 2 | 3; delay: number }) {
-  if (!r) return <div aria-hidden />
-  const top = place === 1
+  const b = BLOCK[place]
   return (
-    <Link href={`/u/${r.username}`} className="flex min-w-0 flex-col items-center">
-      <UserAvatar
-        name={r.displayName}
-        src={r.avatarUrl}
-        className={cn('ring-4', top ? 'h-16 w-16 ring-kesar/20' : 'h-12 w-12 ring-white')}
-      />
-      <span className="mt-2 w-full truncate text-center text-body font-medium">{first(r)}</span>
-      <span className="text-caption tabular-nums text-muted-foreground">{pts(r.points)}</span>
-      <span
-        className={cn(
-          'podium-rise mt-2 flex w-full justify-center rounded-t-[18px] pt-3',
-          top ? 'h-28 bg-kesar text-white' : 'bg-white text-ink ring-1 ring-hairline',
-          place === 2 ? 'h-20' : place === 3 && 'h-16',
-        )}
-        style={{ animationDelay: `${delay}ms` }}
-      >
-        <span className="font-display text-title">{place}</span>
+    <div className="flex min-w-0 flex-col items-center">
+      {r ? (
+        <TapLink href={`/u/${r.username}`} className="mb-3 flex max-w-full flex-col items-center">
+          {place === 1 && <Crown aria-hidden weight="fill" className="-mb-1 h-7 w-7 text-genda" />}
+          <UserAvatar
+            name={r.displayName}
+            src={r.avatarUrl}
+            className={cn('ring-2 ring-white/90 [&_span]:text-ink', place === 1 ? 'h-18 w-18' : 'h-16 w-16')}
+            fallbackClassName="bg-white"
+          />
+          <span className="mt-2 max-w-full truncate px-1 text-caption font-medium text-white">{r.isMe ? 'You' : r.displayName}</span>
+          <span className="text-caption tabular-nums text-white/90">{pts(r.points)}</span>
+        </TapLink>
+      ) : (
+        <span aria-hidden className="mb-3" />
+      )}
+      <span className="podium-rise flex w-full flex-col" style={{ animationDelay: `${delay}ms` }}>
+        <span aria-hidden className={cn('w-full bg-white/50', b.face)} />
+        <span className={cn('flex w-full justify-center bg-gradient-to-b pt-3 font-display text-hero text-white', b.front)}>{place}</span>
       </span>
-    </Link>
+    </div>
   )
 }
 
 function Row({ r }: { r: LeaderRow }) {
   return (
     <li>
-      <Link
+      <TapLink
         href={`/u/${r.username}`}
         className={cn(
-          'flex items-center gap-3 rounded-[18px] bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(31,25,21,0.05)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.98]',
-          r.isMe && 'ring-2 ring-ink',
+          'flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-[0_1px_2px_rgba(28,28,30,0.04),0_4px_14px_rgba(28,28,30,0.07)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.98]',
+          r.isMe && 'ring-2 ring-(--tone-other)',
         )}
       >
-        <span className="w-6 shrink-0 text-center font-display text-subhead tabular-nums text-muted-foreground">{r.rank}</span>
-        <UserAvatar name={r.displayName} src={r.avatarUrl} className="h-10 w-10" />
+        <span className="w-6 shrink-0 text-body tabular-nums text-muted-foreground">{r.rank}</span>
+        <UserAvatar name={r.displayName} src={r.avatarUrl} className="h-11 w-11" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-body font-medium">{r.isMe ? `${r.displayName} (you)` : r.displayName}</span>
           <span className="block truncate text-caption text-muted-foreground">@{r.username}</span>
         </span>
-        <span className="font-display text-subhead tabular-nums">{pts(r.points)}</span>
-      </Link>
+        <span className="font-display text-body tabular-nums">{pts(r.points)}</span>
+      </TapLink>
     </li>
   )
 }
@@ -68,74 +79,82 @@ export function Leaderboard({ data, kshetraChoices, month }: { data: Leaderboard
   const view = data[mode]
   const [p1, p2, p3] = view.top
   const rest = view.top.slice(3)
+  const scope = `${data.kshetra} · ${mode === 'monthly' ? 'This month' : 'All time'}`
 
   return (
-    <section aria-label="Leaderboard" className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <p className="mr-auto text-caption text-muted-foreground">
-          {data.kshetra} · {mode === 'monthly' ? month : 'All time'} · Rajipo
-        </p>
-        {kshetraChoices.length > 1 && (
-          <Select value={data.kshetra} onValueChange={(k) => router.push(`/feed?tab=leaderboard&lb=${encodeURIComponent(k)}`, { scroll: false })}>
-            <SelectTrigger aria-label="Kshetra" className="h-8 w-auto gap-1 rounded-full border-0 bg-white shadow-[0_1px_2px_rgba(31,25,21,0.05)]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {kshetraChoices.map((k) => (
-                <SelectItem key={k} value={k}>
-                  {k}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        <div role="radiogroup" aria-label="Period" className="flex rounded-full bg-white p-0.5 shadow-[0_1px_2px_rgba(31,25,21,0.05)]">
-          {(['monthly', 'lifetime'] as const).map((m) => (
-            <button
-              key={m}
-              role="radio"
-              aria-checked={mode === m}
-              onClick={() => setMode(m)}
-              className={cn(
-                'h-7 rounded-full px-3 text-caption font-medium transition-[background-color,color] duration-150',
-                mode === m ? 'bg-ink text-white' : 'text-muted-foreground',
-              )}
-            >
-              {m === 'monthly' ? 'Month' : 'All time'}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="-mt-[env(safe-area-inset-top)] flex min-h-[calc(100dvh-64px-env(safe-area-inset-bottom))] flex-col [background:var(--gradient-stage)]">
+      <section aria-label="Top three" className="relative overflow-hidden px-4 pt-[env(safe-area-inset-top)] text-white">
+        {/* Faint rays behind the winner, as in a spotlight. */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 [mask-image:radial-gradient(circle_at_50%_45%,black,transparent_70%)]"
+          style={{ background: 'repeating-conic-gradient(from 0deg at 50% 45%, rgba(255,255,255,0.09) 0deg 5deg, transparent 5deg 15deg)' }}
+        />
 
-      {view.top.length === 0 ? (
-        <div className="rounded-[24px] bg-white px-5 py-10 text-center shadow-[0_1px_2px_rgba(31,25,21,0.05)]">
-          <h2 className="text-heading">No Rajipo in {data.kshetra} yet</h2>
-          <p className="mx-auto mt-2 max-w-[36ch] text-body text-muted-foreground">Tick a task on the Aahanik tab to start the board.</p>
-        </div>
-      ) : (
-        <>
-          <div className="mt-2 grid grid-cols-3 items-end gap-2 px-2">
+        <header className="relative flex items-center justify-between gap-3 pt-6">
+          <h1 className="text-display">Leaderboard</h1>
+          <FilterMenu
+            label={scope}
+            className="text-white/90 hover:text-white"
+            sections={[
+              {
+                title: 'Period',
+                value: mode,
+                options: [
+                  { id: 'monthly', label: `This month (${month})` },
+                  { id: 'lifetime', label: 'All time' },
+                ],
+                onChange: (id) => setMode(id as Mode),
+              },
+              ...(kshetraChoices.length > 1
+                ? [
+                    {
+                      title: 'Kshetra',
+                      value: data.kshetra,
+                      options: kshetraChoices.map((k) => ({ id: k, label: k })),
+                      onChange: (k: string) => router.push(`/leaderboard?k=${encodeURIComponent(k)}`, { scroll: false }),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        </header>
+
+        {view.top.length > 0 ? (
+          <div className="relative mx-3 mt-6 grid grid-cols-3 items-end">
             <Place r={p2} place={2} delay={60} />
             <Place r={p1} place={1} delay={0} />
             <Place r={p3} place={3} delay={100} />
           </div>
-          {(rest.length > 0 || view.me) && (
-            <ol className="flex flex-col gap-2">
-              {rest.map((r) => (
-                <Row key={r.username} r={r} />
-              ))}
-              {view.me && (
-                <>
-                  <li aria-hidden className="text-center leading-none text-muted-foreground">
-                    ⋯
-                  </li>
-                  <Row r={view.me} />
-                </>
-              )}
-            </ol>
-          )}
-        </>
-      )}
-    </section>
+        ) : (
+          <div className="relative pb-16 pt-12 text-center">
+            <p className="text-body font-medium">No Rajipo in {data.kshetra} yet</p>
+            <p className="mx-auto mt-1 max-w-[32ch] text-caption text-white/90">The first to tick a task takes the top spot.</p>
+            <TapLink href="/" className="mt-4 inline-flex h-11 items-center rounded-full bg-white px-6 text-body font-medium text-ink shadow-[0_4px_12px_rgba(4,47,46,0.3)]">
+              Tick today’s Aahanik
+            </TapLink>
+          </div>
+        )}
+      </section>
+
+      {/* Sheet: pulled up over the base of the podium. */}
+      <section aria-label="Rankings" className="relative z-10 -mt-6 flex-1 rounded-t-[28px] bg-white px-4 pb-6 pt-6">
+        {(rest.length > 0 || view.me) && (
+          <ol className="flex flex-col gap-3">
+            {rest.map((r) => (
+              <Row key={r.username} r={r} />
+            ))}
+            {view.me && (
+              <>
+                <li aria-hidden className="text-center leading-none text-muted-foreground">
+                  ⋯
+                </li>
+                <Row r={view.me} />
+              </>
+            )}
+          </ol>
+        )}
+      </section>
+    </div>
   )
 }

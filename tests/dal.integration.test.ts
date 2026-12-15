@@ -131,11 +131,12 @@ describe('Aahanik tracker', () => {
     expect(t.activities.filter((a) => a.kind === 'bonus').length).toBeGreaterThanOrEqual(10)
   })
 
-  it('starts a streak only when every main task is done, and undoes it on untick', async () => {
-    for (const id of MAIN.slice(0, 9)) await setActivity(B, id, true)
-    expect((await getTracker(B)).streak).toBe(0)
+  it('starts a streak with the first main task of the day, and undoes it on untick', async () => {
     expect((await setActivity(B, 'pooja', true)).streak).toBe(1)
+    expect((await getTracker(B)).streak).toBe(1)
     expect((await setActivity(B, 'pooja', false)).streak).toBe(0)
+    expect((await getTracker(B)).streak).toBe(0)
+    for (const id of MAIN.slice(0, 9)) await setActivity(B, id, true)
     const last = await setActivity(B, 'pooja', true)
     expect(last).toMatchObject({ streak: 1, rajipo: 100, todayPoints: 100 })
   })
@@ -148,8 +149,10 @@ describe('Aahanik tracker', () => {
     expect(t.streak).toBe(1) // yesterday complete, today not yet started: streak alive
     for (const id of MAIN) await setActivity(C, id, true)
     expect((await getTracker(C)).streak).toBe(2)
-    expect((await setActivity(C, 'pooja', false, 'previous')).streak).toBe(1) // unticking yesterday breaks the run
-  }, 90_000) // 21 sequential round trips to Neon
+    expect((await setActivity(C, 'pooja', false, 'previous')).streak).toBe(2) // 9 of 10 still counts as a logged day
+    for (const id of MAIN.slice(0, 9)) await setActivity(C, id, false, 'previous')
+    expect((await getTracker(C)).streak).toBe(1) // nothing left on yesterday: the run is broken
+  }, 90_000) // 30 sequential round trips to Neon
 
   it('refuses one-time tasks on the previous day', async () => {
     await db.insert(schema.activities).values({ id: `${run}-once2`, name: 'Event', kind: 'bonus', oneTime: true })

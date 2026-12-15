@@ -16,6 +16,12 @@ export interface ChaturmasStrings {
   comingSoon: string
   notStarted: string
   seasonOver: string
+  day: string
+  loading: string
+  notActive: string
+  previousDay: string
+  nextDay: string
+  book: string
 }
 
 export const chaturmasStrings: Record<'en' | 'gu', ChaturmasStrings> = {
@@ -37,6 +43,12 @@ export const chaturmasStrings: Record<'en' | 'gu', ChaturmasStrings> = {
     comingSoon: 'Coming soon',
     notStarted: "This year's Chaturmas hasn't started yet",
     seasonOver: "This year's Chaturmas has ended",
+    day: 'Day',
+    loading: 'Loading…',
+    notActive: 'Not active',
+    previousDay: 'Previous day',
+    nextDay: 'Next day',
+    book: 'Book',
   },
   gu: {
     title: 'ચાતુર્માસ વાંચન નિયમ',
@@ -56,5 +68,11 @@ export const chaturmasStrings: Record<'en' | 'gu', ChaturmasStrings> = {
     comingSoon: 'ટૂંક સમયમાં આવે છે',
     notStarted: 'આ વર્ષનો ચાતુર્માસ હજુ શરૂ થયો નથી',
     seasonOver: 'આ વર્ષનો ચાતુર્માસ પૂરો થયો છે',
+    day: 'દિવસ',
+    loading: 'લોડ થાય છે…',
+    notActive: 'હાલ ચાલુ નથી',
+    previousDay: 'આગલો દિવસ',
+    nextDay: 'પછીનો દિવસ',
+    book: 'ગ્રંથ',
   },
 }

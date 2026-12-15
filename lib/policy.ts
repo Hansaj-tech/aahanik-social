@@ -100,7 +100,7 @@ export function streakFromDates(dates: Iterable<string>, activeDate: string): nu
   return n
 }
 
-/** Streak shown publicly: broken if the last full day is before yesterday (in any timezone). */
+/** Streak shown publicly: broken if the last day logged is before yesterday (in any timezone). */
 export function displayStreak(streak: number, lastCompletedDate: string | null, now: Date = new Date()): number {
   if (!lastCompletedDate || streak === 0) return 0
   // Earliest "active date" anywhere: UTC-12, minus the 6-hour morning grace.

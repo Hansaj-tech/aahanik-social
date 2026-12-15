@@ -38,7 +38,7 @@ export const users = pgTable(
     // Private (owner only)
     rajipo: integer('rajipo').notNull().default(0),
     longestStreak: integer('longest_streak').notNull().default(0),
-    /** Last day on which every main task was done. */
+    /** Last day on which at least one main task was ticked. */
     lastSubmittedDate: date('last_submitted_date'),
     /** IANA timezone, used to work out the active day (6 AM cutoff) on the server. */
     timezone: text('timezone').notNull().default('Asia/Kolkata'),

@@ -1,54 +1,50 @@
 'use client'
 
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { ChevronLeft, ChevronRight } from '@/components/icons'
+import { Button } from '@/components/base/buttons/button'
+import type { ChaturmasStrings } from '@/lib/chaturmas-i18n'
+import { Select } from '@/components/base/select/select'
 
 interface DayPickerProps {
   selectedDay: number
   maxDay: number
   onSelectDay: (day: number) => void
+  strings: ChaturmasStrings
 }
 
-export function DayPicker({ selectedDay, maxDay, onSelectDay }: DayPickerProps) {
+export function DayPicker({ selectedDay, maxDay, onSelectDay, strings }: DayPickerProps) {
   const days = Array.from({ length: maxDay }, (_, i) => i + 1)
 
   return (
     <div className="flex items-center gap-2">
       <Button
-        variant="outline"
-        size="icon-sm"
-        disabled={selectedDay <= 1}
-        onClick={() => onSelectDay(selectedDay - 1)}
+        color="secondary"
+        size="sm"
+        isDisabled={selectedDay <= 1}
+        onPress={() => onSelectDay(selectedDay - 1)}
+        iconLeading={ChevronLeft}
+        aria-label={strings.previousDay}
+      />
+      <Select
+        value={String(selectedDay)}
+        onChange={(key) => {
+          const v = String(key)
+          onSelectDay(Number(v))
+        }}
+        items={[...days.map((d) => ({ id: String(d), label: `${strings.day} ${d}` }))]}
+        aria-label={strings.day}
+        className="min-w-0 flex-1"
       >
-        <ChevronLeft className="h-4 w-4" />
-      </Button>
-      <Select value={String(selectedDay)} onValueChange={(v) => onSelectDay(Number(v))}>
-        <SelectTrigger className="w-32">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {days.map((d) => (
-            <SelectItem key={d} value={String(d)}>
-              Day {d}
-            </SelectItem>
-          ))}
-        </SelectContent>
+        {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
       </Select>
       <Button
-        variant="outline"
-        size="icon-sm"
-        disabled={selectedDay >= maxDay}
-        onClick={() => onSelectDay(selectedDay + 1)}
-      >
-        <ChevronRight className="h-4 w-4" />
-      </Button>
+        color="secondary"
+        size="sm"
+        isDisabled={selectedDay >= maxDay}
+        onPress={() => onSelectDay(selectedDay + 1)}
+        iconLeading={ChevronRight}
+        aria-label={strings.nextDay}
+      />
     </div>
   )
 }

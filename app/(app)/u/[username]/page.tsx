@@ -1,16 +1,15 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Flame, Lock, PenLine } from 'lucide-react'
+import { StreakIcon, Lock, Pencil, PenLine, ShieldCheck } from '@/components/icons'
 import { requireUserPage, toActor } from '@/lib/dal/session'
 import { getPublicProfile } from '@/lib/dal/users'
 import { getProfileCounts, getProfileGuns } from '@/lib/dal/guns'
-import { Button } from '@/components/ui/button'
+import { SegmentedLinks } from '@/components/segmented'
+import { Button } from '@/components/base/buttons/button'
 import { UserAvatar } from '@/components/user-avatar'
 import { GunCard } from '@/components/gun-card'
 import { BadgeStrip } from '@/components/badge-strip'
 import { getConfig } from '@/lib/dal/config'
 import { USERNAME_RE } from '@/lib/constants'
-import { cn } from '@/lib/utils'
 
 export default async function ProfilePage({
   params,
@@ -37,33 +36,31 @@ export default async function ProfilePage({
 
   return (
     <>
-      <div className="h-20 bg-ink" aria-hidden />
+      <div className="h-24 [background:var(--gradient-band)]" aria-hidden />
       <section className="px-4">
         <div className="-mt-11 flex items-end justify-between gap-3">
           <UserAvatar name={profile.displayName} src={profile.avatarUrl} className="h-[88px] w-[88px] text-heading ring-4 ring-white" />
           {isMe ? (
-            <Button asChild variant="outline" className="h-10 rounded-full border-stone px-4">
-              <Link href="/settings">Edit profile</Link>
-            </Button>
+            <div className="flex translate-y-2 gap-1">
+              {me.role !== 'member' && (
+                <Button color="tertiary" className="px-3" href="/admin" iconLeading={<ShieldCheck data-icon="leading" />}>Admin</Button>
+              )}
+              <Button color="tertiary" className="-mr-3 px-3" href="/settings" iconLeading={<Pencil data-icon="leading" />} aria-label="Edit profile">Edit</Button>
+            </div>
           ) : (
-            <Button asChild className="h-10 gap-2 rounded-full px-4">
-              <Link href={`/gun/new?to=${profile.username}`}>
-                <PenLine className="h-4 w-4" />
-                Write a ગુણ
-              </Link>
-            </Button>
+            <Button className="h-11 translate-y-2 gap-2 rounded-full px-4" href={`/gun/new?to=${profile.username}`} iconLeading={<PenLine data-icon="leading" />}>Write a ગુણ</Button>
           )}
         </div>
 
-        <h1 className="mt-3 text-title font-display">{profile.displayName}</h1>
+        <h1 className="mt-3 text-display font-display">{profile.displayName}</h1>
         <p className="text-body text-muted-foreground">
           @{profile.username}, {profile.kshetra}
         </p>
         {profile.bio && <p className="mt-3 max-w-[60ch] whitespace-pre-wrap">{profile.bio}</p>}
 
         <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-body">
-          <div className="flex items-center gap-1.5">
-            <Flame className="h-4 w-4 fill-genda text-genda" />
+          <div className="flex items-center gap-2">
+            <StreakIcon className="h-4 w-4 text-genda" />
             <dt className="sr-only">Streak</dt>
             <dd>
               <strong className="font-display">{profile.streak}</strong> <span className="text-muted-foreground">day streak</span>
@@ -85,8 +82,8 @@ export default async function ProfilePage({
         </dl>
 
         {isMe && config && (
-          <section aria-label="Only you can see this" className="mt-5 rounded-[24px] bg-white p-4 shadow-[0_1px_2px_rgba(31,25,21,0.05)]">
-            <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
+          <section aria-label="Only you can see this" className="mt-6 rounded-[24px] bg-white p-6 shadow-card">
+            <p className="flex items-center gap-2 text-caption text-muted-foreground">
               <Lock className="h-3.5 w-3.5" />
               Only you can see this
             </p>
@@ -99,23 +96,14 @@ export default async function ProfilePage({
         )}
       </section>
 
-      <nav aria-label="Profile sections" className="mt-5 flex border-b border-stone px-4">
-        {(['received', 'written'] as const).map((t) => (
-          <Link
-            key={t}
-            href={t === 'received' ? `/u/${profile.username}` : `/u/${profile.username}?tab=written`}
-            scroll={false}
-            aria-current={tab === t ? 'page' : undefined}
-            className={cn(
-              'relative h-12 px-3 font-display text-subhead leading-[3rem]',
-              tab === t ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {t === 'received' ? `About ${isMe ? 'you' : first}` : `Written by ${isMe ? 'you' : first}`}
-            {tab === t && <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-t bg-ink" />}
-          </Link>
-        ))}
-      </nav>
+      <SegmentedLinks
+        label="Profile sections"
+        className="mx-4 mt-6"
+        items={[
+          { href: `/u/${profile.username}`, label: `About ${isMe ? 'you' : first}`, active: tab === 'received' },
+          { href: `/u/${profile.username}?tab=written`, label: `Written by ${isMe ? 'you' : first}`, active: tab === 'written' },
+        ]}
+      />
 
       {guns.length === 0 ? (
         <div className="px-4 py-12">
@@ -128,13 +116,11 @@ export default async function ProfilePage({
                 ? 'ગુણ you write about others will show up here.'
                 : `${first} hasn’t written any ગુણ yet.`}
           </p>
+          {tab === 'written' && isMe && (
+            <Button className="mt-4 h-11 gap-2 rounded-full px-6" href="/gun/new" iconLeading={<PenLine data-icon="leading" />}>Write a ગુણ</Button>
+          )}
           {tab === 'received' && !isMe && (
-            <Button asChild className="mt-4 h-11 gap-2 rounded-full px-5">
-              <Link href={`/gun/new?to=${profile.username}`}>
-                <PenLine className="h-4 w-4" />
-                Write about {first}
-              </Link>
-            </Button>
+            <Button color="secondary" className="mt-4 h-11 gap-2 rounded-full px-5" href={`/gun/new?to=${profile.username}`} iconLeading={<PenLine data-icon="leading" />}>Write about {first}</Button>
           )}
         </div>
       ) : (

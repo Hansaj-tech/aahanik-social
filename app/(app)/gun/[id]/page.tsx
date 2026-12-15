@@ -1,6 +1,5 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ChevronLeft } from 'lucide-react'
+import { BackLink } from '@/components/back-link'
 import { requireUserPage, toActor } from '@/lib/dal/session'
 import { getGun } from '@/lib/dal/guns'
 import { GunCard } from '@/components/gun-card'
@@ -14,11 +13,8 @@ export default async function GunPage({ params }: { params: Promise<{ id: string
   if (!gun) notFound()
   return (
     <>
-      <Link href="/feed" className="flex h-12 items-center gap-1 border-b border-hairline px-3 text-body text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="h-5 w-5" />
-        Feed
-      </Link>
-      <div className="p-4">
+      <BackLink fallback="/feed" />
+      <div className="px-4 pb-4">
         <GunCard gun={gun} viewerUsername={me.username} />
       </div>
     </>

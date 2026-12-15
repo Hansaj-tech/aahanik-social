@@ -1,14 +1,12 @@
 'use client'
 
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { saveReadingAction } from '@/app/actions/chaturmas'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
-import { Label } from '@/components/ui/label'
-import { Button } from '@/components/ui/button'
+import { Select } from '@/components/base/select/select'
+import { Input } from '@/components/base/input/input'
+import { TextArea } from '@/components/base/textarea/textarea'
+import { Button } from '@/components/base/buttons/button'
 import type { ChaturmasText } from '@/lib/chaturmas'
 import { useReading } from '@/lib/chaturmas-hooks'
 
@@ -63,8 +61,8 @@ export function ContentEditor({ texts }: { texts: ChaturmasText[] }) {
     }
   }, [reading])
 
-  const update = (key: keyof FormState) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setForm((prev) => ({ ...prev, [key]: e.target.value }))
+  const update = (key: keyof FormState) => (v: string) => {
+    setForm((prev) => ({ ...prev, [key]: v }))
   }
 
   const handleSave = async () => {
@@ -89,31 +87,25 @@ export function ContentEditor({ texts }: { texts: ChaturmasText[] }) {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Edit Daily Reading</CardTitle>
-        <CardDescription>Choose a text and day, then fill in English and Gujarati content.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+    <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+      <header className="flex flex-col gap-1 px-6 pt-6">
+        <h2 className="font-display text-heading">Edit Daily Reading</h2>
+        <p className="text-body text-muted-foreground">Choose a text and day, then fill in English and Gujarati content.</p>
+      </header>
+      <div className="px-6 py-6 flex flex-col gap-4">
         <div className="flex gap-4">
           <div className="flex flex-1 flex-col gap-2">
-            <Label>Text</Label>
-            <Select value={textId} onValueChange={setTextId}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {texts.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
+            <Select
+              label="Text"
+              value={textId}
+              onChange={(key) => setTextId(String(key))}
+              items={[...texts.map((t) => ({ id: t.id, label: t.name }))]}
+            >
+              {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
             </Select>
           </div>
           <div className="flex w-32 flex-col gap-2">
-            <Label>Day</Label>
-            <Input type="number" min={1} value={day} onChange={(e) => setDay(Number(e.target.value) || 1)} />
+            <Input label="Day" type="number" value={String(day)} onChange={(v) => setDay(Number(v) || 1)} />
           </div>
         </div>
 
@@ -123,28 +115,26 @@ export function ContentEditor({ texts }: { texts: ChaturmasText[] }) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Textarea placeholder="Original text (EN)" value={form.originalEn} onChange={update('originalEn')} rows={6} />
-          <Textarea placeholder="Original text (GU)" value={form.originalGu} onChange={update('originalGu')} rows={6} />
+          <TextArea placeholder="Original text (EN)" value={form.originalEn} onChange={update('originalEn')} rows={6} />
+          <TextArea placeholder="Original text (GU)" value={form.originalGu} onChange={update('originalGu')} rows={6} />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Textarea placeholder="Key teaching (EN)" value={form.keyTeachingEn} onChange={update('keyTeachingEn')} rows={3} />
-          <Textarea placeholder="Key teaching (GU)" value={form.keyTeachingGu} onChange={update('keyTeachingGu')} rows={3} />
+          <TextArea placeholder="Key teaching (EN)" value={form.keyTeachingEn} onChange={update('keyTeachingEn')} rows={3} />
+          <TextArea placeholder="Key teaching (GU)" value={form.keyTeachingGu} onChange={update('keyTeachingGu')} rows={3} />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Textarea
+          <TextArea
             placeholder="Memorable passage (EN)"
             value={form.memorablePassageEn}
             onChange={update('memorablePassageEn')}
-            rows={2}
-          />
-          <Textarea
+            rows={2} />
+          <TextArea
             placeholder="Memorable passage (GU)"
             value={form.memorablePassageGu}
             onChange={update('memorablePassageGu')}
-            rows={2}
-          />
+            rows={2} />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -152,15 +142,14 @@ export function ContentEditor({ texts }: { texts: ChaturmasText[] }) {
           <Input placeholder="Story title (GU)" value={form.storyTitleGu} onChange={update('storyTitleGu')} />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Textarea placeholder="Story summary (EN)" value={form.storySummaryEn} onChange={update('storySummaryEn')} rows={3} />
-          <Textarea placeholder="Story summary (GU)" value={form.storySummaryGu} onChange={update('storySummaryGu')} rows={3} />
+          <TextArea placeholder="Story summary (EN)" value={form.storySummaryEn} onChange={update('storySummaryEn')} rows={3} />
+          <TextArea placeholder="Story summary (GU)" value={form.storySummaryGu} onChange={update('storySummaryGu')} rows={3} />
         </div>
         <Input placeholder="Story image URL" value={form.storyImageUrl} onChange={update('storyImageUrl')} />
 
-        <Button onClick={handleSave} disabled={saving || !textId} className="self-end">
-          {saving ? 'Saving...' : 'Save Reading'}
-        </Button>
-      </CardContent>
-    </Card>
+        <Button onPress={handleSave} isDisabled={saving || !textId} className="self-end">
+          {saving ? 'Saving...' : 'Save Reading'}</Button>
+      </div>
+    </section>
   )
 }
