@@ -23,8 +23,16 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
       return
     }
     setAvailability(null)
-    const t = setTimeout(() => checkUsernameAction(value).then(setAvailability), 350)
-    return () => clearTimeout(t)
+    let cancelled = false
+    const t = setTimeout(() => {
+      checkUsernameAction(value).then((res) => {
+        if (!cancelled) setAvailability(res)
+      })
+    }, 350)
+    return () => {
+      cancelled = true
+      clearTimeout(t)
+    }
   }, [username])
 
   const missing = [availability?.available !== true && 'a free username', !kshetra && 'your Kshetra'].filter(Boolean)
