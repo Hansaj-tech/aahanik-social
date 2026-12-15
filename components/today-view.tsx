@@ -15,7 +15,7 @@ import { WeekStrip, type WeekDay } from '@/components/home/week-strip'
 import { encouragement } from '@/lib/encouragement'
 import { ACTIVITY_GROUPS, type ActivityGroup } from '@/lib/constants'
 import type { TrackerState } from '@/lib/dal/tracker'
-import type { AppConfigData } from '@/db/schema'
+import type { AppConfigData } from '@/db'
 import { cn } from '@/lib/utils'
 
 type Day = 'today' | 'previous'

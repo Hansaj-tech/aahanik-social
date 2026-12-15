@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { and, eq, gte, lte } from 'drizzle-orm'
-import { db, schema } from '@/db'
+import { adminDb, COL, SUBCOL, type ActivityLogDoc, type UserDoc } from '@/db'
 import { addDays, displayStreak } from '@/lib/policy'
 import { sendPush } from '@/lib/push'
-
-const { users, activityLogs } = schema
 
 // Vercel Cron: every Monday, 09:00 UTC — see vercel.json.
 // Recaps the Monday-Sunday week that just ended, personalized per user.
@@ -30,29 +27,35 @@ export async function GET(request: NextRequest) {
     const priorWeekEnd = addDays(weekStart, -1)
     const priorWeekStart = addDays(priorWeekEnd, -6)
 
-    const rows = await db
-      .select({ userId: activityLogs.userId, date: activityLogs.date, points: activityLogs.points })
-      .from(activityLogs)
-      .where(and(gte(activityLogs.date, priorWeekStart), lte(activityLogs.date, weekEnd)))
+    const logsSnap = await adminDb()
+      .collectionGroup(SUBCOL.activityLogs)
+      .where('date', '>=', priorWeekStart)
+      .where('date', '<=', weekEnd)
+      .get()
 
     const thisWeekByUser = new Map<string, number>()
     const priorWeekByUser = new Map<string, number>()
-    for (const r of rows) {
-      const bucket = r.date >= weekStart ? thisWeekByUser : priorWeekByUser
-      bucket.set(r.userId, (bucket.get(r.userId) ?? 0) + r.points)
+    for (const doc of logsSnap.docs) {
+      const log = doc.data() as ActivityLogDoc
+      const userId = doc.ref.parent.parent?.id
+      if (!userId) continue
+      const bucket = log.date >= weekStart ? thisWeekByUser : priorWeekByUser
+      bucket.set(userId, (bucket.get(userId) ?? 0) + log.totalPoints)
     }
 
     const activeUserIds = [...thisWeekByUser.keys()]
     if (activeUserIds.length === 0) return NextResponse.json({ success: true, sent: 0 })
 
-    const userRows = await db.select({ id: users.id, streak: users.streak, lastSubmittedDate: users.lastSubmittedDate }).from(users)
+    const userDocs = await Promise.all(activeUserIds.map((id) => adminDb().collection(COL.users).doc(id).get()))
     let sent = 0
-    for (const u of userRows) {
-      const thisWeek = thisWeekByUser.get(u.id) ?? 0
+    for (const snap of userDocs) {
+      const u = snap.data() as UserDoc | undefined
+      if (!u) continue
+      const thisWeek = thisWeekByUser.get(u.uid) ?? 0
       if (thisWeek === 0) continue // nothing done — skip rather than nag
-      const priorWeek = priorWeekByUser.get(u.id) ?? 0
+      const priorWeek = priorWeekByUser.get(u.uid) ?? 0
       const streak = displayStreak(u.streak, u.lastSubmittedDate)
-      const { sent: n } = await sendPush(u.id, { title: 'Your week in review', body: recapBody(thisWeek, priorWeek, streak), url: '/' })
+      const { sent: n } = await sendPush(u.uid, { title: 'Your week in review', body: recapBody(thisWeek, priorWeek, streak), url: '/' })
       sent += n
     }
 

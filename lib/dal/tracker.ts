@@ -1,29 +1,30 @@
 import 'server-only'
-import { and, asc, eq, gte, sql } from 'drizzle-orm'
-import { db, schema } from '@/db'
+import { FieldValue } from 'firebase-admin/firestore'
+import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type BonusCompletionDoc, type UserDoc } from '@/db'
 import { activeDateFor, addDays, isWithinWindow, streakFromDates, type Actor } from '@/lib/policy'
+import { monthKey, weekKey } from '@/lib/rajipo-period'
 
-const { activities, activityLogs, perfectDays, users } = schema
-
-export type Activity = typeof activities.$inferSelect
+export type Activity = ActivityDoc
 
 export class TrackerError extends Error {
   name = 'TrackerError'
 }
 
-/** Tasks shown on a given day: active, and inside their date window. */
+/** Tasks shown on a given day: active, and inside their date window. `includeInactive`
+ * also drops the window filter, returning every activity that has ever existed —
+ * used for historical lookups (streaks), where a since-deactivated task's past
+ * ticks must still count. */
 export async function listActivities(date: string, opts: { includeInactive?: boolean } = {}): Promise<Activity[]> {
-  const rows = await db
-    .select()
-    .from(activities)
-    .where(opts.includeInactive ? undefined : eq(activities.active, true))
-    .orderBy(asc(activities.order), asc(activities.name))
+  let q = adminDb().collection(COL.activities).orderBy('order').orderBy('name') as FirebaseFirestore.Query
+  if (!opts.includeInactive) q = q.where('active', '==', true)
+  const snap = await q.get()
+  const rows = snap.docs.map((d) => d.data() as Activity)
   return opts.includeInactive ? rows : rows.filter((a) => isWithinWindow(date, a.startDate, a.endDate))
 }
 
 async function getTimezone(actor: Actor): Promise<string> {
-  const [u] = await db.select({ tz: users.timezone }).from(users).where(eq(users.id, actor.id)).limit(1)
-  return u?.tz ?? 'Asia/Kolkata'
+  const snap = await adminDb().collection(COL.users).doc(actor.id).get()
+  return (snap.data() as UserDoc | undefined)?.timezone ?? 'Asia/Kolkata'
 }
 
 export async function activeDate(actor: Actor): Promise<string> {
@@ -45,53 +46,53 @@ export interface TrackerState {
   todayPoints: number
   rajipo: number
   longestStreak: number
-  /** The 7 days ending on `date`: how many main tasks were done each day. */
+  /** The 7 days ending on `date`: how many (currently active) main tasks were done each day. */
   week: { date: string; done: number }[]
   /** The day before, which can still be filled in to save a streak. */
   previous: { date: string; done: string[]; points: number; available: string[] }
 }
 
-/** Pass `knownTz` when the user row is already loaded, to save a query. */
+/** Pass `knownTz` when the user doc is already loaded, to save a read. */
 export async function getTracker(actor: Actor, knownTz?: string): Promise<TrackerState> {
+  const userRef = adminDb().collection(COL.users).doc(actor.id)
   const tz = knownTz ?? (await getTimezone(actor))
   const date = activeDateFor(tz)
   const calendarToday = activeDateFor(tz, new Date(Date.now() + 6 * 3600_000)) // local calendar date
-  const acts = await listActivities(date)
+  const [acts, allActs] = await Promise.all([listActivities(date), listActivities(date, { includeInactive: true })])
   const since = addDays(date, -400)
   const prevDate = addDays(date, -1)
 
-  const [history, oneTime, me] = await Promise.all([
-    db
-      .select({ activityId: activityLogs.activityId, date: activityLogs.date, points: activityLogs.points, kind: activities.kind })
-      .from(activityLogs)
-      .innerJoin(activities, eq(activities.id, activityLogs.activityId))
-      .where(and(eq(activityLogs.userId, actor.id), gte(activityLogs.date, since))),
-    db
-      .select({ activityId: activityLogs.activityId })
-      .from(activityLogs)
-      .innerJoin(activities, eq(activities.id, activityLogs.activityId))
-      .where(and(eq(activityLogs.userId, actor.id), eq(activities.oneTime, true))),
-    db
-      .select({ rajipo: users.rajipo, longestStreak: users.longestStreak })
-      .from(users)
-      .where(eq(users.id, actor.id))
-      .limit(1),
+  const [historySnap, oneTimeSnap, userSnap] = await Promise.all([
+    userRef.collection(SUBCOL.activityLogs).where('date', '>=', since).get(),
+    userRef.collection(SUBCOL.bonusTaskCompletions).get(),
+    userRef.get(),
   ])
+  const me = userSnap.data() as UserDoc | undefined
 
+  const allMainIds = new Set(allActs.filter((a) => a.kind === 'main').map((a) => a.id))
+  const activeMainIds = new Set(acts.filter((a) => a.kind === 'main').map((a) => a.id))
+
+  // byActivity[id] = every date that activity was ticked, from the per-day docs.
   const byActivity = new Map<string, string[]>()
   let todayPoints = 0
-  for (const h of history) {
-    if (!byActivity.has(h.activityId)) byActivity.set(h.activityId, [])
-    byActivity.get(h.activityId)!.push(h.date)
-    if (h.date === date) todayPoints += h.points
+  const mainDoneDates: string[] = []
+  for (const doc of historySnap.docs) {
+    const dayLog = doc.data() as ActivityLogDoc
+    let hasMain = false
+    for (const id of Object.keys(dayLog.activities)) {
+      if (!byActivity.has(id)) byActivity.set(id, [])
+      byActivity.get(id)!.push(dayLog.date)
+      if (allMainIds.has(id)) hasMain = true
+    }
+    if (dayLog.date === date) todayPoints = dayLog.totalPoints
+    if (hasMain) mainDoneDates.push(dayLog.date)
   }
-  const oneTimeDone = new Set(oneTime.map((o) => o.activityId))
+  const oneTimeDone = new Set(oneTimeSnap.docs.map((d) => d.id))
   const done = acts.filter((a) => (a.oneTime ? oneTimeDone.has(a.id) : byActivity.get(a.id)?.includes(date))).map((a) => a.id)
-  const mainIds = new Set(acts.filter((a) => a.kind === 'main').map((a) => a.id))
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(date, i - 6)
     let n = 0
-    for (const h of history) if (h.date === d && mainIds.has(h.activityId)) n++
+    for (const id of activeMainIds) if (byActivity.get(id)?.includes(d)) n++
     return { date: d, done: n }
   })
   const streaks: Record<string, number> = {}
@@ -105,15 +106,15 @@ export async function getTracker(actor: Actor, knownTz?: string): Promise<Tracke
     done,
     streaks,
     todayPoints,
-    rajipo: me[0]?.rajipo ?? 0,
-    // From history, not the saved column, so a broken streak shows as 0 straight away.
-    streak: streakFromDates(history.filter((h) => h.kind === 'main').map((h) => h.date), date),
-    longestStreak: me[0]?.longestStreak ?? 0,
+    rajipo: me?.rajipo ?? 0,
+    // From history, not the saved field, so a broken streak shows as 0 straight away.
+    streak: streakFromDates(mainDoneDates, date),
+    longestStreak: me?.longestStreak ?? 0,
     week,
     previous: {
       date: prevDate,
       done: acts.filter((a) => !a.oneTime && byActivity.get(a.id)?.includes(prevDate)).map((a) => a.id),
-      points: history.filter((h) => h.date === prevDate).reduce((n, h) => n + h.points, 0),
+      points: historySnap.docs.find((d) => d.id === prevDate)?.data()?.totalPoints ?? 0,
       available: acts.filter((a) => !a.oneTime && isWithinWindow(prevDate, a.startDate, a.endDate)).map((a) => a.id),
     },
   }
@@ -121,12 +122,17 @@ export async function getTracker(actor: Actor, knownTz?: string): Promise<Tracke
 
 /**
  * Tick or untick a task for the active day (decided here, from the user's
- * timezone). Rajipo changes by exactly the points recorded on the row, and the
- * main streak is recomputed from history (never incremented), so unticking or
- * an admin editing the task list can't leave it wrong.
+ * timezone). Rajipo changes by exactly the points recorded, and the main
+ * streak is recomputed from history (never incremented), so unticking or an
+ * admin editing the task list can't leave it wrong.
  *
- * Four statements inside one transaction; the user row is locked so fast
- * repeated taps serialize.
+ * Two Firestore transactions, not one: the first atomically applies the tick
+ * to that day's log doc (so a double-tap can't double-count); the second
+ * recomputes the user doc's rajipo/streak/longest-streak and the day's
+ * "perfect day" status from the result. There's a small staleness window
+ * between them (two different main tasks ticked at the exact same instant
+ * could race on the streak recompute) — acceptable here since the UI
+ * disables the control mid-request and a later tick self-corrects it.
  */
 export type Day = 'today' | 'previous'
 
@@ -137,115 +143,107 @@ export async function setActivity(
   day: Day = 'today',
   knownTz?: string,
 ): Promise<{ todayPoints: number; rajipo: number; streak: number }> {
-  // Only the active day, or the one before it (to fill in a forgotten day), can change.
   const active = knownTz ? activeDateFor(knownTz) : await activeDate(actor)
   const date = day === 'previous' ? addDays(active, -1) : active
-  return db.transaction(async (tx) => {
-    // 1. Load the task and lock the user row in one round trip.
-    const [act] = await tx
-      .select({
-        id: activities.id,
-        kind: activities.kind,
-        points: activities.points,
-        active: activities.active,
-        oneTime: activities.oneTime,
-        startDate: activities.startDate,
-        endDate: activities.endDate,
-      })
-      .from(activities)
-      .innerJoin(users, eq(users.id, actor.id))
-      .where(eq(activities.id, activityId))
-      .for('update', { of: users })
-    if (!act || !act.active || !isWithinWindow(date, act.startDate, act.endDate)) throw new TrackerError('This task isn’t available today')
-    if (act.oneTime && day === 'previous') throw new TrackerError('One-time tasks can only be ticked on the day')
 
-    // 2. Add or remove the tick.
+  const db = adminDb()
+  const actSnap = await db.collection(COL.activities).doc(activityId).get()
+  const act = actSnap.data() as ActivityDoc | undefined
+  if (!act || !act.active || !isWithinWindow(date, act.startDate, act.endDate)) throw new TrackerError('This task isn’t available today')
+  if (act.oneTime && day === 'previous') throw new TrackerError('One-time tasks can only be ticked on the day')
+
+  const userRef = db.collection(COL.users).doc(actor.id)
+  const dayRef = userRef.collection(SUBCOL.activityLogs).doc(date)
+  const bonusRef = userRef.collection(SUBCOL.bonusTaskCompletions).doc(activityId)
+  const nowIso = new Date().toISOString()
+
+  // 1. Apply the tick to the day doc (and the one-time completion marker).
+  const delta = await db.runTransaction(async (tx) => {
+    const [daySnap, bonusSnap] = await Promise.all([tx.get(dayRef), act.oneTime ? tx.get(bonusRef) : Promise.resolve(null)])
+    const dayDoc = daySnap.data() as ActivityLogDoc | undefined
+    const activities = { ...(dayDoc?.activities ?? {}) }
+    const already = act.oneTime ? bonusSnap!.exists : !!activities[activityId]
     let delta = 0
-    if (done) {
-      const inserted = act.oneTime
-        ? await tx.execute<{ points: number }>(sql`
-            insert into ${activityLogs} (user_id, date, activity_id, points)
-            select ${actor.id}, ${date}, ${act.id}, ${act.points}
-            where not exists (select 1 from ${activityLogs} where user_id = ${actor.id} and activity_id = ${act.id})
-            on conflict do nothing
-            returning points`)
-        : {
-            rows: await tx
-              .insert(activityLogs)
-              .values({ userId: actor.id, date, activityId: act.id, points: act.points })
-              .onConflictDoNothing()
-              .returning({ points: activityLogs.points }),
-          }
-      delta = inserted.rows[0]?.points ?? 0
-    } else {
-      const removed = await tx
-        .delete(activityLogs)
-        .where(and(eq(activityLogs.userId, actor.id), eq(activityLogs.activityId, act.id), act.oneTime ? undefined : eq(activityLogs.date, date)))
-        .returning({ points: activityLogs.points })
-      delta = -removed.reduce((n, r) => n + r.points, 0)
+    if (done && !already) {
+      delta = act.points
+      activities[activityId] = { points: act.points, createdAt: nowIso }
+      if (act.oneTime) tx.set(bonusRef, { activityId, points: act.points, createdAt: nowIso, date })
+    } else if (!done && already) {
+      delta = -((act.oneTime ? (bonusSnap!.data() as BonusCompletionDoc) : activities[activityId]).points)
+      delete activities[activityId]
+      if (act.oneTime) tx.delete(bonusRef)
     }
-
-    // 3. Today's points, plus (for main tasks) every day with at least one main task ticked,
-    //    and whether *this* day now has every currently-active main task done.
-    const { rows } = await tx.execute<{ today: number; days: string[] | null; mainTotal: number | null; mainDone: number | null }>(sql`
-      select
-        (select coalesce(sum(points), 0)::int from ${activityLogs} where user_id = ${actor.id} and date = ${date}) as today,
-        ${
-          act.kind === 'main'
-            ? sql`(select array_agg(distinct date::text) from ${activityLogs}
-                where user_id = ${actor.id} and date >= ${addDays(date, -400)}
-                  and activity_id in (select id from ${activities} where kind = 'main'))`
-            : sql`null`
-        } as days,
-        ${
-          act.kind === 'main'
-            ? sql`(select count(*)::int from ${activities} where kind = 'main' and active = true)`
-            : sql`null`
-        } as "mainTotal",
-        ${
-          act.kind === 'main'
-            ? sql`(select count(distinct activity_id)::int from ${activityLogs}
-                where user_id = ${actor.id} and date = ${date}
-                  and activity_id in (select id from ${activities} where kind = 'main'))`
-            : sql`null`
-        } as "mainDone"`)
-    const { today, days, mainTotal, mainDone } = rows[0]
-
-    // 3b. Keep today's "perfect day" row in sync with the live ticks. Only
-    // ever written for the day being edited, so once a day is in the past it
-    // stays exactly as it was last left — immune to later main-task-list edits.
-    if (act.kind === 'main' && mainTotal !== null && mainDone !== null) {
-      if (mainTotal > 0 && mainDone >= mainTotal) {
-        await tx.insert(perfectDays).values({ userId: actor.id, date }).onConflictDoNothing()
-      } else {
-        await tx.delete(perfectDays).where(and(eq(perfectDays.userId, actor.id), eq(perfectDays.date, date)))
-      }
+    if (delta !== 0) {
+      const totalPoints = Object.values(activities).reduce((n, a) => n + a.points, 0)
+      tx.set(dayRef, { date, kshetra: actor.kshetra, activities, totalPoints })
     }
-
-    // 4. Apply the Rajipo change and streak together, returning the new totals.
-    const patch: Record<string, unknown> = { rajipo: sql`${users.rajipo} + ${delta}` }
-    if (days !== null || act.kind === 'main') {
-      const list = days ?? []
-      const streak = streakFromDates(list, active)
-      patch.streak = streak
-      patch.lastSubmittedDate = list.sort().at(-1) ?? null
-      patch.longestStreak = sql`greatest(${users.longestStreak}, ${streak})`
-    }
-    const [u] = await tx.update(users).set(patch).where(eq(users.id, actor.id)).returning({ rajipo: users.rajipo, streak: users.streak })
-    return { todayPoints: today, rajipo: u.rajipo, streak: u.streak }
+    return delta
   })
+
+  const daySnapAfter = await dayRef.get()
+  const todayPoints = (daySnapAfter.data() as ActivityLogDoc | undefined)?.totalPoints ?? 0
+
+  // 2. Recompute streak/perfect-day (main tasks only) and apply the Rajipo delta.
+  let streak: number
+  let rajipoAfter: number
+  if (act.kind === 'main') {
+    const [allMainSnap, activeMainSnap, historySnap, userSnap] = await Promise.all([
+      db.collection(COL.activities).where('kind', '==', 'main').get(),
+      db.collection(COL.activities).where('kind', '==', 'main').where('active', '==', true).get(),
+      userRef.collection(SUBCOL.activityLogs).where('date', '>=', addDays(active, -400)).get(),
+      userRef.get(),
+    ])
+    const allMainIds = new Set(allMainSnap.docs.map((d) => d.id))
+    const activeMainIds = new Set(activeMainSnap.docs.map((d) => d.id))
+    const mainDoneDates = historySnap.docs
+      .filter((d) => Object.keys((d.data() as ActivityLogDoc).activities).some((id) => allMainIds.has(id)))
+      .map((d) => d.id) // doc id is the date key
+    streak = streakFromDates(mainDoneDates, active)
+    const lastSubmittedDate = mainDoneDates.sort().at(-1) ?? null
+    const me = userSnap.data() as UserDoc
+    const longestStreak = Math.max(me.longestStreak, streak)
+
+    const dayActs = (daySnapAfter.data() as ActivityLogDoc | undefined)?.activities ?? {}
+    const mainDone = Object.keys(dayActs).filter((id) => activeMainIds.has(id)).length
+    const perfectRef = userRef.collection(SUBCOL.perfectDays).doc(date)
+    if (activeMainIds.size > 0 && mainDone >= activeMainIds.size) await perfectRef.set({ date, createdAt: nowIso })
+    else await perfectRef.delete()
+
+    await userRef.update({ rajipo: FieldValue.increment(delta), streak, longestStreak, lastSubmittedDate, ...rajipoPeriodPatch(me, date, delta) })
+    rajipoAfter = me.rajipo + delta
+  } else {
+    const userSnap = await userRef.get()
+    const me = userSnap.data() as UserDoc
+    streak = me.streak
+    await userRef.update({ rajipo: FieldValue.increment(delta), ...rajipoPeriodPatch(me, date, delta) })
+    rajipoAfter = me.rajipo + delta
+  }
+
+  return { todayPoints, rajipo: rajipoAfter, streak }
+}
+
+/** Lazily reset the denormalized monthly/weekly leaderboard totals when stale, then apply delta. */
+function rajipoPeriodPatch(me: UserDoc, date: string, delta: number) {
+  const mk = monthKey(date)
+  const wk = weekKey(date)
+  return {
+    monthlyRajipo: (me.monthlyRajipoMonth === mk ? me.monthlyRajipo : 0) + delta,
+    monthlyRajipoMonth: mk,
+    weeklyRajipo: (me.weeklyRajipoWeek === wk ? me.weeklyRajipo : 0) + delta,
+    weeklyRajipoWeek: wk,
+  }
 }
 
 export async function setTimezone(actor: Actor, tz: string): Promise<void> {
-  await db.update(users).set({ timezone: tz }).where(eq(users.id, actor.id))
+  await adminDb().collection(COL.users).doc(actor.id).update({ timezone: tz })
 }
 
 /** Dismiss the one-time notice that a Kshetra admin can see your daily logs. */
 export async function acknowledgeLogsNotice(actor: Actor): Promise<void> {
-  await db.update(users).set({ sawLogsNotice: true }).where(eq(users.id, actor.id))
+  await adminDb().collection(COL.users).doc(actor.id).update({ sawLogsNotice: true })
 }
 
 /** Dismiss the one-time explainer for Rajipo, streak, and the gold seal. */
 export async function acknowledgeFirstTimeGuide(actor: Actor): Promise<void> {
-  await db.update(users).set({ sawFirstTimeGuide: true }).where(eq(users.id, actor.id))
+  await adminDb().collection(COL.users).doc(actor.id).update({ sawFirstTimeGuide: true })
 }

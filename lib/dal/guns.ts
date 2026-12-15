@@ -1,28 +1,24 @@
 import 'server-only'
-import { and, desc, eq, gte, inArray, sql, type SQL } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/pg-core'
-import { db, schema } from '@/db'
+import { FieldValue } from 'firebase-admin/firestore'
+import { adminDb, COL, SUBCOL, type GunDoc, type UserDoc } from '@/db'
 import {
-  RANGE_INTERVAL,
   canHideGun,
   canModerate,
   canViewGun,
   displayStreak,
+  hotScore,
   moderatedKshetras,
   type Actor,
   type GunStatus,
 } from '@/lib/policy'
 import type { FeedRange, FeedSort } from '@/lib/constants'
 
-const { guns, gunPraises, users } = schema
-const author = alias(users, 'author')
-const subject = alias(users, 'subject')
-
 export const PAGE_SIZE = 20
 const DAILY_GUN_LIMIT = 20
+const RANGE_MS: Record<FeedRange, number | null> = { day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000, all: null }
 
 export class GunError extends Error {
-  name = "GunError"
+  name = 'GunError'
 }
 
 export interface GunPerson {
@@ -46,58 +42,32 @@ export interface GunView {
   subject: GunPerson
 }
 
-function selectGunView(actorId: string) {
-  return {
-    id: guns.id,
-    body: guns.body,
-    kshetra: guns.kshetra,
-    status: guns.status,
-    praiseCount: guns.praiseCount,
-    createdAt: guns.createdAt,
-    approvedAt: guns.approvedAt,
-    rejectReason: guns.rejectReason,
-    authorId: guns.authorId,
-    subjectId: guns.subjectId,
-    praisedByMe: sql<boolean>`exists (select 1 from ${gunPraises} where ${gunPraises.gunId} = ${guns.id} and ${gunPraises.userId} = ${actorId})`,
-    aUsername: author.username,
-    aName: author.displayName,
-    aAvatar: author.avatarUrl,
-    aStreak: author.streak,
-    aLast: author.lastSubmittedDate,
-    sUsername: subject.username,
-    sName: subject.displayName,
-    sAvatar: subject.avatarUrl,
-    sStreak: subject.streak,
-    sLast: subject.lastSubmittedDate,
-  }
+function toPerson(u: UserDoc | undefined): GunPerson {
+  if (!u) return { username: '', displayName: '[deleted]', avatarUrl: null, streak: 0 }
+  return { username: u.username, displayName: u.displayName, avatarUrl: u.avatarUrl, streak: displayStreak(u.streak, u.lastSubmittedDate) }
 }
 
-type Row = Awaited<ReturnType<typeof baseQuery>>[number]
-
-function baseQuery(actorId: string) {
-  return db
-    .select(selectGunView(actorId))
-    .from(guns)
-    .innerJoin(author, eq(author.id, guns.authorId))
-    .innerJoin(subject, eq(subject.id, guns.subjectId))
-}
-
-function toView(r: Row, actor: Actor): GunView {
-  return {
-    id: r.id,
-    body: r.body,
-    kshetra: r.kshetra,
-    status: r.status,
-    praiseCount: r.praiseCount,
-    praisedByMe: !!r.praisedByMe,
-    createdAt: r.createdAt.toISOString(),
-    approvedAt: r.approvedAt?.toISOString() ?? null,
-    // Only the author, subject or a moderator sees why something was rejected.
-    rejectReason:
-      actor.id === r.authorId || actor.id === r.subjectId || canModerate(actor, r.kshetra) ? r.rejectReason : null,
-    author: { username: r.aUsername, displayName: r.aName, avatarUrl: r.aAvatar, streak: displayStreak(r.aStreak, r.aLast) },
-    subject: { username: r.sUsername, displayName: r.sName, avatarUrl: r.sAvatar, streak: displayStreak(r.sStreak, r.sLast) },
-  }
+/** Batch-hydrates raw gun docs into GunViews: live author/subject profile data, and whether `actor` praised each one. */
+async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
+  const userIds = [...new Set(docs.flatMap((g) => [g.authorId, g.subjectId]))]
+  const [userDocs, praiseSnaps] = await Promise.all([
+    Promise.all(userIds.map((id) => adminDb().collection(COL.users).doc(id).get())),
+    Promise.all(docs.map((g) => adminDb().collection(COL.guns).doc(g.id).collection(SUBCOL.praises).doc(actor.id).get())),
+  ])
+  const userById = new Map(userDocs.map((d) => [d.id, d.data() as UserDoc | undefined]))
+  return docs.map((g, i) => ({
+    id: g.id,
+    body: g.body,
+    kshetra: g.kshetra,
+    status: g.status,
+    praiseCount: g.praiseCount,
+    praisedByMe: praiseSnaps[i].exists,
+    createdAt: g.createdAt,
+    approvedAt: g.approvedAt,
+    rejectReason: actor.id === g.authorId || actor.id === g.subjectId || canModerate(actor, g.kshetra) ? g.rejectReason : null,
+    author: toPerson(userById.get(g.authorId)),
+    subject: toPerson(userById.get(g.subjectId)),
+  }))
 }
 
 // ---------- Create ----------
@@ -106,82 +76,96 @@ export async function createGun(
   actor: Actor,
   input: { subjectUsername: string; body: string; aiAssisted?: boolean },
 ): Promise<{ id: string }> {
-  const [target] = await db
-    .select({ id: users.id, kshetra: users.kshetra })
-    .from(users)
-    .where(eq(users.username, input.subjectUsername))
-    .limit(1)
+  const targetSnap = await adminDb().collection(COL.users).where('usernameLower', '==', input.subjectUsername.toLowerCase()).limit(1).get()
+  const target = targetSnap.docs[0]?.data() as UserDoc | undefined
   if (!target) throw new GunError('Could not find that person')
-  if (target.id === actor.id) throw new GunError('A ગુણ is about someone else — pick a friend')
+  if (target.uid === actor.id) throw new GunError('A ગુણ is about someone else — pick a friend')
 
-  const [{ count }] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(guns)
-    .where(and(eq(guns.authorId, actor.id), gte(guns.createdAt, sql`now() - interval '1 day'`)))
-  if (count >= DAILY_GUN_LIMIT) throw new GunError('You have shared many ગુણ today — please try again tomorrow')
+  const since = new Date(Date.now() - 86_400_000).toISOString()
+  const countSnap = await adminDb().collection(COL.guns).where('authorId', '==', actor.id).where('createdAt', '>=', since).count().get()
+  if (countSnap.data().count >= DAILY_GUN_LIMIT) throw new GunError('You have shared many ગુણ today — please try again tomorrow')
 
-  const [row] = await db
-    .insert(guns)
-    .values({
-      authorId: actor.id,
-      subjectId: target.id,
-      body: input.body,
-      kshetra: target.kshetra,
-      status: 'pending',
-      aiAssisted: !!input.aiAssisted,
-    })
-    .returning({ id: guns.id })
-  return row
+  const ref = adminDb().collection(COL.guns).doc()
+  const doc: GunDoc = {
+    id: ref.id,
+    authorId: actor.id,
+    subjectId: target.uid,
+    body: input.body,
+    kshetra: target.kshetra,
+    status: 'pending',
+    praiseCount: 0,
+    aiAssisted: !!input.aiAssisted,
+    createdAt: new Date().toISOString(),
+    approvedAt: null,
+    reviewedBy: null,
+    rejectReason: null,
+  }
+  await ref.set(doc)
+  return { id: ref.id }
 }
 
 // ---------- Read ----------
 
 export async function getGun(actor: Actor, id: string): Promise<GunView | null> {
-  const [r] = await baseQuery(actor.id).where(eq(guns.id, id)).limit(1)
-  if (!r) return null
-  if (!canViewGun(actor, { authorId: r.authorId, subjectId: r.subjectId, kshetra: r.kshetra, status: r.status })) return null
-  return toView(r, actor)
+  const snap = await adminDb().collection(COL.guns).doc(id).get()
+  const g = snap.data() as GunDoc | undefined
+  if (!g) return null
+  if (!canViewGun(actor, g)) return null
+  return (await hydrate(actor, [g]))[0]
 }
+
+/** `hot` has no Firestore-native sort: a bounded recent-approved pool is scored
+ * and ordered in JS. Fine at this app's scale; would need a real search/score
+ * service if the feed grew large. */
+const HOT_CANDIDATE_POOL = 300
 
 export async function getFeed(
   actor: Actor,
   opts: { sort: FeedSort; range: FeedRange; kshetra: string | null; page: number },
 ): Promise<{ items: GunView[]; hasMore: boolean }> {
-  const where: SQL[] = [eq(guns.status, 'approved')]
-  if (opts.kshetra) where.push(eq(guns.kshetra, opts.kshetra))
-  if (opts.sort === 'top' && opts.range !== 'all') {
-    where.push(gte(guns.approvedAt, sql`now() - ${RANGE_INTERVAL[opts.range]}::interval`))
-  }
-  const order =
-    opts.sort === 'new'
-      ? [desc(guns.approvedAt), desc(guns.id)]
-      : opts.sort === 'top'
-        ? [desc(guns.praiseCount), desc(guns.approvedAt), desc(guns.id)]
-        : [
-            desc(sql`${guns.praiseCount} / power(extract(epoch from (now() - ${guns.approvedAt})) / 3600 + 2, 1.5)`),
-            desc(guns.approvedAt),
-            desc(guns.id),
-          ]
   const page = Math.max(0, Math.min(opts.page, 50))
-  const rows = await baseQuery(actor.id)
-    .where(and(...where))
-    .orderBy(...order)
-    .limit(PAGE_SIZE + 1)
-    .offset(page * PAGE_SIZE)
-  return { items: rows.slice(0, PAGE_SIZE).map((r) => toView(r, actor)), hasMore: rows.length > PAGE_SIZE }
+  let q = adminDb().collection(COL.guns).where('status', '==', 'approved') as FirebaseFirestore.Query
+  if (opts.kshetra) q = q.where('kshetra', '==', opts.kshetra)
+
+  if (opts.sort === 'hot') {
+    const snap = await q.orderBy('approvedAt', 'desc').limit(HOT_CANDIDATE_POOL).get()
+    const docs = snap.docs.map((d) => d.data() as GunDoc)
+    const now = new Date()
+    docs.sort((a, b) => hotScore(b.praiseCount, new Date(b.approvedAt!), now) - hotScore(a.praiseCount, new Date(a.approvedAt!), now))
+    const windowed = docs.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE + 1)
+    return { items: (await hydrate(actor, windowed.slice(0, PAGE_SIZE))), hasMore: windowed.length > PAGE_SIZE }
+  }
+
+  if (opts.sort === 'top') {
+    const rangeMs = RANGE_MS[opts.range]
+    if (rangeMs) {
+      // Firestore requires the first orderBy to match an inequality filter's
+      // field, so a range filter on approvedAt rules out a native orderBy on
+      // praiseCount — same workaround as 'hot': a bounded pool, sorted in JS.
+      const since = new Date(Date.now() - rangeMs).toISOString()
+      const snap = await q.where('approvedAt', '>=', since).orderBy('approvedAt', 'desc').limit(HOT_CANDIDATE_POOL).get()
+      const docs = snap.docs.map((d) => d.data() as GunDoc)
+      docs.sort((a, b) => b.praiseCount - a.praiseCount || b.approvedAt!.localeCompare(a.approvedAt!))
+      const windowed = docs.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE + 1)
+      return { items: await hydrate(actor, windowed.slice(0, PAGE_SIZE)), hasMore: windowed.length > PAGE_SIZE }
+    }
+    q = q.orderBy('praiseCount', 'desc').orderBy('approvedAt', 'desc')
+  } else {
+    q = q.orderBy('approvedAt', 'desc')
+  }
+  const snap = await q.offset(page * PAGE_SIZE).limit(PAGE_SIZE + 1).get()
+  const docs = snap.docs.map((d) => d.data() as GunDoc)
+  return { items: await hydrate(actor, docs.slice(0, PAGE_SIZE)), hasMore: docs.length > PAGE_SIZE }
 }
 
 /** Guns on a profile. Public sees approved only; the profile owner also sees their pending/hidden/rejected. */
-export async function getProfileGuns(
-  actor: Actor,
-  profileUserId: string,
-  tab: 'received' | 'written',
-): Promise<GunView[]> {
-  const col = tab === 'received' ? guns.subjectId : guns.authorId
+export async function getProfileGuns(actor: Actor, profileUserId: string, tab: 'received' | 'written'): Promise<GunView[]> {
+  const field = tab === 'received' ? 'subjectId' : 'authorId'
   const isOwner = actor.id === profileUserId
-  const where = isOwner ? eq(col, profileUserId) : and(eq(col, profileUserId), eq(guns.status, 'approved'))
-  const rows = await baseQuery(actor.id).where(where).orderBy(desc(guns.createdAt)).limit(100)
-  return rows.map((r) => toView(r, actor))
+  let q = adminDb().collection(COL.guns).where(field, '==', profileUserId) as FirebaseFirestore.Query
+  if (!isOwner) q = q.where('status', '==', 'approved')
+  const snap = await q.orderBy('createdAt', 'desc').limit(100).get()
+  return hydrate(actor, snap.docs.map((d) => d.data() as GunDoc))
 }
 
 // ---------- Moderation ----------
@@ -189,86 +173,70 @@ export async function getProfileGuns(
 export async function listPending(actor: Actor): Promise<GunView[]> {
   const ks = moderatedKshetras(actor)
   if (ks !== null && ks.length === 0) return []
-  const where = ks === null ? eq(guns.status, 'pending') : and(eq(guns.status, 'pending'), inArray(guns.kshetra, ks))
-  const rows = await baseQuery(actor.id).where(where).orderBy(guns.createdAt).limit(100)
-  return rows.map((r) => toView(r, actor))
+  let q = adminDb().collection(COL.guns).where('status', '==', 'pending') as FirebaseFirestore.Query
+  if (ks !== null) q = q.where('kshetra', 'in', ks.length > 10 ? ks.slice(0, 10) : ks) // Firestore 'in' caps at 10 values
+  const snap = await q.orderBy('createdAt').limit(100).get()
+  return hydrate(actor, snap.docs.map((d) => d.data() as GunDoc))
 }
 
 export async function reviewGun(actor: Actor, id: string, approve: boolean, reason: string | null): Promise<void> {
-  await db.transaction(async (tx) => {
-    const [g] = await tx
-      .select({ kshetra: guns.kshetra, status: guns.status, authorId: guns.authorId, subjectId: guns.subjectId })
-      .from(guns)
-      .where(eq(guns.id, id))
-      .for('update')
+  const ref = adminDb().collection(COL.guns).doc(id)
+  await adminDb().runTransaction(async (tx) => {
+    const snap = await tx.get(ref)
+    const g = snap.data() as GunDoc | undefined
     if (!g) throw new GunError('ગુણ not found')
     if (!canModerate(actor, g.kshetra)) throw new GunError('Not authorized')
-    if (actor.id === g.authorId || actor.id === g.subjectId) {
-      throw new GunError('You cannot review a ગુણ you wrote or that is about you')
-    }
+    if (actor.id === g.authorId || actor.id === g.subjectId) throw new GunError('You cannot review a ગુણ you wrote or that is about you')
     if (g.status !== 'pending') throw new GunError('This ગુણ was already reviewed')
-    await tx
-      .update(guns)
-      .set(
-        approve
-          ? { status: 'approved', approvedAt: sql`now()`, reviewedBy: actor.id, rejectReason: null }
-          : { status: 'rejected', reviewedBy: actor.id, rejectReason: reason },
-      )
-      .where(eq(guns.id, id))
+    tx.update(
+      ref,
+      approve
+        ? { status: 'approved', approvedAt: new Date().toISOString(), reviewedBy: actor.id, rejectReason: null }
+        : { status: 'rejected', reviewedBy: actor.id, rejectReason: reason },
+    )
   })
 }
 
 /** The subject can hide an approved Gun about them, or show it again. */
 export async function setHidden(actor: Actor, id: string, hidden: boolean): Promise<void> {
-  await db.transaction(async (tx) => {
-    const [g] = await tx
-      .select({ authorId: guns.authorId, subjectId: guns.subjectId, kshetra: guns.kshetra, status: guns.status })
-      .from(guns)
-      .where(eq(guns.id, id))
-      .for('update')
+  const ref = adminDb().collection(COL.guns).doc(id)
+  await adminDb().runTransaction(async (tx) => {
+    const snap = await tx.get(ref)
+    const g = snap.data() as GunDoc | undefined
     if (!g || !canHideGun(actor, g)) throw new GunError('Not authorized')
-    await tx
-      .update(guns)
-      .set({ status: hidden ? 'hidden' : 'approved' })
-      .where(eq(guns.id, id))
+    tx.update(ref, { status: hidden ? 'hidden' : 'approved' })
   })
 }
 
 // ---------- Praise ----------
 
-/** Toggle praise. Counter and praise row change together; the PK makes double-praise impossible. */
+/** Toggle praise. Counter and praise doc change together; the doc ID (= actor's uid) makes double-praise impossible. */
 export async function togglePraise(actor: Actor, id: string, praise: boolean): Promise<{ praiseCount: number; praised: boolean }> {
-  return db.transaction(async (tx) => {
-    const [g] = await tx.select({ status: guns.status }).from(guns).where(eq(guns.id, id)).for('update')
+  const gunRef = adminDb().collection(COL.guns).doc(id)
+  const praiseRef = gunRef.collection(SUBCOL.praises).doc(actor.id)
+  return adminDb().runTransaction(async (tx) => {
+    const [gunSnap, praiseSnap] = await Promise.all([tx.get(gunRef), tx.get(praiseRef)])
+    const g = gunSnap.data() as GunDoc | undefined
     if (!g || g.status !== 'approved') throw new GunError('This ગુણ is not available')
-    if (praise) {
-      const inserted = await tx
-        .insert(gunPraises)
-        .values({ gunId: id, userId: actor.id })
-        .onConflictDoNothing()
-        .returning({ gunId: gunPraises.gunId })
-      if (inserted.length) await tx.update(guns).set({ praiseCount: sql`${guns.praiseCount} + 1` }).where(eq(guns.id, id))
-    } else {
-      const deleted = await tx
-        .delete(gunPraises)
-        .where(and(eq(gunPraises.gunId, id), eq(gunPraises.userId, actor.id)))
-        .returning({ gunId: gunPraises.gunId })
-      if (deleted.length) await tx.update(guns).set({ praiseCount: sql`${guns.praiseCount} - 1` }).where(eq(guns.id, id))
+    let delta = 0
+    if (praise && !praiseSnap.exists) {
+      tx.set(praiseRef, { createdAt: new Date().toISOString() })
+      delta = 1
+    } else if (!praise && praiseSnap.exists) {
+      tx.delete(praiseRef)
+      delta = -1
     }
-    const [after] = await tx.select({ praiseCount: guns.praiseCount }).from(guns).where(eq(guns.id, id))
-    return { praiseCount: after.praiseCount, praised: praise }
+    if (delta !== 0) tx.update(gunRef, { praiseCount: FieldValue.increment(delta) })
+    return { praiseCount: g.praiseCount + delta, praised: praise }
   })
 }
 
 /** Public counts for a profile header (approved Guns only). */
 export async function getProfileCounts(profileUserId: string): Promise<{ received: number; praise: number; written: number }> {
-  const [r] = await db
-    .select({
-      received: sql<number>`count(*) filter (where ${guns.subjectId} = ${profileUserId})::int`,
-      praise: sql<number>`coalesce(sum(${guns.praiseCount}) filter (where ${guns.subjectId} = ${profileUserId}), 0)::int`,
-      written: sql<number>`count(*) filter (where ${guns.authorId} = ${profileUserId})::int`,
-    })
-    .from(guns)
-    .where(and(eq(guns.status, 'approved'), sql`(${guns.subjectId} = ${profileUserId} or ${guns.authorId} = ${profileUserId})`))
-  return r ?? { received: 0, praise: 0, written: 0 }
+  const [receivedSnap, writtenSnap] = await Promise.all([
+    adminDb().collection(COL.guns).where('status', '==', 'approved').where('subjectId', '==', profileUserId).get(),
+    adminDb().collection(COL.guns).where('status', '==', 'approved').where('authorId', '==', profileUserId).count().get(),
+  ])
+  const praise = receivedSnap.docs.reduce((n, d) => n + (d.data() as GunDoc).praiseCount, 0)
+  return { received: receivedSnap.size, praise, written: writtenSnap.data().count }
 }

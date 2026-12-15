@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db, schema } from '@/db'
+import { adminDb, COL, type UserDoc } from '@/db'
 import { sendPush } from '@/lib/push'
-
-const { users } = schema
 
 // Vercel Cron: 1st of each month, 09:00 UTC — see vercel.json.
 // Sends everyone a push pointing at the month that just ended; the PDF
@@ -20,10 +18,11 @@ export async function GET(request: NextRequest) {
     const title = `Your ${monthLabel} Report is ready`
     const body = 'See your Rajipo, streaks, and bonus tasks for the month — tap to download your PDF.'
 
-    const all = await db.select({ id: users.id }).from(users)
+    const snap = await adminDb().collection(COL.users).get()
     let sent = 0
-    for (const u of all) {
-      const { sent: n } = await sendPush(u.id, { title, body, url: '/settings' })
+    for (const d of snap.docs) {
+      const u = d.data() as UserDoc
+      const { sent: n } = await sendPush(u.uid, { title, body, url: '/settings' })
       sent += n
     }
 

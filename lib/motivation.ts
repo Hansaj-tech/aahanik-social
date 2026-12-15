@@ -1,4 +1,4 @@
-import type { AppConfigData } from '@/db/schema'
+import type { AppConfigData } from '@/db'
 
 /**
  * The line to show in the home-page guru banner: rotates through the admin's

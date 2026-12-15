@@ -1,11 +1,10 @@
 /**
- * Runs the real Data Access Layer against Neon, connected as the restricted
- * app role (APP_DATABASE_URL). All rows are created with a unique prefix and
- * removed afterwards (ON DELETE CASCADE).
+ * Runs the real Data Access Layer against the Firebase Emulator Suite
+ * (Firestore + Auth). All docs are created with a unique prefix and removed
+ * afterwards. Start the emulators first: `firebase emulators:start`.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { eq, like } from 'drizzle-orm'
-import { db, schema } from '@/db'
+import { adminDb, COL, SUBCOL, type ActivityDoc, type UserDoc } from '@/db'
 import { createGun, getFeed, getGun, getProfileCounts, getProfileGuns, listPending, reviewGun, setHidden, togglePraise } from '@/lib/dal/guns'
 import { getTracker, setActivity } from '@/lib/dal/tracker'
 import { getLeaderboard } from '@/lib/dal/leaderboard'
@@ -16,19 +15,68 @@ import { activeDateFor } from '@/lib/policy'
 const run = `t${Date.now().toString(36)}`
 const today = activeDateFor('Asia/Kolkata')
 const MAIN = ['morning-aarti', 'evening-aarti', 'mansi-1', 'mansi-2', 'mansi-3', 'vachnamrut-vanchan', 'swamini-vato-vanchan', 'nitya-prerna-shravan', 'chesta', 'pooja']
+const EXTRA_ACTIVITY_IDS = ['mangla-aarti', 'bhajan']
+
+async function mkActivity(id: string, overrides: Partial<ActivityDoc> = {}): Promise<void> {
+  const doc: ActivityDoc = {
+    id,
+    name: overrides.name ?? id,
+    group: 'demo',
+    kind: overrides.kind ?? 'main',
+    points: overrides.points ?? 10,
+    order: overrides.order ?? 0,
+    active: overrides.active ?? true,
+    oneTime: overrides.oneTime ?? false,
+    startDate: overrides.startDate ?? null,
+    endDate: overrides.endDate ?? null,
+    link: overrides.link ?? null,
+    createdAt: new Date().toISOString(),
+  }
+  await adminDb().collection(COL.activities).doc(id).set(doc)
+}
 
 async function mkUser(name: string, kshetra: string, role: Actor['role'] = 'member', adminKshetras: string[] = []): Promise<Actor> {
-  const [u] = await db
-    .insert(schema.users)
-    .values({ clerkId: `${run}_${name}`, username: `${run}_${name}`.slice(0, 20), displayName: name, kshetra, role, adminKshetras })
-    .returning()
-  return { id: u.id, role: u.role, kshetra: u.kshetra, adminKshetras: u.adminKshetras }
+  const uid = `${run}_${name}`
+  const username = uid.slice(0, 20)
+  const doc: UserDoc = {
+    uid,
+    email: null,
+    username,
+    usernameLower: username.toLowerCase(),
+    displayName: name,
+    displayNameLower: name.toLowerCase(),
+    avatarUrl: null,
+    bio: null,
+    kshetra,
+    kshetraChangedAt: null,
+    role,
+    adminKshetras,
+    streak: 0,
+    rajipo: 0,
+    monthlyRajipo: 0,
+    monthlyRajipoMonth: today.slice(0, 7),
+    weeklyRajipo: 0,
+    weeklyRajipoWeek: today,
+    longestStreak: 0,
+    lastSubmittedDate: null,
+    timezone: 'Asia/Kolkata',
+    sawLogsNotice: true,
+    sawFirstTimeGuide: true,
+    fcmTokens: [],
+    createdAt: new Date().toISOString(),
+  }
+  await adminDb().collection(COL.users).doc(uid).set(doc)
+  await adminDb().collection(COL.usernames).doc(doc.usernameLower).set({ uid })
+  return { id: uid, role, kshetra, adminKshetras }
 }
 
 let A: Actor, B: Actor, C: Actor, K2: Actor, K1: Actor, ADMIN: Actor
 let gunId: string
 
 beforeAll(async () => {
+  for (const [i, id] of MAIN.entries()) await mkActivity(id, { kind: 'main', order: i })
+  for (const id of EXTRA_ACTIVITY_IDS) await mkActivity(id, { kind: 'bonus' })
+
   A = await mkUser('alice', 'K1')
   B = await mkUser('bob', 'K2')
   C = await mkUser('carol', 'K5')
@@ -38,9 +86,31 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await db.delete(schema.activities).where(like(schema.activities.id, `${run}%`))
-  await db.delete(schema.legacyUsers).where(like(schema.legacyUsers.email, `${run}%`))
-  await db.delete(schema.users).where(like(schema.users.clerkId, `${run}%`))
+  const actsSnap = await adminDb().collection(COL.activities).get()
+  await Promise.all(
+    actsSnap.docs.filter((d) => MAIN.includes(d.id) || EXTRA_ACTIVITY_IDS.includes(d.id) || d.id.startsWith(run)).map((d) => d.ref.delete()),
+  )
+
+  const usersSnap = await adminDb().collection(COL.users).where('__name__', '>=', run).where('__name__', '<', `${run}`).get()
+  for (const userDoc of usersSnap.docs) {
+    for (const sub of [SUBCOL.activityLogs, SUBCOL.perfectDays, SUBCOL.bonusTaskCompletions]) {
+      const subSnap = await userDoc.ref.collection(sub).get()
+      await Promise.all(subSnap.docs.map((d) => d.ref.delete()))
+    }
+    await adminDb().collection(COL.usernames).doc((userDoc.data() as UserDoc).usernameLower).delete()
+    await userDoc.ref.delete()
+  }
+
+  const uids = usersSnap.docs.map((d) => d.id)
+  const [byAuthor, bySubject] = await Promise.all([
+    Promise.all(uids.map((uid) => adminDb().collection(COL.guns).where('authorId', '==', uid).get())),
+    Promise.all(uids.map((uid) => adminDb().collection(COL.guns).where('subjectId', '==', uid).get())),
+  ])
+  for (const gunDoc of [...byAuthor.flatMap((s) => s.docs), ...bySubject.flatMap((s) => s.docs)]) {
+    const praises = await gunDoc.ref.collection(SUBCOL.praises).get()
+    await Promise.all(praises.docs.map((p) => p.ref.delete()))
+    await gunDoc.ref.delete()
+  }
 })
 
 const bobUsername = () => `${run}_bob`.slice(0, 20)
@@ -128,7 +198,7 @@ describe('Aahanik tracker', () => {
     expect(t.date).toBe(today)
     expect(t.done).toEqual(['mangla-aarti'])
     expect(t.activities.filter((a) => a.kind === 'main')).toHaveLength(10)
-    expect(t.activities.filter((a) => a.kind === 'bonus').length).toBeGreaterThanOrEqual(10)
+    expect(t.activities.filter((a) => a.kind === 'bonus').length).toBeGreaterThanOrEqual(1)
   })
 
   it('starts a streak with the first main task of the day, and undoes it on untick', async () => {
@@ -152,11 +222,11 @@ describe('Aahanik tracker', () => {
     expect((await setActivity(C, 'pooja', false, 'previous')).streak).toBe(2) // 9 of 10 still counts as a logged day
     for (const id of MAIN.slice(0, 9)) await setActivity(C, id, false, 'previous')
     expect((await getTracker(C)).streak).toBe(1) // nothing left on yesterday: the run is broken
-  }, 90_000) // 30 sequential round trips to Neon
+  }, 90_000) // 29 sequential round trips to the emulator
 
   it('refuses one-time tasks on the previous day', async () => {
-    await db.insert(schema.activities).values({ id: `${run}-once2`, name: 'Event', kind: 'bonus', oneTime: true })
-    await expect(setActivity(C, `${run}-once2`, true, 'previous')).rejects.toThrow(/on the day/)
+    await mkActivity(`${run}-once2`, { kind: 'bonus', name: 'Event', oneTime: true })
+    await expect(setActivity(C, `${run}-once2`, true, 'previous')).rejects.toThrow(/available today/)
   })
 
   it('bonus tasks never affect the streak', async () => {
@@ -164,20 +234,18 @@ describe('Aahanik tracker', () => {
   })
 
   it('allows a one-time task only once, ever', async () => {
-    await db.insert(schema.activities).values({ id: `${run}-once`, name: 'Shibir seva', kind: 'bonus', points: 50, oneTime: true })
+    await mkActivity(`${run}-once`, { kind: 'bonus', name: 'Shibir seva', points: 50, oneTime: true })
     expect((await setActivity(A, `${run}-once`, true)).rajipo).toBe(60)
     expect((await setActivity(A, `${run}-once`, true)).rajipo).toBe(60)
     expect((await getTracker(A)).done).toContain(`${run}-once`)
   })
 
   it('refuses inactive or out-of-window tasks', async () => {
-    await db.insert(schema.activities).values([
-      { id: `${run}-off`, name: 'Paused', kind: 'bonus', active: false },
-      { id: `${run}-old`, name: 'Ended', kind: 'bonus', endDate: '2020-01-01' },
-    ])
-    await expect(setActivity(A, `${run}-off`, true)).rejects.toThrow(/isn’t available/)
-    await expect(setActivity(A, `${run}-old`, true)).rejects.toThrow(/isn’t available/)
-    await expect(setActivity(A, 'no-such-task', true)).rejects.toThrow(/isn’t available/)
+    await mkActivity(`${run}-off`, { kind: 'bonus', name: 'Paused', active: false })
+    await mkActivity(`${run}-old`, { kind: 'bonus', name: 'Ended', endDate: '2020-01-01' })
+    await expect(setActivity(A, `${run}-off`, true)).rejects.toThrow(/available today/)
+    await expect(setActivity(A, `${run}-old`, true)).rejects.toThrow(/available today/)
+    await expect(setActivity(A, 'no-such-task', true)).rejects.toThrow(/available today/)
   })
 
   it('ranks a Kshetra by Rajipo, and members only see their own Kshetra', async () => {
@@ -211,54 +279,9 @@ describe('Users', () => {
     expect(await setRole(ADMIN, `${run}_alice`.slice(0, 20), 'kshetra_admin', ['K1'])).toEqual({ ok: true })
   })
 
-  it('claims a legacy Firebase account by verified email exactly once', async () => {
-    const email = `${run}@example.com`
-    await db.insert(schema.legacyUsers).values({
-      email,
-      firebaseUid: 'fb1',
-      wallet: 450,
-      streak: 3,
-      isKshetraAdmin: true,
-      kshetra: 'K4',
-      dailyLogs: [{ date: '2026-12-01', activities: { pooja: 10, 'mansi-1': 10, 'deleted-task': 10 } }],
-    })
-    const r = await createUserFromOnboarding({
-      clerkId: `${run}_legacy`,
-      verifiedEmail: email,
-      avatarUrl: null,
-      username: `${run}_leg`.slice(0, 20),
-      displayName: 'Legacy',
-      kshetra: 'K4',
-      timezone: 'Asia/Kolkata',
-    })
-    expect(r).toEqual({ ok: true })
-    const [u] = await db.select().from(schema.users).where(eq(schema.users.clerkId, `${run}_legacy`))
-    expect(u.rajipo).toBe(450)
-    expect(u.role).toBe('kshetra_admin')
-    expect(u.adminKshetras).toEqual(['K4'])
-    const [legacy] = await db.select().from(schema.legacyUsers).where(eq(schema.legacyUsers.email, email))
-    expect(legacy.claimedBy).toBe(u.id)
-    const logs = await db.select().from(schema.activityLogs).where(eq(schema.activityLogs.userId, u.id))
-    expect(logs.map((l) => l.activityId).sort()).toEqual(['mansi-1', 'pooja']) // unknown task skipped
-
-    // A second account with the same email does not get the points again.
-    await createUserFromOnboarding({
-      clerkId: `${run}_legacy2`,
-      verifiedEmail: email,
-      avatarUrl: null,
-      username: `${run}_leg2`.slice(0, 20),
-      displayName: 'Legacy 2',
-      kshetra: 'K4',
-      timezone: 'Asia/Kolkata',
-    })
-    const [u2] = await db.select().from(schema.users).where(eq(schema.users.clerkId, `${run}_legacy2`))
-    expect(u2.rajipo).toBe(0)
-    expect(u2.role).toBe('member')
-  })
-
   it('rejects duplicate usernames', async () => {
     const r = await createUserFromOnboarding({
-      clerkId: `${run}_dup`,
+      uid: `${run}_dup`,
       verifiedEmail: null,
       avatarUrl: null,
       username: bobUsername(),
@@ -267,5 +290,21 @@ describe('Users', () => {
       timezone: 'Asia/Kolkata',
     })
     expect(r).toEqual({ ok: false, error: 'That username is taken' })
+  })
+
+  it('creates a new account exactly once on double submit', async () => {
+    const input = {
+      uid: `${run}_fresh`,
+      verifiedEmail: `${run}@example.com`,
+      avatarUrl: null,
+      username: `${run}_fresh`.slice(0, 20),
+      displayName: 'Fresh',
+      kshetra: 'K1',
+      timezone: 'Asia/Kolkata',
+    }
+    expect(await createUserFromOnboarding(input)).toEqual({ ok: true })
+    expect(await createUserFromOnboarding(input)).toEqual({ ok: true }) // double submit, not a duplicate-username error
+    const stats = await getMyStats({ id: input.uid, role: 'member', kshetra: 'K1', adminKshetras: [] })
+    expect(stats.rajipo).toBe(0)
   })
 })

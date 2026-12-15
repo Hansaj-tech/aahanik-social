@@ -1,6 +1,6 @@
 import 'server-only'
-import { sql } from 'drizzle-orm'
-import { db } from '@/db'
+import { AggregateField } from 'firebase-admin/firestore'
+import { adminDb, COL, SUBCOL, type UserDoc } from '@/db'
 import { canModerate, displayStreak, type Actor } from '@/lib/policy'
 
 export interface LeaderRow {
@@ -24,46 +24,62 @@ export interface LeaderboardView {
 
 const TOP = 10
 
+interface Row {
+  id: string
+  username: string
+  display_name: string
+  avatar_url: string | null
+  lifetime: number
+  monthly: number
+  tasks_all: number
+  tasks_month: number
+  perfect_all: number
+  perfect_month: number
+  streak: number
+  last_submitted_date: string | null
+}
+
 /**
  * Kshetra leaderboard by Rajipo. Members see their own Kshetra; Kshetra admins
  * and app admins may look at Kshetras they moderate.
+ *
+ * Firestore has no server-side join/group-by, so each member's monthly/lifetime
+ * totals are computed with per-user aggregate queries (count/sum — billed as
+ * one read each regardless of matched rows) rather than one grouped SQL query.
+ * Fine at Kshetra scale (tens of members); would need a scheduled rollup if a
+ * Kshetra ever grew to thousands.
  */
 export async function getLeaderboard(actor: Actor, kshetra: string, monthStart: string): Promise<LeaderboardView> {
   const target = kshetra === actor.kshetra || canModerate(actor, kshetra) ? kshetra : actor.kshetra
-  const result = await db.execute<{
-    id: string
-    username: string
-    display_name: string
-    avatar_url: string | null
-    lifetime: number
-    monthly: number
-    tasks_all: number
-    tasks_month: number
-    perfect_all: number
-    perfect_month: number
-    streak: number
-    last_submitted_date: string | null
-  }>(sql`
-    select u.id, u.username, u.display_name, u.avatar_url, u.rajipo as lifetime,
-           u.streak, u.last_submitted_date::text,
-           coalesce(m.points, 0)::int as monthly,
-           coalesce(m.tasks, 0)::int as tasks_month,
-           coalesce(a.tasks, 0)::int as tasks_all,
-           coalesce(pm.days, 0)::int as perfect_month,
-           coalesce(pa.days, 0)::int as perfect_all
-    from users u
-    left join (
-      select user_id, sum(points) as points, count(*) as tasks
-      from activity_logs where date >= ${monthStart}::date group by user_id
-    ) m on m.user_id = u.id
-    left join (select user_id, count(*) as tasks from activity_logs group by user_id) a on a.user_id = u.id
-    left join (
-      select user_id, count(*) as days from perfect_days where date >= ${monthStart}::date group by user_id
-    ) pm on pm.user_id = u.id
-    left join (select user_id, count(*) as days from perfect_days group by user_id) pa on pa.user_id = u.id
-    where u.kshetra = ${target}
-  `)
-  const rows = result.rows
+  const usersSnap = await adminDb().collection(COL.users).where('kshetra', '==', target).get()
+
+  const rows: Row[] = await Promise.all(
+    usersSnap.docs.map(async (d) => {
+      const u = d.data() as UserDoc
+      const logsCol = d.ref.collection(SUBCOL.activityLogs)
+      const perfectCol = d.ref.collection(SUBCOL.perfectDays)
+      const [tasksAll, perfectAll, monthAgg, perfectMonth] = await Promise.all([
+        logsCol.count().get(),
+        perfectCol.count().get(),
+        logsCol.where('date', '>=', monthStart).aggregate({ points: AggregateField.sum('totalPoints'), tasks: AggregateField.count() }).get(),
+        perfectCol.where('date', '>=', monthStart).count().get(),
+      ])
+      return {
+        id: u.uid,
+        username: u.username,
+        display_name: u.displayName,
+        avatar_url: u.avatarUrl,
+        lifetime: u.rajipo,
+        streak: u.streak,
+        last_submitted_date: u.lastSubmittedDate,
+        monthly: monthAgg.data().points ?? 0,
+        tasks_month: monthAgg.data().tasks,
+        tasks_all: tasksAll.data().count,
+        perfect_month: perfectMonth.data().count,
+        perfect_all: perfectAll.data().count,
+      }
+    }),
+  )
 
   const rank = (key: 'monthly' | 'lifetime') => {
     const perfectKey = key === 'monthly' ? 'perfect_month' : 'perfect_all'

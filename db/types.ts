@@ -1,0 +1,209 @@
+// Firestore document shapes — replaces the old Drizzle db/schema.ts.
+// Firestore has no enums/constraints/foreign keys; those rules now live in
+// the DAL functions that read/write these shapes (lib/dal/*.ts), same as
+// authorization already does.
+
+export type Role = 'member' | 'kshetra_admin' | 'admin'
+export type GunStatus = 'pending' | 'approved' | 'rejected' | 'hidden'
+export type ActivityKind = 'main' | 'bonus'
+
+/** users/{uid} */
+export interface UserDoc {
+  uid: string
+  email: string | null
+  username: string
+  usernameLower: string
+  displayName: string
+  displayNameLower: string
+  avatarUrl: string | null
+  bio: string | null
+  kshetra: string
+  kshetraChangedAt: string | null // ISO datetime, null until first change
+  role: Role
+  adminKshetras: string[]
+  streak: number
+  rajipo: number
+  monthlyRajipo: number
+  monthlyRajipoMonth: string // 'YYYY-MM', lazily reset when stale
+  weeklyRajipo: number
+  weeklyRajipoWeek: string // date key of that week's Monday, lazily reset when stale
+  longestStreak: number
+  lastSubmittedDate: string | null // 'YYYY-MM-DD'
+  timezone: string
+  sawLogsNotice: boolean
+  sawFirstTimeGuide: boolean
+  fcmTokens: string[]
+  createdAt: string // ISO datetime
+}
+
+/** usernames/{usernameLower} — reservation doc, enforces uniqueness */
+export interface UsernameDoc {
+  uid: string
+}
+
+/** users/{uid}/activityLogs/{dateKey} — dateKey = 'YYYY-MM-DD' */
+export interface ActivityLogDoc {
+  date: string
+  kshetra: string // denormalized for kshetra-scoped admin/leaderboard queries
+  activities: Record<string, { points: number; createdAt: string }>
+  totalPoints: number
+}
+
+/** users/{uid}/bonusTaskCompletions/{activityId} — one-time bonus ticks */
+export interface BonusCompletionDoc {
+  activityId: string
+  points: number
+  createdAt: string
+}
+
+/** users/{uid}/perfectDays/{dateKey} */
+export interface PerfectDayDoc {
+  date: string
+  createdAt: string
+}
+
+/** users/{uid}/reminders/{activityId} */
+export interface ReminderPrefDoc {
+  activityId: string
+  enabled: boolean
+  time: string // 'HH:MM'
+  daysOfWeek: number[] // 0=Sun..6=Sat
+}
+
+/** activities/{id} — id is the slug */
+export interface ActivityDoc {
+  id: string
+  name: string
+  group: string
+  kind: ActivityKind
+  points: number
+  order: number
+  active: boolean
+  oneTime: boolean
+  startDate: string | null
+  endDate: string | null
+  link: string | null
+  createdAt: string
+}
+
+export interface Bilingual {
+  en: string
+  gu: string
+}
+
+/** config/app — singleton */
+export interface AppConfigData {
+  dailyQuote?: string
+  motivations?: string[]
+  motivationHours?: number
+  guruImages?: string[]
+  vanchan?: {
+    vachnamrut?: string
+    vachnamrutLink?: string
+    swaminiVato?: string
+    swaminiVatoLink?: string
+  }
+  achievementStages?: number[]
+}
+
+export interface AppConfigDoc {
+  data: AppConfigData
+  updatedAt: string
+  updatedBy: string | null
+}
+
+/** guns/{id} */
+export interface GunDoc {
+  id: string
+  authorId: string
+  subjectId: string
+  body: string
+  kshetra: string
+  status: GunStatus
+  praiseCount: number
+  aiAssisted: boolean
+  createdAt: string
+  approvedAt: string | null
+  reviewedBy: string | null
+  rejectReason: string | null
+}
+
+/** guns/{id}/praises/{uid} — doc existence = already praised */
+export interface GunPraiseDoc {
+  createdAt: string
+}
+
+/** announcements/{id} */
+export interface AnnouncementDoc {
+  id: string
+  message: string
+  kshetra: string | null // null = everyone
+  createdBy: string | null
+  createdAt: string
+}
+
+/** adminActions/{id} — audit log */
+export interface AdminActionDoc {
+  id: string
+  actorId: string
+  action: string
+  targetId: string | null
+  before: unknown
+  after: unknown
+  createdAt: string
+}
+
+/** chaturmasConfig/current */
+export interface ChaturmasConfigDoc {
+  year: number
+  startDate: string
+  endDate: string
+  totalDays: number
+}
+
+/** chaturmasTexts/{id} */
+export interface ChaturmasTextDoc {
+  id: string
+  name: string
+  nameGu: string
+  totalUnits: number
+  order: number
+  taskListMatch: string | null
+  gradient: string
+}
+
+export interface ChaturmasStoryCard {
+  title: Bilingual
+  summary: Bilingual
+  imageUrl: string
+}
+
+/** chaturmasTexts/{textId}/readings/{day} */
+export interface ChaturmasReadingDoc {
+  day: number
+  unitLabel: Bilingual
+  original: Bilingual
+  keyTeaching: Bilingual
+  memorablePassage: Bilingual
+  storyCard: ChaturmasStoryCard
+  updatedAt: string
+  updatedBy: string | null
+}
+
+/** users/{uid}/chaturmasProgress/{textId} */
+export interface ChaturmasProgressDoc {
+  textId: string
+  completedDays: number[]
+  lastReadDay: number | null
+  updatedAt: string
+}
+
+/** chaturmasFeedback/{id} */
+export interface ChaturmasFeedbackDoc {
+  id: string
+  userId: string
+  day: number
+  date: string
+  note: string
+  createdAt: string
+}

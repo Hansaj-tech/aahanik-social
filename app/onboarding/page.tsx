@@ -1,18 +1,18 @@
 import { redirect } from 'next/navigation'
-import { currentUser } from '@clerk/nextjs/server'
+import { adminAuth } from '@/lib/firebase-admin'
 import { getSession } from '@/lib/dal/session'
 import { OnboardingForm } from '@/components/onboarding-form'
 
 export default async function OnboardingPage() {
-  const { clerkId, user } = await getSession()
-  if (!clerkId) redirect('/sign-in')
+  const { uid, user } = await getSession()
+  if (!uid) redirect('/sign-in')
   if (user) redirect('/')
-  const clerk = await currentUser()
-  const suggested = (clerk?.username ?? clerk?.firstName ?? '')
+  const fbUser = await adminAuth().getUser(uid)
+  const name = fbUser.displayName ?? ''
+  const suggested = name
     .toLowerCase()
     .replace(/[^a-z0-9_]/g, '')
     .slice(0, 20)
-  const name = [clerk?.firstName, clerk?.lastName].filter(Boolean).join(' ')
 
   return (
     <div className="min-h-dvh bg-white">

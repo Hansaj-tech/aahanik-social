@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { eq, and } from 'drizzle-orm'
-import { db, schema } from '@/db'
+import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type ReminderPrefDoc, type UserDoc } from '@/db'
 import { activeDateFor } from '@/lib/policy'
 import { sendPush } from '@/lib/push'
-
-const { reminderPrefs, activities, users, activityLogs } = schema
 
 // Vercel Cron: once a day — see vercel.json. The Hobby plan can't run a cron
 // more than once a day, so this can't fire at each reminder's own chosen
@@ -18,35 +15,35 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const due = await db
-      .select({
-        userId: reminderPrefs.userId,
-        activityId: reminderPrefs.activityId,
-        daysOfWeek: reminderPrefs.daysOfWeek,
-        activityName: activities.name,
-        timezone: users.timezone,
-      })
-      .from(reminderPrefs)
-      .innerJoin(activities, eq(activities.id, reminderPrefs.activityId))
-      .innerJoin(users, eq(users.id, reminderPrefs.userId))
-      .where(and(eq(reminderPrefs.enabled, true), eq(activities.active, true)))
+    const db = adminDb()
+    const [dueSnap, activitiesSnap] = await Promise.all([
+      db.collectionGroup(SUBCOL.reminders).where('enabled', '==', true).get(),
+      db.collection(COL.activities).where('active', '==', true).get(),
+    ])
+    const activeActivities = new Map(activitiesSnap.docs.map((d) => [d.id, d.data() as ActivityDoc]))
 
     let sent = 0
-    for (const r of due) {
+    for (const doc of dueSnap.docs) {
+      const r = doc.data() as ReminderPrefDoc
+      const act = activeActivities.get(r.activityId)
+      if (!act) continue
+      const userRef = doc.ref.parent.parent
+      if (!userRef) continue
+      const userSnap = await userRef.get()
+      const user = userSnap.data() as UserDoc | undefined
+      if (!user) continue
+
       const now = new Date()
-      const weekdayName = new Intl.DateTimeFormat('en-US', { timeZone: r.timezone, weekday: 'short' }).format(now)
+      const weekdayName = new Intl.DateTimeFormat('en-US', { timeZone: user.timezone, weekday: 'short' }).format(now)
       const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(weekdayName)
       if (r.daysOfWeek.length > 0 && !r.daysOfWeek.includes(weekday)) continue
 
-      const date = activeDateFor(r.timezone, now)
-      const [done] = await db
-        .select({ one: activityLogs.points })
-        .from(activityLogs)
-        .where(and(eq(activityLogs.userId, r.userId), eq(activityLogs.activityId, r.activityId), eq(activityLogs.date, date)))
-        .limit(1)
-      if (done) continue
+      const date = activeDateFor(user.timezone, now)
+      const daySnap = await userRef.collection(SUBCOL.activityLogs).doc(date).get()
+      const day = daySnap.data() as ActivityLogDoc | undefined
+      if (day?.activities[r.activityId]) continue
 
-      const { sent: n } = await sendPush(r.userId, { title: 'Aahanik', body: `Don’t forget: ${r.activityName}`, url: '/' })
+      const { sent: n } = await sendPush(user.uid, { title: 'Aahanik', body: `Don’t forget: ${act.name}`, url: '/' })
       sent += n
     }
 

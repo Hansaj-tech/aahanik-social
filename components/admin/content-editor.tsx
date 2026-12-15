@@ -7,7 +7,7 @@ import { Button } from '@/components/base/buttons/button'
 import { Input } from '@/components/base/input/input'
 import { TextArea } from '@/components/base/textarea/textarea'
 import { saveConfigAction } from '@/app/actions/admin'
-import type { AppConfigData } from '@/db/schema'
+import type { AppConfigData } from '@/db'
 
 export function ContentEditor({ config }: { config: AppConfigData }) {
   const router = useRouter()

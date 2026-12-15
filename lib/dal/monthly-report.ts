@@ -1,9 +1,6 @@
 import 'server-only'
-import { and, eq, gte, lte } from 'drizzle-orm'
-import { db, schema } from '@/db'
+import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type UserDoc } from '@/db'
 import type { Actor } from '@/lib/policy'
-
-const { users, activities, activityLogs, perfectDays } = schema
 
 function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate()
@@ -47,32 +44,31 @@ export async function getMonthlyReportData(actor: Actor, monthKey: string): Prom
   const nDays = daysInMonth(year, month)
   const end = `${monthKey}-${String(nDays).padStart(2, '0')}`
 
-  const [[me], mainTasks, logs, perfect] = await Promise.all([
-    db.select({ displayName: users.displayName, kshetra: users.kshetra }).from(users).where(eq(users.id, actor.id)).limit(1),
-    db.select({ id: activities.id, name: activities.name, kind: activities.kind }).from(activities).where(eq(activities.active, true)),
-    db
-      .select({ date: activityLogs.date, points: activityLogs.points, activityId: activityLogs.activityId })
-      .from(activityLogs)
-      .where(and(eq(activityLogs.userId, actor.id), gte(activityLogs.date, start), lte(activityLogs.date, end))),
-    db
-      .select({ date: perfectDays.date })
-      .from(perfectDays)
-      .where(and(eq(perfectDays.userId, actor.id), gte(perfectDays.date, start), lte(perfectDays.date, end))),
+  const userRef = adminDb().collection(COL.users).doc(actor.id)
+  const [userSnap, activitiesSnap, logsSnap, perfectSnap] = await Promise.all([
+    userRef.get(),
+    adminDb().collection(COL.activities).where('active', '==', true).get(),
+    userRef.collection(SUBCOL.activityLogs).where('date', '>=', start).where('date', '<=', end).get(),
+    userRef.collection(SUBCOL.perfectDays).where('date', '>=', start).where('date', '<=', end).get(),
   ])
-
+  const me = userSnap.data() as UserDoc | undefined
+  const mainTasks = activitiesSnap.docs.map((d) => d.data() as ActivityDoc)
   const mainIds = new Set(mainTasks.filter((a) => a.kind === 'main').map((a) => a.id))
 
   const doneMainByDate = new Map<string, Set<string>>()
   const doneCountByActivity = new Map<string, number>()
   const pointsByActivity = new Map<string, number>()
   let totalPoints = 0
-  for (const l of logs) {
-    totalPoints += l.points
-    doneCountByActivity.set(l.activityId, (doneCountByActivity.get(l.activityId) ?? 0) + 1)
-    pointsByActivity.set(l.activityId, (pointsByActivity.get(l.activityId) ?? 0) + l.points)
-    if (mainIds.has(l.activityId)) {
-      if (!doneMainByDate.has(l.date)) doneMainByDate.set(l.date, new Set())
-      doneMainByDate.get(l.date)!.add(l.activityId)
+  for (const doc of logsSnap.docs) {
+    const log = doc.data() as ActivityLogDoc
+    for (const [activityId, entry] of Object.entries(log.activities)) {
+      totalPoints += entry.points
+      doneCountByActivity.set(activityId, (doneCountByActivity.get(activityId) ?? 0) + 1)
+      pointsByActivity.set(activityId, (pointsByActivity.get(activityId) ?? 0) + entry.points)
+      if (mainIds.has(activityId)) {
+        if (!doneMainByDate.has(log.date)) doneMainByDate.set(log.date, new Set())
+        doneMainByDate.get(log.date)!.add(activityId)
+      }
     }
   }
 
@@ -94,6 +90,7 @@ export async function getMonthlyReportData(actor: Actor, monthKey: string): Prom
     .filter((a) => a.kind === 'bonus' && (doneCountByActivity.get(a.id) ?? 0) > 0)
     .map((a) => ({ name: a.name, done: doneCountByActivity.get(a.id)!, points: pointsByActivity.get(a.id) ?? 0 }))
 
+  const perfectDates = perfectSnap.docs.map((d) => d.id)
   return {
     month: monthKey,
     displayName: me?.displayName ?? 'Member',
@@ -101,8 +98,8 @@ export async function getMonthlyReportData(actor: Actor, monthKey: string): Prom
     daysInMonth: nDays,
     firstWeekday: new Date(`${start}T00:00:00Z`).getUTCDay(),
     totalPoints,
-    perfectDays: perfect.length,
-    bestStreak: longestRun(perfect.map((p) => p.date)),
+    perfectDays: perfectDates.length,
+    bestStreak: longestRun(perfectDates),
     avgCompletion: nDays ? Math.round((completionSum / nDays) * 100) : 0,
     heat,
     activityRows,

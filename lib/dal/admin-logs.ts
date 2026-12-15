@@ -1,9 +1,6 @@
 import 'server-only'
-import { and, eq, gte, ilike, inArray, or, sql } from 'drizzle-orm'
-import { db, schema } from '@/db'
+import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type UserDoc } from '@/db'
 import { canModerate, moderatedKshetras, escapeLike, activeDateFor, addDays, type Actor } from '@/lib/policy'
-
-const { users, activities, activityLogs } = schema
 
 export interface LogMember {
   id: string
@@ -13,19 +10,31 @@ export interface LogMember {
   kshetra: string
 }
 
-/** Members a Kshetra admin may inspect: their own Kshetras, or everyone for an app admin. */
+function toMember(u: UserDoc): LogMember {
+  return { id: u.uid, username: u.username, displayName: u.displayName, avatarUrl: u.avatarUrl, kshetra: u.kshetra }
+}
+
+/** Members a Kshetra admin may inspect: their own Kshetras, or everyone for an app admin.
+ * Prefix match only (Firestore has no ILIKE substring equivalent — see lib/dal/users.ts's searchUsers). */
 export async function searchMembers(actor: Actor, q: string): Promise<LogMember[]> {
   const scope = moderatedKshetras(actor)
   if (scope !== null && scope.length === 0) return []
   const term = escapeLike(q.trim().replace(/^@/, '').toLowerCase())
   if (term.length < 1) return []
-  const rows = await db
-    .select({ id: users.id, username: users.username, displayName: users.displayName, avatarUrl: users.avatarUrl, kshetra: users.kshetra })
-    .from(users)
-    .where(and(scope ? inArray(users.kshetra, scope) : undefined, or(ilike(users.username, `${term}%`), ilike(users.displayName, `%${term}%`))))
-    .orderBy(sql`${users.username} ilike ${term + '%'} desc`, users.username)
-    .limit(8)
-  return rows
+  const end = term.slice(0, -1) + String.fromCharCode(term.charCodeAt(term.length - 1) + 1)
+
+  async function run(field: 'usernameLower' | 'displayNameLower') {
+    let query = adminDb().collection(COL.users).where(field, '>=', term).where(field, '<', end) as FirebaseFirestore.Query
+    if (scope) query = query.where('kshetra', 'in', scope.slice(0, 10))
+    return (await query.limit(8).get()).docs
+  }
+  const [byUsername, byName] = await Promise.all([run('usernameLower'), run('displayNameLower')])
+  const seen = new Map<string, LogMember>()
+  for (const d of [...byUsername, ...byName]) {
+    const u = d.data() as UserDoc
+    if (!seen.has(u.uid)) seen.set(u.uid, toMember(u))
+  }
+  return [...seen.values()].slice(0, 8)
 }
 
 export interface DailyLogDay {
@@ -35,26 +44,25 @@ export interface DailyLogDay {
 }
 
 export async function getMemberLogs(actor: Actor, username: string, days = 30): Promise<{ member: LogMember; days: DailyLogDay[] } | null> {
-  const [member] = await db
-    .select({ id: users.id, username: users.username, displayName: users.displayName, avatarUrl: users.avatarUrl, kshetra: users.kshetra })
-    .from(users)
-    .where(eq(users.username, username))
-    .limit(1)
-  if (!member) return null
-  if (!canModerate(actor, member.kshetra)) throw new Error('Not authorized')
+  const memberSnap = await adminDb().collection(COL.users).where('usernameLower', '==', username.toLowerCase()).limit(1).get()
+  const memberDoc = memberSnap.docs[0]
+  if (!memberDoc) return null
+  const u = memberDoc.data() as UserDoc
+  if (!canModerate(actor, u.kshetra)) throw new Error('Not authorized')
+  const member = toMember(u)
 
   const since = addDays(activeDateFor('Asia/Kolkata'), -(days - 1))
-  const rows = await db
-    .select({ date: activityLogs.date, name: activities.name, points: activityLogs.points })
-    .from(activityLogs)
-    .innerJoin(activities, eq(activities.id, activityLogs.activityId))
-    .where(and(eq(activityLogs.userId, member.id), gte(activityLogs.date, since)))
-    .orderBy(activityLogs.date)
+  const [logsSnap, actsSnap] = await Promise.all([
+    memberDoc.ref.collection(SUBCOL.activityLogs).where('date', '>=', since).get(),
+    adminDb().collection(COL.activities).get(),
+  ])
+  const nameById = new Map(actsSnap.docs.map((d) => [d.id, (d.data() as ActivityDoc).name]))
 
   const byDate = new Map<string, { name: string; points: number }[]>()
-  for (const r of rows) {
-    if (!byDate.has(r.date)) byDate.set(r.date, [])
-    byDate.get(r.date)!.push({ name: r.name, points: r.points })
+  for (const doc of logsSnap.docs) {
+    const log = doc.data() as ActivityLogDoc
+    const items = Object.entries(log.activities).map(([id, a]) => ({ name: nameById.get(id) ?? id, points: a.points }))
+    byDate.set(log.date, items)
   }
   const daysOut: DailyLogDay[] = Array.from({ length: days }, (_, i) => {
     const date = addDays(since, i)

@@ -1,36 +1,50 @@
-import { NextResponse } from 'next/server'
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
+import { NextResponse, type NextRequest } from 'next/server'
 
 // Convenience redirects only. Authorization is enforced in the Data Access
-// Layer (lib/dal/*) on every read and write, never here.
-const isPublic = createRouteMatcher(['/sign-in(.*)'])
+// Layer (lib/dal/*) on every read and write, never here — this only checks
+// that a "session" cookie is *present*. It can't verify it cryptographically
+// (that needs firebase-admin's Node crypto; this runs on the Edge runtime),
+// so a forged cookie would pass this check and still be rejected by
+// lib/dal/session.ts's getSession() on the actual request.
+const PUBLIC_PATHS = ['/sign-in']
 
-export default clerkMiddleware(
-  async (auth, req) => {
-    if (isPublic(req)) return
-    const { userId } = await auth()
-    if (!userId) {
-      const url = new URL('/sign-in', req.url)
-      if (req.method === 'GET') url.searchParams.set('redirect_url', req.nextUrl.pathname + req.nextUrl.search)
-      return NextResponse.redirect(url)
-    }
-  },
-  {
-    contentSecurityPolicy: {
-      strict: true,
-      directives: {
-        // Admins can set guru images by https URL.
-        'img-src': ['self', 'data:', 'blob:', 'https:'],
-        'frame-ancestors': ['none'],
-        'object-src': ['none'],
-        'base-uri': ['self'],
-        'form-action': ['self'],
-        'connect-src': ['https://va.vercel-scripts.com'],
-        'script-src': ['https://va.vercel-scripts.com'],
-      },
-    },
-  },
-)
+export default function proxy(req: NextRequest) {
+  const { pathname } = req.nextUrl
+  const isDev = process.env.NODE_ENV === 'development'
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
+  const cspHeader = `
+    default-src 'self';
+    script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://va.vercel-scripts.com${isDev ? " 'unsafe-eval'" : ''};
+    style-src 'self' ${isDev ? "'unsafe-inline'" : `'nonce-${nonce}'`};
+    img-src 'self' data: blob: https:;
+    font-src 'self';
+    object-src 'none';
+    base-uri 'self';
+    form-action 'self';
+    frame-ancestors 'none';
+    connect-src 'self' https://va.vercel-scripts.com;
+    upgrade-insecure-requests;
+  `.replace(/\s{2,}/g, ' ').trim()
+
+  const requestHeaders = new Headers(req.headers)
+  requestHeaders.set('x-nonce', nonce)
+  requestHeaders.set('Content-Security-Policy', cspHeader)
+
+  // API routes authenticate themselves (CRON_SECRET bearer for cron, the
+  // session route is inherently pre-auth) — the cookie redirect below is
+  // for page navigation only.
+  const isApi = pathname.startsWith('/api/')
+  const isPublic = isApi || PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'))
+  if (!isPublic && !req.cookies.has('session')) {
+    const url = new URL('/sign-in', req.url)
+    if (req.method === 'GET') url.searchParams.set('redirect_url', pathname + req.nextUrl.search)
+    return NextResponse.redirect(url)
+  }
+
+  const res = NextResponse.next({ request: { headers: requestHeaders } })
+  res.headers.set('Content-Security-Policy', cspHeader)
+  return res
+}
 
 export const config = {
   matcher: [

@@ -1,24 +1,18 @@
 /**
  * Demo data: people, a month of Aahanik ticks, ગુણ and praise, so the feed and
- * leaderboard have something to show. Safe to re-run: it removes its own rows
- * first. Demo people have a `demo_` Clerk id and can't sign in.
+ * leaderboard have something to show. Safe to re-run: it removes its own docs
+ * first. Demo people use a `demo_<username>` doc id and can't sign in.
  *
  *   pnpm tsx scripts/seed-demo.ts            # add (or refresh) demo data
  *   pnpm tsx scripts/seed-demo.ts --remove   # take it all out again
  */
 import { config } from 'dotenv'
-import { Pool } from '@neondatabase/serverless'
-import { drizzle } from 'drizzle-orm/neon-serverless'
-import { eq, like } from 'drizzle-orm'
-import * as schema from '../db/schema'
-import { activeDateFor, addDays, streakFromDates } from '../lib/policy'
-
 config({ path: '.env.local', quiet: true })
-const url = process.env.APP_DATABASE_URL
-if (!url) throw new Error('APP_DATABASE_URL is not set (run `vercel env pull` first)')
-const pool = new Pool({ connectionString: url })
-const db = drizzle(pool, { schema })
-const { users, guns, gunPraises, activityLogs, activities } = schema
+
+import { adminDb } from '../lib/firebase-admin'
+import type { ActivityDoc, ActivityLogDoc, GunDoc, GunPraiseDoc, UserDoc } from '../db/types'
+import { activeDateFor, addDays, streakFromDates } from '../lib/policy'
+import { monthKey, weekKey } from '../lib/rajipo-period'
 
 // Seeded random numbers, so every run produces the same data.
 let seed = 42
@@ -50,22 +44,57 @@ const STORIES = [
   '{s} quietly paid for an elderly haribhakta’s mandir trip and never mentioned it to anyone.',
   'During the samaiya, {s} looked after the little kids in the back so their parents could do darshan in peace.',
   '{s} memorised the whole Janmangal Namavali and now helps the younger ones learn it every Friday.',
-  'I was upset after a bad day and {s} called just to check on me. Small thing, but it meant a lot.',
   '{s} always reaches the mandir 20 minutes early to set up the sound system. No one notices, but sabha starts on time because of it.',
   'At the annakut, {s} spent the whole night arranging prasad and still came for mangla aarti at 5:30.',
-  '{s} speaks so gently to everyone, even when people are rude. I want to learn that patience.',
+  '{s} speaks so gently to everyone, even when people are rude. Such patience to learn from.',
   '{s} read the Vachnamrut aloud for an elderly neighbour whose eyesight is weak, every evening this week.',
   '{s} gave up their seat at the shibir so a first-time visitor could sit near the stage.',
-  'When we lost the ball in the cricket match, {s} said "Swami’s wish" and laughed it off. Such a calm nature.',
   '{s} keeps a niyam of no phone after 10 pm and still finishes all five mansi every day.',
   '{s} cleaned the shoe area after the Diwali sabha when everyone else was busy with photos.',
   '{s} cooked thepla for the whole yuvak group before the padyatra at 4 am.',
 ]
 
-async function remove() {
-  // Cascades to their logs, ગુણ (written and received) and praise.
-  const res = await db.delete(users).where(like(users.clerkId, 'demo\\_%')).returning({ id: users.id })
-  return res.length
+const db = () => adminDb()
+const now = () => new Date().toISOString()
+
+/** Deletes a user doc, its subcollections, its username reservation, and any guns/praise involving it. */
+async function deleteUserAndRelated(uid: string, username: string) {
+  const userRef = db().collection('users').doc(uid)
+  for (const sub of ['activityLogs', 'perfectDays', 'bonusTaskCompletions', 'reminders']) {
+    const snap = await userRef.collection(sub).get()
+    await Promise.all(snap.docs.map((d) => d.ref.delete()))
+  }
+  const [asAuthor, asSubject] = await Promise.all([
+    db().collection('guns').where('authorId', '==', uid).get(),
+    db().collection('guns').where('subjectId', '==', uid).get(),
+  ])
+  for (const gunDoc of [...asAuthor.docs, ...asSubject.docs]) {
+    const praises = await gunDoc.ref.collection('praises').get()
+    await Promise.all(praises.docs.map((p) => p.ref.delete()))
+    await gunDoc.ref.delete()
+  }
+  await db().collection('usernames').doc(username.toLowerCase()).delete()
+  await userRef.delete()
+}
+
+async function remove(): Promise<number> {
+  const snap = await db().collection('users').where('__name__', '>=', 'demo_').where('__name__', '<', 'demo_').get()
+  await Promise.all(snap.docs.map((d) => deleteUserAndRelated(d.id, (d.data() as UserDoc).username)))
+  return snap.size
+}
+
+/** Longest run of consecutive dates in a (possibly unsorted) list of 'YYYY-MM-DD' keys. */
+function longestRun(dates: string[]): number {
+  const sorted = [...dates].sort()
+  let best = 0
+  let run = 0
+  let prev: string | null = null
+  for (const d of sorted) {
+    run = prev && addDays(prev, 1) === d ? run + 1 : 1
+    best = Math.max(best, run)
+    prev = d
+  }
+  return best
 }
 
 async function add() {
@@ -73,92 +102,122 @@ async function add() {
   if (removed) console.log(`Removed ${removed} old demo people`)
 
   const today = activeDateFor('Asia/Kolkata')
-  const acts = await db.select().from(activities).where(eq(activities.active, true))
+  const actsSnap = await db().collection('activities').where('active', '==', true).get()
+  const acts = actsSnap.docs.map((d) => d.data() as ActivityDoc)
   const main = acts.filter((a) => a.kind === 'main' && !a.oneTime)
   const bonus = acts.filter((a) => a.kind === 'bonus' && !a.oneTime)
-  const me = (await db.select().from(users).where(like(users.clerkId, 'user\\_%')))[0] ?? null
 
-  const people = await db
-    .insert(users)
-    .values(
-      PEOPLE.map(([username, displayName, kshetra]) => ({
-        clerkId: `demo_${username}`,
-        username,
-        displayName,
-        kshetra,
-        bio: pick(BIOS),
-      })),
-    )
-    .returning()
+  const uids = PEOPLE.map(([username]) => `demo_${username}`)
+  const createdAt = now()
+  const users: UserDoc[] = []
 
-  // 35 days of ticks; diligent people tick more, and recent days are fuller.
-  let logs = 0
-  for (const [i, u] of people.entries()) {
-    const [, , , diligence, earlier] = PEOPLE[i]
-    const rows: (typeof activityLogs.$inferInsert)[] = []
+  for (const [i, [username, displayName, kshetra, diligence, earlier]] of PEOPLE.entries()) {
+    const uid = uids[i]
+    const userRef = db().collection('users').doc(uid)
     const loggedDays: string[] = []
+    let totalEarned = 0
+    let monthPoints = 0
+    let weekPoints = 0
+
     for (let d = 34; d >= 0; d--) {
       const date = addDays(today, -d)
       const fullDay = rand() < diligence
       const doneMain = fullDay ? main : main.filter(() => rand() < diligence * 0.6)
-      if (doneMain.length) loggedDays.push(date)
       const doneBonus = bonus.filter(() => rand() < diligence * 0.35)
-      for (const a of [...doneMain, ...doneBonus]) rows.push({ userId: u.id, date, activityId: a.id, points: a.points })
+      const ticked = [...doneMain, ...doneBonus]
+      if (!ticked.length) continue
+
+      loggedDays.push(date)
+      const activities: ActivityLogDoc['activities'] = {}
+      let totalPoints = 0
+      for (const a of ticked) {
+        activities[a.id] = { points: a.points, createdAt }
+        totalPoints += a.points
+      }
+      await userRef.collection('activityLogs').doc(date).set({ date, kshetra, activities, totalPoints })
+      totalEarned += totalPoints
+      if (monthKey(date) === monthKey(today)) monthPoints += totalPoints
+      if (weekKey(date) === weekKey(today)) weekPoints += totalPoints
+      if (main.length > 0 && doneMain.length === main.length) {
+        await userRef.collection('perfectDays').doc(date).set({ date, createdAt })
+      }
     }
-    if (rows.length) await db.insert(activityLogs).values(rows)
-    logs += rows.length
-    const points = rows.reduce((s, r) => s + r.points, 0)
+
     const streak = streakFromDates(loggedDays, today)
-    await db
-      .update(users)
-      .set({
-        rajipo: points + earlier,
-        streak,
-        longestStreak: Math.max(streak, Math.round(diligence * 30)),
-        lastSubmittedDate: loggedDays.at(-1) ?? null,
-      })
-      .where(eq(users.id, u.id))
-  }
-
-  // ગુણ: mostly within a Kshetra, a few about you, two waiting for approval.
-  const subjects = [...people, ...(me ? [me, me, me] : [])]
-  const rows: (typeof guns.$inferInsert)[] = STORIES.map((story, i) => {
-    const subject = subjects[(i * 7) % subjects.length]
-    const authorPool = people.filter((p) => p.id !== subject.id && (p.kshetra === subject.kshetra || rand() < 0.3))
-    const author = pick(authorPool.length ? authorPool : people.filter((p) => p.id !== subject.id))
-    const hoursAgo = Math.round(i * 14 + rand() * 10)
-    const at = new Date(Date.now() - hoursAgo * 3600_000)
-    const pending = i === 3 || i === 12
-    return {
-      authorId: author.id,
-      subjectId: subject.id,
-      body: story.replace('{s}', subject.displayName.split(' ')[0]),
-      kshetra: subject.kshetra,
-      status: pending ? 'pending' : 'approved',
-      createdAt: at,
-      approvedAt: pending ? null : new Date(at.getTime() + 30 * 60_000),
+    const user: UserDoc = {
+      uid,
+      email: null,
+      username,
+      usernameLower: username.toLowerCase(),
+      displayName,
+      displayNameLower: displayName.toLowerCase(),
+      avatarUrl: null,
+      bio: pick(BIOS),
+      kshetra,
+      kshetraChangedAt: null,
+      role: 'member',
+      adminKshetras: [],
+      streak,
+      rajipo: earlier + totalEarned,
+      monthlyRajipo: monthPoints,
+      monthlyRajipoMonth: monthKey(today),
+      weeklyRajipo: weekPoints,
+      weeklyRajipoWeek: weekKey(today),
+      longestStreak: Math.max(streak, longestRun(loggedDays)),
+      lastSubmittedDate: loggedDays.at(-1) ?? null,
+      timezone: 'Asia/Kolkata',
+      sawLogsNotice: true,
+      sawFirstTimeGuide: true,
+      fcmTokens: [],
+      createdAt,
     }
-  })
-  const inserted = await db.insert(guns).values(rows).returning()
-
-  let praise = 0
-  for (const g of inserted.filter((g) => g.status === 'approved')) {
-    const fans = people.filter((p) => p.id !== g.authorId && rand() < 0.55)
-    if (fans.length) await db.insert(gunPraises).values(fans.map((p) => ({ gunId: g.id, userId: p.id })))
-    await db.update(guns).set({ praiseCount: fans.length }).where(eq(guns.id, g.id))
-    praise += fans.length
+    await userRef.set(user)
+    await db().collection('usernames').doc(user.usernameLower).set({ uid })
+    users.push(user)
   }
+  console.log(`Wrote ${users.length} people with activity logs`)
 
-  console.log(`Added ${people.length} people, ${logs} ticks, ${inserted.length} ગુણ (${inserted.filter((g) => g.status === 'pending').length} pending), ${praise} praise`)
-  if (me) console.log(`${inserted.filter((g) => g.subjectId === me.id).length} ગુણ are about @${me.username}`)
+  // A handful of guns, each about one person, written by another, with a few praises.
+  let gunCount = 0
+  let praiseCount = 0
+  for (const [i, subject] of users.entries()) {
+    if (rand() < 0.2) continue // not everyone has one
+    const authors = users.filter((_, j) => j !== i)
+    const author = pick(authors)
+    const gunRef = db().collection('guns').doc()
+    const createdAtGun = now()
+    const praisers = authors.filter((u) => u.uid !== author.uid && rand() < 0.5)
+
+    const gun: GunDoc = {
+      id: gunRef.id,
+      authorId: author.uid,
+      subjectId: subject.uid,
+      body: pick(STORIES).replace('{s}', subject.displayName),
+      kshetra: subject.kshetra,
+      status: 'approved',
+      praiseCount: praisers.length,
+      aiAssisted: false,
+      createdAt: createdAtGun,
+      approvedAt: createdAtGun,
+      reviewedBy: null,
+      rejectReason: null,
+    }
+    await gunRef.set(gun)
+    for (const p of praisers) {
+      const praise: GunPraiseDoc = { createdAt: now() }
+      await gunRef.collection('praises').doc(p.uid).set(praise)
+    }
+    gunCount++
+    praiseCount += praisers.length
+  }
+  console.log(`Wrote ${gunCount} guns with ${praiseCount} praises`)
 }
 
 async function main() {
-  try {
-    if (process.argv.includes('--remove')) console.log(`Removed ${await remove()} demo people and everything they made`)
-    else await add()
-  } finally {
-    await pool.end()
+  if (process.argv.includes('--remove')) {
+    console.log(`Removed ${await remove()} demo people and everything they made`)
+  } else {
+    await add()
   }
 }
 main()

@@ -26,7 +26,7 @@ export default async function ProfilePage({
   if (!profile) notFound()
 
   const tab = rawTab === 'written' ? 'written' : 'received'
-  const isMe = profile.id === me.id
+  const isMe = profile.id === me.uid
   const [guns, counts, config] = await Promise.all([
     getProfileGuns(toActor(me), profile.id, tab),
     getProfileCounts(profile.id),

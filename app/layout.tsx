@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Noto_Sans_Gujarati, PT_Sans, Roboto } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
-import { ClerkProvider } from '@clerk/nextjs'
 import { Toaster } from 'sonner'
 import { RouteProvider } from '@/providers/router-provider'
 import './globals.css'
@@ -54,37 +53,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <ClerkProvider
-      signInUrl="/sign-in"
-      signUpUrl="/sign-in"
-      signInFallbackRedirectUrl="/"
-      signUpFallbackRedirectUrl="/onboarding"
-      localization={{
-        signIn: { start: { title: 'Sign in to Aahanik', subtitle: 'Use your Google account to continue' } },
-        signUp: { start: { title: 'Join Aahanik', subtitle: 'Use your Google account to continue' } },
-      }}
-      appearance={{
-        variables: {
-          colorPrimary: '#b91c1c',
-          colorForeground: '#1c1c1e',
-          colorMutedForeground: '#636366',
-          colorBackground: '#ffffff',
-          borderRadius: '0.875rem',
-          fontFamily: 'var(--font-roboto), var(--font-gujarati), system-ui, sans-serif',
-        },
-        elements: {
-          cardBox: 'shadow-none border border-hairline',
-          headerTitle: 'font-display text-heading',
-        },
-      }}
-    >
-      <html lang="en" className={`${ptSans.variable} ${roboto.variable} ${gujarati.variable}`}>
-        <body className="font-sans antialiased">
-          <RouteProvider>{children}</RouteProvider>
-          <Toaster position="top-center" toastOptions={{ className: 'font-sans text-body' }} />
-          {process.env.NODE_ENV === 'production' && <Analytics />}
-        </body>
-      </html>
-    </ClerkProvider>
+    <html lang="en" className={`${ptSans.variable} ${roboto.variable} ${gujarati.variable}`}>
+      <body className="font-sans antialiased">
+        <RouteProvider>{children}</RouteProvider>
+        <Toaster position="top-center" toastOptions={{ className: 'font-sans text-body' }} />
+        {process.env.NODE_ENV === 'production' && <Analytics />}
+      </body>
+    </html>
   )
 }

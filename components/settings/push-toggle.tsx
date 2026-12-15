@@ -2,15 +2,10 @@
 
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { getToken, deleteToken } from 'firebase/messaging'
 import { Toggle } from '@/components/base/toggle/toggle'
+import { getMessagingInstance } from '@/lib/firebase'
 import { subscribePushAction, unsubscribePushAction } from '@/app/actions/push'
-
-function urlBase64ToUint8Array(base64: string): Uint8Array {
-  const padding = '='.repeat((4 - (base64.length % 4)) % 4)
-  const base64Safe = (base64 + padding).replace(/-/g, '+').replace(/_/g, '/')
-  const raw = atob(base64Safe)
-  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)))
-}
 
 export function PushToggle() {
   const [supported, setSupported] = useState(false)
@@ -18,42 +13,37 @@ export function PushToggle() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return
-    setSupported(true)
-    navigator.serviceWorker.register('/sw.js').then(async (reg) => {
-      const sub = await reg.pushManager.getSubscription()
-      setEnabled(!!sub)
-    })
+    getMessagingInstance().then((m) => setSupported(!!m))
+    setEnabled(Notification.permission === 'granted')
   }, [])
 
   if (!supported) return null
 
   const toggle = async (on: boolean) => {
-    const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
+    const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY
     if (on && !vapidKey) {
       toast.error('Notifications aren’t set up yet')
       return
     }
     setBusy(true)
     try {
-      const reg = await navigator.serviceWorker.ready
+      const messaging = await getMessagingInstance()
+      if (!messaging) return
       if (on) {
         if (Notification.permission === 'default') await Notification.requestPermission()
         if (Notification.permission !== 'granted') {
           toast.error('Notifications were blocked')
           return
         }
-        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidKey!) })
-        const json = sub.toJSON()
-        const res = await subscribePushAction({ endpoint: json.endpoint!, keys: { p256dh: json.keys!.p256dh, auth: json.keys!.auth } })
+        const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js')
+        const token = await getToken(messaging, { vapidKey, serviceWorkerRegistration: reg })
+        const res = await subscribePushAction(token)
         if (!res.ok) throw new Error(res.error)
         setEnabled(true)
       } else {
-        const sub = await reg.pushManager.getSubscription()
-        if (sub) {
-          await unsubscribePushAction(sub.endpoint)
-          await sub.unsubscribe()
-        }
+        const token = await getToken(messaging, { vapidKey })
+        await deleteToken(messaging)
+        await unsubscribePushAction(token)
         setEnabled(false)
       }
     } catch {

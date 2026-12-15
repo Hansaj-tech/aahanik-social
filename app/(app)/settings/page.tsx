@@ -1,5 +1,4 @@
-import { SignOutButton } from '@clerk/nextjs'
-import { LogOut } from '@/components/icons'
+import { SignOutButton } from '@/components/auth/sign-out-button'
 import { BackLink } from '@/components/back-link'
 import { requireUserPage, toActor } from '@/lib/dal/session'
 import { ProfileForm } from '@/components/profile-form'
@@ -35,12 +34,7 @@ export default async function SettingsPage() {
         <RemindersManager tasks={tasks.map((t) => ({ id: t.id, name: t.name }))} prefs={prefs} />
         <section className="rounded-[24px] bg-white p-2 shadow-card">
           <h2 className="sr-only">Account</h2>
-          <SignOutButton redirectUrl="/sign-in">
-            <button className="flex h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-body font-medium text-ink transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98] active:bg-surface">
-              <LogOut className="h-[18px] w-[18px]" />
-              Sign out
-            </button>
-          </SignOutButton>
+          <SignOutButton />
         </section>
       </div>
     </>

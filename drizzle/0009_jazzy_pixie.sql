@@ -1,1 +1,0 @@
-ALTER TABLE "users" ADD COLUMN "saw_first_time_guide" boolean DEFAULT false NOT NULL;
