@@ -33,6 +33,11 @@ export async function createAnnouncement(actor: Actor, message: string, kshetra:
   await db.insert(announcements).values({ message, kshetra, createdBy: actor.id })
 }
 
+export async function updateAnnouncement(actor: Actor, id: string, message: string, kshetra: string | null) {
+  if (!isAppAdmin(actor)) throw new Error('Not authorized')
+  await db.update(announcements).set({ message, kshetra }).where(eq(announcements.id, id))
+}
+
 export async function deleteAnnouncement(actor: Actor, id: string) {
   if (!isAppAdmin(actor)) throw new Error('Not authorized')
   await db.delete(announcements).where(eq(announcements.id, id))

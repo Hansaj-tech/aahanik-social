@@ -31,6 +31,7 @@ export {
   CaretRightIcon as ChevronRight,
   CheckIcon as Check,
   CrownIcon as Crown,
+  DownloadSimpleIcon as Download,
   ExportIcon as Share,
   EyeIcon as Eye,
   EyeSlashIcon as EyeOff,

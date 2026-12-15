@@ -7,6 +7,9 @@ import { ProgressRing } from '@/components/progress-ring'
 import { SectionCard } from '@/components/home/section-card'
 import { TaskButton, type TaskData } from '@/components/home/task-button'
 import { Celebration, shouldCelebrate } from '@/components/home/celebration'
+import { GuruBanner } from '@/components/home/guru-banner'
+import { LogsNotice } from '@/components/home/logs-notice'
+import { FirstTimeGuide } from '@/components/home/first-time-guide'
 import { ticksSettledAction, toggleActivityAction } from '@/app/actions/tracker'
 import { WeekStrip, type WeekDay } from '@/components/home/week-strip'
 import { encouragement } from '@/lib/encouragement'
@@ -20,13 +23,19 @@ type Day = 'today' | 'previous'
 interface Props {
   initial: TrackerState
   config: AppConfigData
+  /** The current quote/motivation line, pre-resolved server-side (stable across hydration). */
+  quote: string | null
+  /** Show the one-time notice that a Kshetra admin can see this member's daily logs. */
+  showLogsNotice: boolean
+  /** Show the one-time explainer for Rajipo, streak, and the gold seal. */
+  showFirstTimeGuide: boolean
 }
 
 const groupOf = (g: string): ActivityGroup => ((ACTIVITY_GROUPS as readonly string[]).includes(g) ? (g as ActivityGroup) : 'other')
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', o)
 
 
-export function TodayView({ initial, config }: Props) {
+export function TodayView({ initial, config, quote, showLogsNotice, showFirstTimeGuide }: Props) {
   const [day, setDay] = useState<Day>('today')
   const [doneBy, setDoneBy] = useState(() => ({ today: new Set(initial.done), previous: new Set(initial.previous.done) }))
   const [pointsBy, setPointsBy] = useState({ today: initial.todayPoints, previous: initial.previous.points })
@@ -145,6 +154,9 @@ export function TodayView({ initial, config }: Props) {
   return (
     <div className="pb-6">
       <section className="px-4 pb-5 pt-4">
+        {showFirstTimeGuide && <FirstTimeGuide />}
+        {showLogsNotice && <LogsNotice />}
+        <GuruBanner images={config.guruImages ?? []} quote={quote} />
         {/* The main card: one metric. Total Rajipo in the ring; the ring fills with Aahanik, marigold with bonus. */}
         <section
           aria-label={day === 'today' ? 'Today’s Rajipo' : `Rajipo on ${fmt(dayDate, { weekday: 'long' })}`}

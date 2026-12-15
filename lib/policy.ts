@@ -71,7 +71,7 @@ export function isValidTimeZone(tz: string): boolean {
 
 /**
  * The day a user is filling in: their local date, except before DAY_START_HOUR
- * (6 AM) it is still the previous day. Computed on the server from the user's
+ * (3 AM) it is still the previous day. Computed on the server from the user's
  * saved timezone, so clients never choose the date.
  */
 export function activeDateFor(tz: string, now: Date = new Date()): string {

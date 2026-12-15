@@ -2,21 +2,56 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Trash } from '@/components/icons'
+import { Pencil, Trash } from '@/components/icons'
 import { toast } from 'sonner'
 import { Select } from '@/components/base/select/select'
 import { TextArea } from '@/components/base/textarea/textarea'
 import { Button } from '@/components/base/buttons/button'
-import { createAnnouncementAction, deleteAnnouncementAction } from '@/app/actions/admin'
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import { createAnnouncementAction, deleteAnnouncementAction, updateAnnouncementAction } from '@/app/actions/admin'
 import { KSHETRAS, type Kshetra } from '@/lib/constants'
 import type { Announcement } from '@/lib/dal/announcements'
 
 const ALL_USERS = 'all'
 
+function EditRow({ a, onDone, onCancel }: { a: Announcement; onDone: () => void; onCancel: () => void }) {
+  const [message, setMessage] = useState(a.message)
+  const [kshetra, setKshetra] = useState(a.kshetra ?? ALL_USERS)
+  const [pending, start] = useTransition()
+
+  const save = () =>
+    start(async () => {
+      const res = await updateAnnouncementAction({ id: a.id, message, kshetra: kshetra === ALL_USERS ? null : (kshetra as Kshetra) })
+      if (res.ok) {
+        toast.success('Announcement updated')
+        onDone()
+      } else toast.error(res.error)
+    })
+
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-border p-3">
+      <TextArea value={message} onChange={(v) => setMessage(v)} rows={3} maxLength={500} />
+      <Select value={kshetra} onChange={(key) => setKshetra(String(key))} items={[{ id: ALL_USERS, label: 'All users' }, ...KSHETRAS.map((k) => ({ id: k, label: `${k} only` }))]}>
+        {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+      </Select>
+      <div className="flex justify-end gap-2">
+        <Button color="secondary" size="sm" onPress={onCancel} isDisabled={pending}>
+          Cancel
+        </Button>
+        <Button size="sm" onPress={save} isDisabled={pending || !message.trim()}>
+          {pending ? 'Saving…' : 'Save'}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export function NotificationComposer({ announcements }: { announcements: Announcement[] }) {
   const router = useRouter()
   const [message, setMessage] = useState('')
   const [kshetra, setKshetra] = useState(ALL_USERS)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [confirmingId, setConfirmingId] = useState<string | null>(null)
   const [pending, start] = useTransition()
 
   const send = () =>
@@ -36,6 +71,7 @@ export function NotificationComposer({ announcements }: { announcements: Announc
   const remove = (id: string) =>
     start(async () => {
       const res = await deleteAnnouncementAction(id)
+      setConfirmingId(null)
       if (res.ok) {
         toast.success('Announcement removed')
         router.refresh()
@@ -68,18 +104,33 @@ export function NotificationComposer({ announcements }: { announcements: Announc
           {announcements.length === 0 ? (
             <p className="text-caption text-muted-foreground">No announcements yet.</p>
           ) : (
-            announcements.map((a) => (
-              <div key={a.id} className="flex items-start justify-between gap-3 rounded-2xl border border-border p-3">
-                <div>
-                  <p className="whitespace-pre-wrap text-body text-foreground">{a.message}</p>
-                  <p className="mt-1 text-caption text-muted-foreground">{a.kshetra ? `Targeted: ${a.kshetra}` : 'All users'}</p>
+            announcements.map((a) =>
+              editingId === a.id ? (
+                <EditRow key={a.id} a={a} onDone={() => (setEditingId(null), router.refresh())} onCancel={() => setEditingId(null)} />
+              ) : (
+                <div key={a.id} className="flex items-start justify-between gap-3 rounded-2xl border border-border p-3">
+                  <div>
+                    <p className="whitespace-pre-wrap text-body text-foreground">{a.message}</p>
+                    <p className="mt-1 text-caption text-muted-foreground">{a.kshetra ? `Targeted: ${a.kshetra}` : 'All users'}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    <Button color="tertiary" size="sm" onPress={() => setEditingId(a.id)} isDisabled={pending} aria-label="Edit" iconLeading={Pencil} />
+                    <Button color="tertiary-destructive" size="sm" onPress={() => setConfirmingId(a.id)} isDisabled={pending} aria-label="Delete" iconLeading={Trash} />
+                  </div>
                 </div>
-                <Button color="tertiary-destructive" size="sm" onPress={() => remove(a.id)} isDisabled={pending} aria-label="Delete" iconLeading={Trash} />
-              </div>
-            ))
+              ),
+            )
           )}
         </div>
       </div>
+      <ConfirmDialog
+        isOpen={confirmingId !== null}
+        title="Delete this announcement?"
+        body="It will no longer be shown to anyone. This can't be undone."
+        pending={pending}
+        onConfirm={() => confirmingId && remove(confirmingId)}
+        onCancel={() => setConfirmingId(null)}
+      />
     </section>
   )
 }

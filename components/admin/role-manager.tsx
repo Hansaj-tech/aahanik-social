@@ -1,15 +1,19 @@
 'use client'
 
 import { chip } from '@/components/segmented'
-import { useState, useTransition } from 'react'
+import { useEffect, useId, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { Input } from '@/components/base/input/input'
+import { InputBase, TextField } from '@/components/base/input/input'
 import { Button } from '@/components/base/buttons/button'
 import { Badge } from '@/components/base/badges/badges'
 import { Select } from '@/components/base/select/select'
+import { Search, X } from '@/components/icons'
+import { UserAvatar } from '@/components/user-avatar'
 import { setRoleAction } from '@/app/actions/admin'
+import { searchUsersAction } from '@/app/actions/guns'
 import { KSHETRAS, type Kshetra } from '@/lib/constants'
+import type { PublicUser } from '@/lib/dal/users'
 
 type Role = 'member' | 'kshetra_admin' | 'admin'
 interface Staff {
@@ -23,17 +27,36 @@ const ROLE_LABEL: Record<Role, string> = { member: 'Member', kshetra_admin: 'Ksh
 
 export function RoleManager({ staff }: { staff: Staff[] }) {
   const router = useRouter()
-  const [username, setUsername] = useState('')
+  const listId = useId()
+  const [person, setPerson] = useState<PublicUser | null>(null)
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<PublicUser[]>([])
+  const [searched, setSearched] = useState(false)
   const [role, setRole] = useState<Role>('kshetra_admin')
   const [ks, setKs] = useState<Kshetra[]>([])
   const [pending, start] = useTransition()
 
-  const save = (u = username, r = role, k = ks) =>
+  useEffect(() => {
+    if (person || query.trim().length < 1) {
+      setResults([])
+      setSearched(false)
+      return
+    }
+    const t = setTimeout(async () => {
+      const res = await searchUsersAction(query)
+      if (res.ok) setResults(res.data)
+      setSearched(true)
+    }, 250)
+    return () => clearTimeout(t)
+  }, [query, person])
+
+  const save = (u: string, r: Role, k: Kshetra[]) =>
     start(async () => {
-      const res = await setRoleAction({ username: u.replace(/^@/, ''), role: r, adminKshetras: k })
+      const res = await setRoleAction({ username: u, role: r, adminKshetras: k })
       if (res.ok) {
         toast.success('Role updated')
-        setUsername('')
+        setPerson(null)
+        setQuery('')
         setKs([])
         router.refresh()
       } else toast.error(res.error)
@@ -47,7 +70,69 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
       </header>
       <div className="px-6 py-6 flex flex-col gap-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
-          <Input label="Username" value={username} onChange={(v) => setUsername(v.toLowerCase())} placeholder="@username" />
+          {person ? (
+            <div className="flex items-center gap-3 rounded-xl border border-border px-3 py-2">
+              <UserAvatar name={person.displayName} src={person.avatarUrl} className="h-8 w-8" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium leading-tight">{person.displayName}</p>
+                <p className="truncate text-caption text-muted-foreground">@{person.username}</p>
+              </div>
+              <Button color="tertiary" size="sm" onPress={() => setPerson(null)}>
+                Change</Button>
+            </div>
+          ) : (
+            <div className="relative">
+              <TextField aria-label="Search a member" value={query} onChange={setQuery} size="md">
+                <InputBase
+                  icon={Search}
+                  placeholder="Name or @username"
+                  inputClassName="pr-10"
+                  role="combobox"
+                  aria-expanded={results.length > 0}
+                  aria-controls={listId}
+                  autoComplete="off"
+                />
+              </TextField>
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+              {(results.length > 0 || (searched && query)) && (
+                <ul id={listId} role="listbox" className="absolute z-10 mt-2 w-full overflow-hidden rounded-2xl border border-hairline bg-white shadow-[0_12px_32px_-12px_rgba(28,28,30,0.35)]">
+                  {results.length === 0 ? (
+                    <li className="px-4 py-3 text-body text-muted-foreground">No one matches “{query}”.</li>
+                  ) : (
+                    results.map((u) => (
+                      <li key={u.id} role="option" aria-selected={false}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPerson(u)
+                            setQuery('')
+                          }}
+                          className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted"
+                        >
+                          <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-9 w-9" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">{u.displayName}</span>
+                            <span className="block truncate text-caption text-muted-foreground">
+                              @{u.username}, {u.kshetra}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              )}
+            </div>
+          )}
           <Select
             label="Role"
             value={role}
@@ -78,7 +163,7 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
             })}
           </div>
         )}
-        <Button onPress={() => save()} isDisabled={pending || !username} className="self-end">
+        <Button onPress={() => person && save(person.username, role, ks)} isDisabled={pending || !person} className="self-end">
           Save role</Button>
 
         <div className="flex flex-col gap-2 border-t border-border pt-4">

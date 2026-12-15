@@ -40,11 +40,11 @@ describe('gun visibility', () => {
   })
 })
 
-describe('active day (6 AM cutoff)', () => {
-  it('is still yesterday before 6 AM local time', () => {
-    // 2026-12-14 00:30 UTC = 06:00 IST, 05:59 IST is 00:29 UTC
-    expect(activeDateFor('Asia/Kolkata', new Date('2026-12-14T00:29:00Z'))).toBe('2026-12-13')
-    expect(activeDateFor('Asia/Kolkata', new Date('2026-12-14T00:30:00Z'))).toBe('2026-12-14')
+describe('active day (3 AM cutoff)', () => {
+  it('is still yesterday before 3 AM local time', () => {
+    // 2026-12-13 21:30 UTC = 03:00 IST on the 14th, 02:59 IST is 21:29 UTC the day before
+    expect(activeDateFor('Asia/Kolkata', new Date('2026-12-13T21:29:00Z'))).toBe('2026-12-13')
+    expect(activeDateFor('Asia/Kolkata', new Date('2026-12-13T21:30:00Z'))).toBe('2026-12-14')
   })
   it('follows the user’s timezone', () => {
     const t = new Date('2026-12-14T03:00:00Z')

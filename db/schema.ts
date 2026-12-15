@@ -31,6 +31,8 @@ export const users = pgTable(
     avatarUrl: text('avatar_url'),
     bio: text('bio'),
     kshetra: text('kshetra').notNull(),
+    /** Null until the first change. Rate-limits moving your whole score to another leaderboard. */
+    kshetraChangedAt: timestamp('kshetra_changed_at', { withTimezone: true }),
     role: roleEnum('role').notNull().default('member'),
     adminKshetras: text('admin_kshetras').array().notNull().default(sql`'{}'::text[]`),
     // Public
@@ -40,8 +42,12 @@ export const users = pgTable(
     longestStreak: integer('longest_streak').notNull().default(0),
     /** Last day on which at least one main task was ticked. */
     lastSubmittedDate: date('last_submitted_date'),
-    /** IANA timezone, used to work out the active day (6 AM cutoff) on the server. */
+    /** IANA timezone, used to work out the active day (3 AM cutoff) on the server. */
     timezone: text('timezone').notNull().default('Asia/Kolkata'),
+    /** Has this member dismissed the notice that their Kshetra admin can see their daily logs? */
+    sawLogsNotice: boolean('saw_logs_notice').notNull().default(false),
+    /** Has this member dismissed the explainer for Rajipo, streak, and the gold seal? */
+    sawFirstTimeGuide: boolean('saw_first_time_guide').notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [
@@ -98,6 +104,25 @@ export const activityLogs = pgTable(
     index('activity_logs_user_activity_idx').on(t.userId, t.activityId),
     index('activity_logs_date_idx').on(t.date),
   ],
+)
+
+/**
+ * One row per day a user had every (then-current) main task done. Written
+ * once, at tick time, using that day's main-task list — so it's a historical
+ * fact that a later admin change to the main task list can't retroactively
+ * add or remove. No points of its own; the leaderboard ranks by this count
+ * before raw Rajipo, so a perfect-day streak can't be outranked by bonus tasks.
+ */
+export const perfectDays = pgTable(
+  'perfect_days',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    date: date('date').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.date] }), index('perfect_days_user_idx').on(t.userId)],
 )
 
 export type AppConfigData = {
@@ -160,6 +185,59 @@ export const gunPraises = pgTable(
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.gunId, t.userId] }), index('gun_praises_user_idx').on(t.userId)],
+)
+
+/** One row per browser the user has granted push permission on. */
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    endpoint: text('endpoint').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('push_subscriptions_user_idx').on(t.userId)],
+)
+
+/** Per-task reminder, mirroring the Firebase app's ReminderPref. Empty daysOfWeek means every day. */
+export const reminderPrefs = pgTable(
+  'reminder_prefs',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    activityId: text('activity_id')
+      .notNull()
+      .references(() => activities.id, { onDelete: 'cascade' }),
+    enabled: boolean('enabled').notNull().default(false),
+    time: text('time').notNull().default('06:00'),
+    daysOfWeek: integer('days_of_week').array().notNull().default(sql`'{}'::int[]`),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.activityId] }),
+    check('reminder_time_format', sql`${t.time} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+  ],
+)
+
+/** Audit trail for admin actions that change another user's role, app config, or task points. */
+export const adminActions = pgTable(
+  'admin_actions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    actorId: uuid('actor_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    action: text('action').notNull(),
+    /** Free-form label for what changed: a username, activity id, or 'main' for app config. */
+    targetId: text('target_id'),
+    before: jsonb('before'),
+    after: jsonb('after'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('admin_actions_created_idx').on(t.createdAt)],
 )
 
 export const announcements = pgTable('announcements', {

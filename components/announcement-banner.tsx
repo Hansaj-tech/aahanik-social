@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { X, NoticeIcon } from '@/components/icons'
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/base/buttons/button";
 import type { Announcement } from "@/lib/dal/announcements";
 
 const DISMISSED_KEY = "dismissed-announcements";
+
+// useLayoutEffect warns when it runs during server rendering; this component
+// only ever mounts on the client, but falls back to useEffect all the same.
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 function getDismissed(): string[] {
   try {
@@ -21,14 +25,17 @@ export function AnnouncementBanner({
 }: {
   announcements: Announcement[];
 }) {
-  const [dismissed, setDismissed] = useState<string[] | null>(null);
+  // Render every announcement on the first paint (server and client agree: no
+  // dismissal is known yet), then correct for real dismissals in a layout
+  // effect — before the browser paints, so nothing visibly jumps.
+  const [dismissed, setDismissed] = useState<string[]>([]);
   const [closing, setClosing] = useState<string | null>(null);
 
-  useEffect(() => {
-    setDismissed(getDismissed());
+  useIsomorphicLayoutEffect(() => {
+    const saved = getDismissed();
+    if (saved.length) setDismissed(saved);
   }, []);
 
-  if (dismissed === null) return null;
   const visible = announcements.filter((a) => !dismissed.includes(a.id));
 
   const dismiss = (id: string) => {

@@ -1,0 +1,78 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { and, eq, gte, lte } from 'drizzle-orm'
+import { db, schema } from '@/db'
+import { addDays, displayStreak } from '@/lib/policy'
+import { sendPush } from '@/lib/push'
+
+const { users, activityLogs } = schema
+
+// Vercel Cron: every Monday, 09:00 UTC — see vercel.json.
+// Recaps the Monday-Sunday week that just ended, personalized per user.
+// Skipped on the 1st of the month: that's the one day this can land on the
+// same run as the monthly-report cron (day-of-month 1 can fall on a Monday),
+// which would otherwise double-push. Any other Monday is at least a few days
+// clear of the 1st, which is just normal weekly cadence, not a pile-up.
+export async function GET(request: NextRequest) {
+  const authHeader = request.headers.get('authorization') ?? ''
+  if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  try {
+    const today = new Date()
+    if (today.getUTCDate() === 1) {
+      return NextResponse.json({ success: true, sent: 0, skipped: 'same-day-as-monthly-report' })
+    }
+
+    const dateKey = (d: Date) => d.toISOString().slice(0, 10)
+    const weekEnd = addDays(dateKey(today), -1) // yesterday — Sunday, since this runs Mondays
+    const weekStart = addDays(weekEnd, -6) // Monday
+    const priorWeekEnd = addDays(weekStart, -1)
+    const priorWeekStart = addDays(priorWeekEnd, -6)
+
+    const rows = await db
+      .select({ userId: activityLogs.userId, date: activityLogs.date, points: activityLogs.points })
+      .from(activityLogs)
+      .where(and(gte(activityLogs.date, priorWeekStart), lte(activityLogs.date, weekEnd)))
+
+    const thisWeekByUser = new Map<string, number>()
+    const priorWeekByUser = new Map<string, number>()
+    for (const r of rows) {
+      const bucket = r.date >= weekStart ? thisWeekByUser : priorWeekByUser
+      bucket.set(r.userId, (bucket.get(r.userId) ?? 0) + r.points)
+    }
+
+    const activeUserIds = [...thisWeekByUser.keys()]
+    if (activeUserIds.length === 0) return NextResponse.json({ success: true, sent: 0 })
+
+    const userRows = await db.select({ id: users.id, streak: users.streak, lastSubmittedDate: users.lastSubmittedDate }).from(users)
+    let sent = 0
+    for (const u of userRows) {
+      const thisWeek = thisWeekByUser.get(u.id) ?? 0
+      if (thisWeek === 0) continue // nothing done — skip rather than nag
+      const priorWeek = priorWeekByUser.get(u.id) ?? 0
+      const streak = displayStreak(u.streak, u.lastSubmittedDate)
+      const { sent: n } = await sendPush(u.id, { title: 'Your week in review', body: recapBody(thisWeek, priorWeek, streak), url: '/' })
+      sent += n
+    }
+
+    return NextResponse.json({ success: true, sent })
+  } catch (err) {
+    console.error('weekly-recap cron error:', err)
+    return NextResponse.json({ error: 'Internal error' }, { status: 500 })
+  }
+}
+
+// Mirrors the two copy variants from the Firebase app: an "up" (or
+// steady/first-week) framing with streak + comparison, and a gentler
+// no-comparison framing when the week fell short of the one before it.
+function recapBody(thisWeek: number, priorWeek: number, streak: number): string {
+  const line1 = `${thisWeek} Rajipo earned this week`
+  if (priorWeek > 0 && thisWeek < priorWeek) {
+    return `${line1}\nKeep going — every practice counts`
+  }
+  const streakPart = streak >= 2 ? `${streak}-day streak` : null
+  const comparePart = priorWeek > 0 ? `up from ${priorWeek} last week` : null
+  const tail = [streakPart, comparePart].filter(Boolean).join('  •  ')
+  return tail ? `${line1}\n${tail}` : line1
+}

@@ -10,6 +10,8 @@ export interface LeaderRow {
   avatarUrl: string | null
   points: number
   tasks: number
+  /** 100%-days (every main task done), for the same period as `points`. Ranked before points. */
+  perfectDays: number
   streak: number
   isMe: boolean
 }
@@ -37,6 +39,8 @@ export async function getLeaderboard(actor: Actor, kshetra: string, monthStart: 
     monthly: number
     tasks_all: number
     tasks_month: number
+    perfect_all: number
+    perfect_month: number
     streak: number
     last_submitted_date: string | null
   }>(sql`
@@ -44,29 +48,50 @@ export async function getLeaderboard(actor: Actor, kshetra: string, monthStart: 
            u.streak, u.last_submitted_date::text,
            coalesce(m.points, 0)::int as monthly,
            coalesce(m.tasks, 0)::int as tasks_month,
-           coalesce(a.tasks, 0)::int as tasks_all
+           coalesce(a.tasks, 0)::int as tasks_all,
+           coalesce(pm.days, 0)::int as perfect_month,
+           coalesce(pa.days, 0)::int as perfect_all
     from users u
     left join (
       select user_id, sum(points) as points, count(*) as tasks
       from activity_logs where date >= ${monthStart}::date group by user_id
     ) m on m.user_id = u.id
     left join (select user_id, count(*) as tasks from activity_logs group by user_id) a on a.user_id = u.id
+    left join (
+      select user_id, count(*) as days from perfect_days where date >= ${monthStart}::date group by user_id
+    ) pm on pm.user_id = u.id
+    left join (select user_id, count(*) as days from perfect_days group by user_id) pa on pa.user_id = u.id
     where u.kshetra = ${target}
   `)
   const rows = result.rows
 
   const rank = (key: 'monthly' | 'lifetime') => {
-    const sorted = [...rows].sort((a, b) => b[key] - a[key] || a.display_name.localeCompare(b.display_name))
-    const mapped: LeaderRow[] = sorted.map((r, i) => ({
-      rank: i + 1,
-      username: r.username,
-      displayName: r.display_name,
-      avatarUrl: r.avatar_url,
-      points: r[key],
-      tasks: key === 'monthly' ? r.tasks_month : r.tasks_all,
-      streak: displayStreak(r.streak, r.last_submitted_date),
-      isMe: r.id === actor.id,
-    }))
+    const perfectKey = key === 'monthly' ? 'perfect_month' : 'perfect_all'
+    // Perfect-days count decides rank before raw points — a perfect-day streak
+    // can't be outranked by someone who skipped a main task but did lots of
+    // bonus tasks. Alphabetical order only breaks display order among ties
+    // that remain, never the rank *number* shown.
+    const sorted = [...rows].sort(
+      (a, b) => b[perfectKey] - a[perfectKey] || b[key] - a[key] || a.display_name.localeCompare(b.display_name),
+    )
+    let currentRank = 0
+    let prevTieKey: string | null = null
+    const mapped: LeaderRow[] = sorted.map((r, i) => {
+      const tieKey = `${r[perfectKey]}:${r[key]}`
+      if (prevTieKey === null || tieKey !== prevTieKey) currentRank = i + 1
+      prevTieKey = tieKey
+      return {
+        rank: currentRank,
+        username: r.username,
+        displayName: r.display_name,
+        avatarUrl: r.avatar_url,
+        points: r[key],
+        tasks: key === 'monthly' ? r.tasks_month : r.tasks_all,
+        perfectDays: r[perfectKey],
+        streak: displayStreak(r.streak, r.last_submitted_date),
+        isMe: r.id === actor.id,
+      }
+    })
     const me = mapped.find((r) => r.isMe) ?? null
     return { top: mapped.slice(0, TOP), me: me && me.rank > TOP ? me : null }
   }

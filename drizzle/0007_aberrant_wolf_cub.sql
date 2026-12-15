@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "saw_logs_notice" boolean DEFAULT false NOT NULL;

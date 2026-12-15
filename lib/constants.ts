@@ -56,7 +56,7 @@ export const BADGE_TIERS = [
 ] as const
 
 /** Before this local hour, you are still filling in yesterday's Aahanik. */
-export const DAY_START_HOUR = 6
+export const DAY_START_HOUR = 3
 
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/
 export const GUN_MIN = 10

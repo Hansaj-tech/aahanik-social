@@ -1,0 +1,16 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/monthly-report",
+      "schedule": "0 9 1 * *"
+    },
+    {
+      "path": "/api/cron/weekly-recap",
+      "schedule": "0 9 * * 1"
+    },
+    {
+      "path": "/api/cron/reminders",
+      "schedule": "*/15 * * * *"
+    }
+  ]
+}

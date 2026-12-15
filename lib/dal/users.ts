@@ -2,6 +2,7 @@ import 'server-only'
 import { and, eq, ilike, isNull, ne, or, sql } from 'drizzle-orm'
 import { db, schema } from '@/db'
 import { escapeLike, isAppAdmin, displayStreak, type Actor, type Role } from '@/lib/policy'
+import { logAction } from '@/lib/dal/audit'
 
 const { users, legacyUsers, activityLogs, activities } = schema
 
@@ -137,16 +138,41 @@ export async function createUserFromOnboarding(input: OnboardingInput): Promise<
   }
 }
 
+// Changing Kshetra moves your whole lifetime score to another leaderboard
+// (history isn't re-attributed per entry), so it's rate-limited.
+const KSHETRA_CHANGE_COOLDOWN_DAYS = 30
+
 export async function updateProfile(
   actor: Actor,
   input: { displayName: string; bio: string | null; kshetra: string; username: string },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    await db
-      .update(users)
-      .set({ displayName: input.displayName, bio: input.bio, kshetra: input.kshetra, username: input.username })
-      .where(eq(users.id, actor.id))
-    return { ok: true }
+    return await db.transaction(async (tx) => {
+      const [current] = await tx
+        .select({ kshetra: users.kshetra, kshetraChangedAt: users.kshetraChangedAt })
+        .from(users)
+        .where(eq(users.id, actor.id))
+        .for('update')
+      const changingKshetra = !!current && current.kshetra !== input.kshetra
+      if (changingKshetra && current.kshetraChangedAt) {
+        const daysSince = (Date.now() - current.kshetraChangedAt.getTime()) / 86_400_000
+        if (daysSince < KSHETRA_CHANGE_COOLDOWN_DAYS) {
+          const daysLeft = Math.ceil(KSHETRA_CHANGE_COOLDOWN_DAYS - daysSince)
+          return { ok: false as const, error: `You can change Kshetra again in ${daysLeft} day${daysLeft === 1 ? '' : 's'}` }
+        }
+      }
+      await tx
+        .update(users)
+        .set({
+          displayName: input.displayName,
+          bio: input.bio,
+          kshetra: input.kshetra,
+          username: input.username,
+          ...(changingKshetra ? { kshetraChangedAt: sql`now()` } : {}),
+        })
+        .where(eq(users.id, actor.id))
+      return { ok: true as const }
+    })
   } catch (e) {
     const msg = String((e as { cause?: { message?: string } }).cause?.message ?? (e as Error).message)
     if (msg.includes('users_username_unique')) return { ok: false, error: 'That username is taken' }
@@ -200,12 +226,20 @@ export async function setRole(
   adminKshetras: string[],
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!isAppAdmin(actor)) return { ok: false, error: 'Not authorized' }
-  const [target] = await db.select({ id: users.id }).from(users).where(eq(users.username, username)).limit(1)
+  const [target] = await db.select({ id: users.id, role: users.role, adminKshetras: users.adminKshetras }).from(users).where(eq(users.username, username)).limit(1)
   if (!target) return { ok: false, error: 'No user with that username' }
   if (target.id === actor.id && role !== 'admin') return { ok: false, error: "You can't remove your own admin role" }
-  await db
-    .update(users)
-    .set({ role, adminKshetras: role === 'kshetra_admin' ? adminKshetras : [] })
-    .where(eq(users.id, target.id))
+  const nextKshetras = role === 'kshetra_admin' ? adminKshetras : []
+  await db.transaction(async (tx) => {
+    await tx.update(users).set({ role, adminKshetras: nextKshetras }).where(eq(users.id, target.id))
+    await logAction(
+      tx,
+      actor,
+      'set_role',
+      username,
+      { role: target.role, adminKshetras: target.adminKshetras },
+      { role, adminKshetras: nextKshetras },
+    )
+  })
   return { ok: true }
 }

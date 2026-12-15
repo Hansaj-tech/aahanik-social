@@ -3,6 +3,7 @@ import { eq, sql } from 'drizzle-orm'
 import { db, schema, type AppConfigData } from '@/db'
 import { isAppAdmin, type Actor } from '@/lib/policy'
 import { DEFAULT_ACHIEVEMENT_STAGES } from '@/lib/constants'
+import { logAction } from '@/lib/dal/audit'
 
 const { appConfig, activities } = schema
 
@@ -14,10 +15,14 @@ export async function getConfig(): Promise<AppConfigData> {
 
 export async function saveConfig(actor: Actor, data: AppConfigData): Promise<void> {
   if (!isAppAdmin(actor)) throw new Error('Not authorized')
-  await db
-    .insert(appConfig)
-    .values({ id: 'main', data, updatedBy: actor.id })
-    .onConflictDoUpdate({ target: appConfig.id, set: { data, updatedBy: actor.id, updatedAt: sql`now()` } })
+  await db.transaction(async (tx) => {
+    const [before] = await tx.select({ data: appConfig.data }).from(appConfig).where(eq(appConfig.id, 'main')).limit(1)
+    await tx
+      .insert(appConfig)
+      .values({ id: 'main', data, updatedBy: actor.id })
+      .onConflictDoUpdate({ target: appConfig.id, set: { data, updatedBy: actor.id, updatedAt: sql`now()` } })
+    await logAction(tx, actor, 'save_config', 'main', before?.data ?? null, data)
+  })
 }
 
 export type ActivityInput = {
@@ -51,7 +56,11 @@ export async function createActivity(actor: Actor, input: ActivityInput): Promis
 export async function updateActivity(actor: Actor, id: string, input: ActivityInput): Promise<void> {
   if (!isAppAdmin(actor)) throw new Error('Not authorized')
   // Points apply to future ticks only; past logs keep the points they earned.
-  await db.update(activities).set(input).where(eq(activities.id, id))
+  await db.transaction(async (tx) => {
+    const [before] = await tx.select().from(activities).where(eq(activities.id, id)).limit(1)
+    await tx.update(activities).set(input).where(eq(activities.id, id))
+    await logAction(tx, actor, 'update_activity', id, before ?? null, input)
+  })
 }
 
 export async function moveActivity(actor: Actor, id: string, direction: -1 | 1): Promise<void> {

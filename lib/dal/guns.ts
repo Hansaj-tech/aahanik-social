@@ -197,12 +197,15 @@ export async function listPending(actor: Actor): Promise<GunView[]> {
 export async function reviewGun(actor: Actor, id: string, approve: boolean, reason: string | null): Promise<void> {
   await db.transaction(async (tx) => {
     const [g] = await tx
-      .select({ kshetra: guns.kshetra, status: guns.status })
+      .select({ kshetra: guns.kshetra, status: guns.status, authorId: guns.authorId, subjectId: guns.subjectId })
       .from(guns)
       .where(eq(guns.id, id))
       .for('update')
     if (!g) throw new GunError('ગુણ not found')
     if (!canModerate(actor, g.kshetra)) throw new GunError('Not authorized')
+    if (actor.id === g.authorId || actor.id === g.subjectId) {
+      throw new GunError('You cannot review a ગુણ you wrote or that is about you')
+    }
     if (g.status !== 'pending') throw new GunError('This ગુણ was already reviewed')
     await tx
       .update(guns)

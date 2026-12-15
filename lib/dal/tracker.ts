@@ -3,7 +3,7 @@ import { and, asc, eq, gte, sql } from 'drizzle-orm'
 import { db, schema } from '@/db'
 import { activeDateFor, addDays, isWithinWindow, streakFromDates, type Actor } from '@/lib/policy'
 
-const { activities, activityLogs, users } = schema
+const { activities, activityLogs, perfectDays, users } = schema
 
 export type Activity = typeof activities.$inferSelect
 
@@ -185,8 +185,9 @@ export async function setActivity(
       delta = -removed.reduce((n, r) => n + r.points, 0)
     }
 
-    // 3. Today's points, plus (for main tasks) every day with at least one main task ticked.
-    const { rows } = await tx.execute<{ today: number; days: string[] | null }>(sql`
+    // 3. Today's points, plus (for main tasks) every day with at least one main task ticked,
+    //    and whether *this* day now has every currently-active main task done.
+    const { rows } = await tx.execute<{ today: number; days: string[] | null; mainTotal: number | null; mainDone: number | null }>(sql`
       select
         (select coalesce(sum(points), 0)::int from ${activityLogs} where user_id = ${actor.id} and date = ${date}) as today,
         ${
@@ -195,8 +196,31 @@ export async function setActivity(
                 where user_id = ${actor.id} and date >= ${addDays(date, -400)}
                   and activity_id in (select id from ${activities} where kind = 'main'))`
             : sql`null`
-        } as days`)
-    const { today, days } = rows[0]
+        } as days,
+        ${
+          act.kind === 'main'
+            ? sql`(select count(*)::int from ${activities} where kind = 'main' and active = true)`
+            : sql`null`
+        } as "mainTotal",
+        ${
+          act.kind === 'main'
+            ? sql`(select count(distinct activity_id)::int from ${activityLogs}
+                where user_id = ${actor.id} and date = ${date}
+                  and activity_id in (select id from ${activities} where kind = 'main'))`
+            : sql`null`
+        } as "mainDone"`)
+    const { today, days, mainTotal, mainDone } = rows[0]
+
+    // 3b. Keep today's "perfect day" row in sync with the live ticks. Only
+    // ever written for the day being edited, so once a day is in the past it
+    // stays exactly as it was last left — immune to later main-task-list edits.
+    if (act.kind === 'main' && mainTotal !== null && mainDone !== null) {
+      if (mainTotal > 0 && mainDone >= mainTotal) {
+        await tx.insert(perfectDays).values({ userId: actor.id, date }).onConflictDoNothing()
+      } else {
+        await tx.delete(perfectDays).where(and(eq(perfectDays.userId, actor.id), eq(perfectDays.date, date)))
+      }
+    }
 
     // 4. Apply the Rajipo change and streak together, returning the new totals.
     const patch: Record<string, unknown> = { rajipo: sql`${users.rajipo} + ${delta}` }
@@ -214,4 +238,14 @@ export async function setActivity(
 
 export async function setTimezone(actor: Actor, tz: string): Promise<void> {
   await db.update(users).set({ timezone: tz }).where(eq(users.id, actor.id))
+}
+
+/** Dismiss the one-time notice that a Kshetra admin can see your daily logs. */
+export async function acknowledgeLogsNotice(actor: Actor): Promise<void> {
+  await db.update(users).set({ sawLogsNotice: true }).where(eq(users.id, actor.id))
+}
+
+/** Dismiss the one-time explainer for Rajipo, streak, and the gold seal. */
+export async function acknowledgeFirstTimeGuide(actor: Actor): Promise<void> {
+  await db.update(users).set({ sawFirstTimeGuide: true }).where(eq(users.id, actor.id))
 }

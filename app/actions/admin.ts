@@ -3,10 +3,11 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireUser, toActor } from '@/lib/dal/session'
-import { createAnnouncement, deleteAnnouncement } from '@/lib/dal/announcements'
+import { createAnnouncement, deleteAnnouncement, updateAnnouncement } from '@/lib/dal/announcements'
 import { setRole } from '@/lib/dal/users'
 import { createActivity, moveActivity, saveConfig, updateActivity } from '@/lib/dal/config'
-import { ACTIVITY_GROUPS } from '@/lib/constants'
+import { searchMembers, getMemberLogs, type LogMember, type DailyLogDay } from '@/lib/dal/admin-logs'
+import { ACTIVITY_GROUPS, KSHETRAS } from '@/lib/constants'
 import { run, UserError, type Result } from '@/lib/dal/result'
 import { kshetra, username, uuid } from './schemas'
 
@@ -31,10 +32,23 @@ export async function deleteAnnouncementAction(id: string): Promise<Result> {
   })
 }
 
+const updateAnnounceSchema = announceSchema.extend({ id: uuid })
+
+export async function updateAnnouncementAction(input: z.input<typeof updateAnnounceSchema>): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    const { id, message, kshetra } = updateAnnounceSchema.parse(input)
+    await updateAnnouncement(toActor(me), id, message, kshetra)
+    revalidatePath('/', 'layout')
+    return undefined
+  })
+}
+
 const roleSchema = z.object({
   username,
   role: z.enum(['member', 'kshetra_admin', 'admin']),
-  adminKshetras: z.array(kshetra).max(12),
+  // One per real Kshetra, not an arbitrary cap — there are KSHETRAS.length of them.
+  adminKshetras: z.array(kshetra).max(KSHETRAS.length),
 })
 
 export async function setRoleAction(input: z.input<typeof roleSchema>): Promise<Result> {
@@ -137,5 +151,21 @@ export async function saveConfigAction(input: z.input<typeof configSchema>): Pro
     })
     revalidatePath('/', 'layout')
     return undefined
+  })
+}
+
+// ---------- Kshetra-admin daily logs ----------
+
+export async function searchMembersAction(q: string): Promise<Result<LogMember[]>> {
+  return run(async () => {
+    const me = await requireUser()
+    return searchMembers(toActor(me), z.string().max(40).parse(q))
+  })
+}
+
+export async function getMemberLogsAction(usernameInput: string): Promise<Result<{ member: LogMember; days: DailyLogDay[] } | null>> {
+  return run(async () => {
+    const me = await requireUser()
+    return getMemberLogs(toActor(me), username.parse(usernameInput))
   })
 }
