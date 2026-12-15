@@ -25,9 +25,8 @@ export async function POST(request: NextRequest) {
     })
     return res
   } catch (err) {
-    // TEMPORARY: surface the real cause while we debug the Vercel deploy.
     console.error('session route failed', err)
-    return NextResponse.json({ error: 'Invalid token', detail: err instanceof Error ? err.message : String(err) }, { status: 401 })
+    return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
   }
 }
 

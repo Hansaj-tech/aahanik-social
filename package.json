@@ -56,7 +56,8 @@
       "browserslist": ">=4.28.7",
       "source-map-js": ">=1.2.2",
       "esbuild@<0.25": ">=0.25.0",
-      "baseline-browser-mapping": ">=2.11.0"
+      "baseline-browser-mapping": ">=2.11.0",
+      "jose": "5.9.6"
     }
   },
   "type": "module",
