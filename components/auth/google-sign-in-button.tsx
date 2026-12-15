@@ -22,11 +22,15 @@ export function GoogleSignInButton() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ idToken }),
         })
-        if (!res.ok) throw new Error('Sign-in failed')
+        if (!res.ok) {
+          // TEMPORARY: surface the server's real error while we debug the Vercel deploy.
+          const body = await res.json().catch(() => null)
+          throw new Error(body?.detail || body?.error || `Sign-in failed (${res.status})`)
+        }
         router.push(searchParams.get('redirect_url') || '/')
         router.refresh()
-      } catch {
-        setError('Sign-in failed. Please try again.')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Sign-in failed. Please try again.')
       }
     })
   }

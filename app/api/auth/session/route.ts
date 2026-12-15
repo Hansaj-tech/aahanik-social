@@ -24,8 +24,10 @@ export async function POST(request: NextRequest) {
       path: '/',
     })
     return res
-  } catch {
-    return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
+  } catch (err) {
+    // TEMPORARY: surface the real cause while we debug the Vercel deploy.
+    console.error('session route failed', err)
+    return NextResponse.json({ error: 'Invalid token', detail: err instanceof Error ? err.message : String(err) }, { status: 401 })
   }
 }
 

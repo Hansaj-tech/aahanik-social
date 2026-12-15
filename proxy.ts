@@ -44,6 +44,9 @@ export default function proxy(req: NextRequest) {
 
   const res = NextResponse.next({ request: { headers: requestHeaders } })
   res.headers.set('Content-Security-Policy', cspHeader)
+  // Firebase's signInWithPopup needs the opener to allow popup
+  // communication; Vercel's platform default otherwise blocks it.
+  res.headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
   return res
 }
 
