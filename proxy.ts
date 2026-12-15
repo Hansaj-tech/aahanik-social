@@ -19,10 +19,11 @@ export default function proxy(req: NextRequest) {
     img-src 'self' data: blob: https:;
     font-src 'self';
     object-src 'none';
+    frame-src 'self' https://aahanik-social.firebaseapp.com;
     base-uri 'self';
     form-action 'self';
     frame-ancestors 'none';
-    connect-src 'self' https://va.vercel-scripts.com;
+    connect-src 'self' https://va.vercel-scripts.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com;
     upgrade-insecure-requests;
   `.replace(/\s{2,}/g, ' ').trim()
 
