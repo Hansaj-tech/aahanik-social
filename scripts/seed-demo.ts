@@ -9,7 +9,7 @@
 import { config } from 'dotenv'
 config({ path: '.env.local', quiet: true })
 
-import { adminDb } from '../lib/firebase-admin'
+import { adminDb } from './admin'
 import type { ActivityDoc, ActivityLogDoc, GunDoc, GunPraiseDoc, UserDoc } from '../db/types'
 import { activeDateFor, addDays, streakFromDates } from '../lib/policy'
 import { monthKey, weekKey } from '../lib/rajipo-period'
