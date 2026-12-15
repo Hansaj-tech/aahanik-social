@@ -27,6 +27,12 @@ export interface UserDoc {
   monthlyRajipoMonth: string // 'YYYY-MM', lazily reset when stale
   weeklyRajipo: number
   weeklyRajipoWeek: string // date key of that week's Monday, lazily reset when stale
+  /** Denormalized leaderboard counters, maintained in lib/dal/tracker.ts's setActivity
+   * so lib/dal/leaderboard.ts never has to fan out per-member subcollection queries. */
+  daysLoggedCount: number
+  monthlyDaysLoggedCount: number // shares monthlyRajipoMonth's lazy reset
+  perfectDaysCount: number
+  monthlyPerfectDaysCount: number // shares monthlyRajipoMonth's lazy reset
   longestStreak: number
   lastSubmittedDate: string | null // 'YYYY-MM-DD'
   timezone: string

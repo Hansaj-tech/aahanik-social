@@ -158,7 +158,7 @@ export async function setActivity(
   const nowIso = new Date().toISOString()
 
   // 1. Apply the tick to the day doc (and the one-time completion marker).
-  const delta = await db.runTransaction(async (tx) => {
+  const { delta, isNewDay } = await db.runTransaction(async (tx) => {
     const [daySnap, bonusSnap] = await Promise.all([tx.get(dayRef), act.oneTime ? tx.get(bonusRef) : Promise.resolve(null)])
     const dayDoc = daySnap.data() as ActivityLogDoc | undefined
     const activities = { ...(dayDoc?.activities ?? {}) }
@@ -177,8 +177,11 @@ export async function setActivity(
       const totalPoints = Object.values(activities).reduce((n, a) => n + a.points, 0)
       tx.set(dayRef, { date, kshetra: actor.kshetra, activities, totalPoints })
     }
-    return delta
+    return { delta, isNewDay: !daySnap.exists }
   })
+  // A day only counts once toward the denormalized leaderboard counters (below),
+  // the first time anything is ever logged against it — never on later edits.
+  const dayCountDelta = delta !== 0 && isNewDay ? 1 : 0
 
   const daySnapAfter = await dayRef.get()
   const todayPoints = (daySnapAfter.data() as ActivityLogDoc | undefined)?.totalPoints ?? 0
@@ -206,16 +209,31 @@ export async function setActivity(
     const dayActs = (daySnapAfter.data() as ActivityLogDoc | undefined)?.activities ?? {}
     const mainDone = Object.keys(dayActs).filter((id) => activeMainIds.has(id)).length
     const perfectRef = userRef.collection(SUBCOL.perfectDays).doc(date)
-    if (activeMainIds.size > 0 && mainDone >= activeMainIds.size) await perfectRef.set({ date, createdAt: nowIso })
-    else await perfectRef.delete()
+    const wasPerfect = (await perfectRef.get()).exists
+    const isPerfect = activeMainIds.size > 0 && mainDone >= activeMainIds.size
+    if (isPerfect) await perfectRef.set({ date, createdAt: nowIso })
+    else if (wasPerfect) await perfectRef.delete()
+    const perfectCountDelta = (isPerfect ? 1 : 0) - (wasPerfect ? 1 : 0)
 
-    await userRef.update({ rajipo: FieldValue.increment(delta), streak, longestStreak, lastSubmittedDate, ...rajipoPeriodPatch(me, date, delta) })
+    await userRef.update({
+      rajipo: FieldValue.increment(delta),
+      streak,
+      longestStreak,
+      lastSubmittedDate,
+      daysLoggedCount: FieldValue.increment(dayCountDelta),
+      perfectDaysCount: FieldValue.increment(perfectCountDelta),
+      ...rajipoPeriodPatch(me, date, delta, dayCountDelta, perfectCountDelta),
+    })
     rajipoAfter = me.rajipo + delta
   } else {
     const userSnap = await userRef.get()
     const me = userSnap.data() as UserDoc
     streak = me.streak
-    await userRef.update({ rajipo: FieldValue.increment(delta), ...rajipoPeriodPatch(me, date, delta) })
+    await userRef.update({
+      rajipo: FieldValue.increment(delta),
+      daysLoggedCount: FieldValue.increment(dayCountDelta),
+      ...rajipoPeriodPatch(me, date, delta, dayCountDelta),
+    })
     rajipoAfter = me.rajipo + delta
   }
 
@@ -223,11 +241,14 @@ export async function setActivity(
 }
 
 /** Lazily reset the denormalized monthly/weekly leaderboard totals when stale, then apply delta. */
-function rajipoPeriodPatch(me: UserDoc, date: string, delta: number) {
+function rajipoPeriodPatch(me: UserDoc, date: string, delta: number, dayCountDelta = 0, perfectCountDelta = 0) {
   const mk = monthKey(date)
   const wk = weekKey(date)
+  const sameMonth = me.monthlyRajipoMonth === mk
   return {
-    monthlyRajipo: (me.monthlyRajipoMonth === mk ? me.monthlyRajipo : 0) + delta,
+    monthlyRajipo: (sameMonth ? me.monthlyRajipo : 0) + delta,
+    monthlyDaysLoggedCount: (sameMonth ? me.monthlyDaysLoggedCount : 0) + dayCountDelta,
+    monthlyPerfectDaysCount: (sameMonth ? me.monthlyPerfectDaysCount : 0) + perfectCountDelta,
     monthlyRajipoMonth: mk,
     weeklyRajipo: (me.weeklyRajipoWeek === wk ? me.weeklyRajipo : 0) + delta,
     weeklyRajipoWeek: wk,

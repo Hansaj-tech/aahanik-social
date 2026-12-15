@@ -1,7 +1,7 @@
 import 'server-only'
-import { AggregateField } from 'firebase-admin/firestore'
-import { adminDb, COL, SUBCOL, type UserDoc } from '@/db'
+import { adminDb, COL, type UserDoc } from '@/db'
 import { canModerate, displayStreak, type Actor } from '@/lib/policy'
+import { monthKey } from '@/lib/rajipo-period'
 
 export interface LeaderRow {
   rank: number
@@ -43,43 +43,36 @@ interface Row {
  * Kshetra leaderboard by Rajipo. Members see their own Kshetra; Kshetra admins
  * and app admins may look at Kshetras they moderate.
  *
- * Firestore has no server-side join/group-by, so each member's monthly/lifetime
- * totals are computed with per-user aggregate queries (count/sum — billed as
- * one read each regardless of matched rows) rather than one grouped SQL query.
- * Fine at Kshetra scale (tens of members); would need a scheduled rollup if a
- * Kshetra ever grew to thousands.
+ * Firestore has no server-side join/group-by, so instead of a per-member fan-out
+ * of subcollection queries, the monthly/lifetime totals are read straight off each
+ * user doc's denormalized counters (rajipo/monthlyRajipo, daysLoggedCount/
+ * monthlyDaysLoggedCount, perfectDaysCount/monthlyPerfectDaysCount — all maintained
+ * transactionally in lib/dal/tracker.ts's setActivity). One query for the whole
+ * Kshetra, however many members it has.
  */
 export async function getLeaderboard(actor: Actor, kshetra: string, monthStart: string): Promise<LeaderboardView> {
   const target = kshetra === actor.kshetra || canModerate(actor, kshetra) ? kshetra : actor.kshetra
   const usersSnap = await adminDb().collection(COL.users).where('kshetra', '==', target).get()
+  const mk = monthKey(monthStart)
 
-  const rows: Row[] = await Promise.all(
-    usersSnap.docs.map(async (d) => {
-      const u = d.data() as UserDoc
-      const logsCol = d.ref.collection(SUBCOL.activityLogs)
-      const perfectCol = d.ref.collection(SUBCOL.perfectDays)
-      const [tasksAll, perfectAll, monthAgg, perfectMonth] = await Promise.all([
-        logsCol.count().get(),
-        perfectCol.count().get(),
-        logsCol.where('date', '>=', monthStart).aggregate({ points: AggregateField.sum('totalPoints'), tasks: AggregateField.count() }).get(),
-        perfectCol.where('date', '>=', monthStart).count().get(),
-      ])
-      return {
-        id: u.uid,
-        username: u.username,
-        display_name: u.displayName,
-        avatar_url: u.avatarUrl,
-        lifetime: u.rajipo,
-        streak: u.streak,
-        last_submitted_date: u.lastSubmittedDate,
-        monthly: monthAgg.data().points ?? 0,
-        tasks_month: monthAgg.data().tasks,
-        tasks_all: tasksAll.data().count,
-        perfect_month: perfectMonth.data().count,
-        perfect_all: perfectAll.data().count,
-      }
-    }),
-  )
+  const rows: Row[] = usersSnap.docs.map((d) => {
+    const u = d.data() as UserDoc
+    const sameMonth = u.monthlyRajipoMonth === mk
+    return {
+      id: u.uid,
+      username: u.username,
+      display_name: u.displayName,
+      avatar_url: u.avatarUrl,
+      lifetime: u.rajipo,
+      streak: u.streak,
+      last_submitted_date: u.lastSubmittedDate,
+      monthly: sameMonth ? u.monthlyRajipo : 0,
+      tasks_month: sameMonth ? u.monthlyDaysLoggedCount : 0,
+      tasks_all: u.daysLoggedCount,
+      perfect_month: sameMonth ? u.monthlyPerfectDaysCount : 0,
+      perfect_all: u.perfectDaysCount,
+    }
+  })
 
   const rank = (key: 'monthly' | 'lifetime') => {
     const perfectKey = key === 'monthly' ? 'perfect_month' : 'perfect_all'

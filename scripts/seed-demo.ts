@@ -115,6 +115,7 @@ async function add() {
     const uid = uids[i]
     const userRef = db().collection('users').doc(uid)
     const loggedDays: string[] = []
+    const perfectDates: string[] = []
     let totalEarned = 0
     let monthPoints = 0
     let weekPoints = 0
@@ -140,10 +141,12 @@ async function add() {
       if (weekKey(date) === weekKey(today)) weekPoints += totalPoints
       if (main.length > 0 && doneMain.length === main.length) {
         await userRef.collection('perfectDays').doc(date).set({ date, createdAt })
+        perfectDates.push(date)
       }
     }
 
     const streak = streakFromDates(loggedDays, today)
+    const isThisMonth = (d: string) => monthKey(d) === monthKey(today)
     const user: UserDoc = {
       uid,
       email: null,
@@ -163,6 +166,10 @@ async function add() {
       monthlyRajipoMonth: monthKey(today),
       weeklyRajipo: weekPoints,
       weeklyRajipoWeek: weekKey(today),
+      daysLoggedCount: loggedDays.length,
+      monthlyDaysLoggedCount: loggedDays.filter(isThisMonth).length,
+      perfectDaysCount: perfectDates.length,
+      monthlyPerfectDaysCount: perfectDates.filter(isThisMonth).length,
       longestStreak: Math.max(streak, longestRun(loggedDays)),
       lastSubmittedDate: loggedDays.at(-1) ?? null,
       timezone: 'Asia/Kolkata',
