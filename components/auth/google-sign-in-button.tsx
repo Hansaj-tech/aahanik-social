@@ -37,7 +37,7 @@ export function GoogleSignInButton() {
         type="button"
         onClick={handleClick}
         disabled={pending}
-        className="flex h-14 w-full items-center justify-center gap-3 rounded-2xl border-2 border-orange-200 bg-white text-base font-semibold text-orange-900 shadow-sm transition-all hover:border-orange-400 hover:bg-orange-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex h-14 w-full items-center justify-center gap-3 rounded-2xl bg-brand-700 text-body font-semibold text-white shadow-sm transition-all hover:bg-brand-800 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {pending ? <Spinner /> : <GoogleMark />}
         {pending ? 'Signing in…' : 'Continue with Google'}
@@ -49,7 +49,7 @@ export function GoogleSignInButton() {
 
 function Spinner() {
   return (
-    <svg className="h-5 w-5 animate-spin text-orange-600" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg className="h-5 w-5 animate-spin text-white" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.37 0 0 5.37 0 12h4Z" />
     </svg>

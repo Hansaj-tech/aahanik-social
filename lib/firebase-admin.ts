@@ -32,6 +32,18 @@ function getAdminApp(): App {
   return adminApp
 }
 
-export const adminDb = () => getFirestore(getAdminApp())
+let db: ReturnType<typeof getFirestore> | undefined
+
+export function adminDb() {
+  if (!db) {
+    db = getFirestore(getAdminApp())
+    // gRPC (the default transport) has a much heavier cold-start cost than REST on
+    // serverless — every cold invocation pays for a full HTTP/2 channel + handshake
+    // before the first query can even start. REST trades a little per-call overhead
+    // for a much faster cold start, which is the one that actually matters here.
+    db.settings({ preferRest: true })
+  }
+  return db
+}
 export const adminAuth = () => getAuth(getAdminApp())
 export const adminMessaging = () => getMessaging(getAdminApp())
