@@ -19,93 +19,103 @@ export interface TaskData {
 
 const isVideo = (url: string) => /youtube\.com|youtu\.be/.test(url)
 
-/** A task as a button inside its section card. Tapping ticks it; the corner icon opens the link or reading. */
-export function TaskButton({
+/** A task as one divided row inside the flat "Today's Aahanik" / "Bonus Rajipo" list. */
+export function TaskRow({
   task,
   done,
   bonus,
   streak,
   disabled,
   onToggle,
-  className,
 }: {
   task: TaskData
   done: boolean
-  /** Bonus tasks show their points in marigold; main tasks in grey, then the section colour once done. */
   bonus?: boolean
   streak: number
   disabled?: boolean
   onToggle: () => void
-  className?: string
 }) {
   const [sheet, setSheet] = useState(false)
-  // Pop only when this tap ticks it, never on load.
   const [pop, setPop] = useState(false)
   const action = task.reading ? 'reading' : task.link ? (isVideo(task.link) ? 'video' : 'link') : null
 
   return (
-    <li id={`t-${task.id}`} className={cn('relative scroll-mt-24', className)}>
-      <button
-        type="button"
-        onClick={() => {
-          if (!done) setPop(true)
-          onToggle()
-        }}
-        disabled={disabled}
-        aria-pressed={done}
-        className={cn(
-          'flex h-full min-h-[100px] w-full flex-col justify-between gap-2 rounded-2xl p-3 text-left ring-1 transition-[background-color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-50',
-          done ? 'bg-(--tone-soft) ring-(--tone)/20' : 'bg-surface ring-transparent',
-        )}
-      >
-        <span className={cn('text-body leading-snug text-ink', action && 'pr-6')}>{task.name}</span>
-        <span className="flex h-6 items-center justify-between">
+    <li id={`t-${task.id}`} className="scroll-mt-24">
+      <div className="flex items-center gap-3 px-4 py-3">
+        <button
+          type="button"
+          onClick={() => {
+            if (!done) setPop(true)
+            onToggle()
+          }}
+          disabled={disabled}
+          aria-pressed={done}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:opacity-50"
+        >
           <span
             onAnimationEnd={() => setPop(false)}
             className={cn(
-              'flex h-6 w-6 items-center justify-center rounded-full transition-colors duration-150',
-              done ? 'bg-(--tone) text-white' : 'bg-white ring-1 ring-zinc-300',
+              'flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-1 transition-colors duration-150',
+              done ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white ring-zinc-300',
               pop && done && 'tick-pop',
             )}
           >
             <Check aria-hidden weight="bold" className={cn('h-3.5 w-3.5 transition-[opacity,transform] duration-150', done ? 'scale-100 opacity-100' : 'scale-90 opacity-0')} />
           </span>
-          <span className="flex items-center gap-2 text-caption leading-none tabular-nums text-muted-foreground">
-            {streak > 1 && (
-              <span className="inline-flex items-center gap-1">
-                <StreakIcon className="h-3 w-3 text-genda" />
-                {streak}
-              </span>
-            )}
-            <span className={cn(bonus ? 'rounded-full bg-genda-soft px-2 py-1 font-medium text-genda-deep' : done && 'font-medium text-(--tone)')}>+{task.points}</span>
-          </span>
-        </span>
-      </button>
+          <span className={cn('truncate text-body leading-snug', done ? 'text-muted-foreground line-through' : 'text-ink')}>{task.name}</span>
+        </button>
 
-      {action && (
-        <span className="absolute -right-0.5 top-px z-10">
-          {action === 'reading' ? (
+        <span className="flex shrink-0 items-center gap-2">
+          {streak > 1 && (
+            <span className="inline-flex items-center gap-1 text-caption tabular-nums text-muted-foreground">
+              <StreakIcon className="h-3 w-3 text-genda" />
+              {streak}
+            </span>
+          )}
+
+          {action === 'reading' && (
             <button
               type="button"
               onClick={() => setSheet(true)}
               aria-label={`This week’s reading for ${task.name}`}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-white"
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface"
             >
               <VanchanIcon className="h-4 w-4" />
             </button>
-          ) : (
+          )}
+          {action === 'video' && (
             <a
               href={task.link!}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={action === 'video' ? `Play ${task.name}` : `Open link for ${task.name}`}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-white"
+              aria-label={`Play ${task.name}`}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface"
             >
-              {action === 'video' ? <Play className="h-4 w-4" /> : <ExternalLink className="h-4 w-4" />}
+              <Play className="h-4 w-4" />
             </a>
           )}
+          {action === 'link' && (
+            <a
+              href={task.link!}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open link for ${task.name}`}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface"
+            >
+              <ExternalLink className="h-4 w-4" />
+            </a>
+          )}
+
+          <span
+            className={cn(
+              'rounded-full px-2 py-1 text-caption font-medium leading-none tabular-nums',
+              bonus ? 'bg-genda-soft text-genda-deep' : done ? 'bg-brand-50 text-brand-700' : 'bg-surface text-muted-foreground',
+            )}
+          >
+            +{task.points}
+          </span>
         </span>
-      )}
+      </div>
 
       {task.reading && (
         <ModalOverlay isOpen={sheet} onOpenChange={setSheet} isDismissable className="px-0 pb-0 [--modal-pb:0px] sm:px-8 sm:pb-(--modal-pb) sm:[--modal-pb:32px]">

@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/base/buttons/button'
-import { ProgressRing } from '@/components/progress-ring'
-import { SectionCard } from '@/components/home/section-card'
-import { TaskButton, type TaskData } from '@/components/home/task-button'
+import { TaskListCard } from '@/components/home/task-list-card'
+import { TaskRow, type TaskData } from '@/components/home/task-row'
+import { StarIcon } from '@/components/icons'
 import { Celebration, shouldCelebrate } from '@/components/home/celebration'
 import { GuruBanner } from '@/components/home/guru-banner'
 import { LogsNotice } from '@/components/home/logs-notice'
@@ -131,25 +131,17 @@ export function TodayView({ initial, config, quote, showLogsNotice, showFirstTim
   const todayLabel = initial.isYesterday ? 'Yesterday' : 'Today'
   const prevLabel = initial.isYesterday ? fmt(initial.previous.date, { weekday: 'short', day: 'numeric' }) : 'Yesterday'
 
-  const sections = (list: typeof main) =>
-    ACTIVITY_GROUPS.map((g) => {
-      const items = list.filter((a) => groupOf(a.group) === g)
-      if (!items.length) return null
-      return (
-        <SectionCard key={`${day}-${list === main ? 'm' : 'b'}-${g}`} group={g} done={items.filter((a) => done.has(a.id)).length} total={items.length}>
-          {items.map((a) => (
-            <TaskButton
-              key={a.id}
-              task={tasks.get(a.id)!}
-              done={done.has(a.id)}
-              bonus={a.kind === 'bonus'}
-              streak={day === 'today' ? (initial.streaks[a.id] ?? 0) : 0}
-              onToggle={() => toggle(a.id)}
-            />
-          ))}
-        </SectionCard>
-      )
-    })
+  const rows = (list: typeof main, bonus: boolean) =>
+    list.map((a) => (
+      <TaskRow
+        key={a.id}
+        task={tasks.get(a.id)!}
+        done={done.has(a.id)}
+        bonus={bonus}
+        streak={day === 'today' ? (initial.streaks[a.id] ?? 0) : 0}
+        onToggle={() => toggle(a.id)}
+      />
+    ))
 
   return (
     <div className="pb-6">
@@ -157,48 +149,52 @@ export function TodayView({ initial, config, quote, showLogsNotice, showFirstTim
         {showFirstTimeGuide && <FirstTimeGuide />}
         {showLogsNotice && <LogsNotice />}
         <GuruBanner images={config.guruImages ?? []} quote={quote} />
-        {/* The main card: one metric. Total Rajipo in the ring; the ring fills with Aahanik, marigold with bonus. */}
+        {/* The main card: one metric, as a flat fraction + bar (not a ring). */}
         <section
-          aria-label={day === 'today' ? 'Today’s Rajipo' : `Rajipo on ${fmt(dayDate, { weekday: 'long' })}`}
+          aria-label={day === 'today' ? 'Today’s progress' : `Progress on ${fmt(dayDate, { weekday: 'long' })}`}
           className="rounded-[24px] bg-white p-4 shadow-card"
         >
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-caption text-muted-foreground">{day === 'today' ? 'Today’s' : `${fmt(dayDate, { weekday: 'long' })}’s`} Rajipo</p>
+              <p className="text-caption text-muted-foreground">{day === 'today' ? 'Today’s' : `${fmt(dayDate, { weekday: 'long' })}’s`} Progress</p>
               <h2 aria-live="polite" className="mt-1 text-balance text-heading text-ink">
                 {encouragement({ left: main.filter((a) => !done.has(a.id)).map((a) => ({ name: a.name, group: groupOf(a.group) })), total: main.length, hour: initial.hour, day })}
               </h2>
-              <p className="sr-only">
-                {count} of {main.length} Aahanik done. {bonusCount} of {bonus.length} bonus done.
-              </p>
             </div>
-
-            <ProgressRing value={main.length ? count / main.length : 0} inner={bonus.length ? bonusCount / bonus.length : 0} size={148} stroke={14} track="var(--surface)">
-              <span key={pointsBy[day]} className="num-bump font-display text-display leading-none tabular-nums text-ink">
-                {pointsBy[day].toLocaleString('en-IN')}
-              </span>
-            </ProgressRing>
+            <span className="shrink-0 text-heading font-display tabular-nums text-brand-600">
+              {count}/{main.length}
+            </span>
           </div>
+
+          <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-surface">
+            <div
+              className="h-full rounded-full bg-brand-600 transition-[width] duration-300 ease-[var(--ease-out)]"
+              style={{ width: `${main.length ? (count / main.length) * 100 : 0}%` }}
+            />
+          </div>
+          <p className="sr-only" aria-live="polite">
+            {count} of {main.length} Aahanik done. {bonusCount} of {bonus.length} bonus done. <span key={pointsBy[day]}>{pointsBy[day]} Rajipo {day === 'today' ? 'today' : 'that day'}.</span>
+          </p>
+
           <WeekStrip days={week} streak={totals.streak} current={dayDate} />
         </section>
       </section>
 
       <div className="flex flex-col gap-3 px-4">
-        <div className="mt-2 flex items-center justify-between gap-3">
-          <h2 className="text-heading font-display">{day === 'today' ? 'Today’s Aahanik' : `Aahanik on ${fmt(dayDate, { weekday: 'long' })}`}</h2>
-          {day === 'previous' && (
+        {day === 'previous' && (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-caption text-muted-foreground">
+              Forgot something on {fmt(dayDate, { weekday: 'long', day: 'numeric', month: 'short' })}? Tick it here to keep your streak.
+            </p>
             <Button color="secondary" className="shrink-0" onPress={() => setDay('today')}>
               Back to {todayLabel.toLowerCase()}
             </Button>
-          )}
-        </div>
-        {day === 'previous' && (
-          <p className="-mt-1 text-caption text-muted-foreground">
-            Forgot something on {fmt(dayDate, { weekday: 'long', day: 'numeric', month: 'short' })}? Tick it here to keep your streak.
-          </p>
+          </div>
         )}
 
-        {sections(main)}
+        <TaskListCard title={day === 'today' ? 'Today’s Aahanik' : `Aahanik on ${fmt(dayDate, { weekday: 'long' })}`} done={count} total={main.length}>
+          {rows(main, false)}
+        </TaskListCard>
 
         {/* Filling in the day before: a quiet link, only when something is open. */}
         {day === 'today' && prevLeft > 0 && (
@@ -212,13 +208,9 @@ export function TodayView({ initial, config, quote, showLogsNotice, showFirstTim
         )}
 
         {bonus.length > 0 && (
-          <>
-            <div className="mt-4">
-              <h2 className="text-heading font-display">Bonus Rajipo</h2>
-              <p className="mt-1 text-caption text-muted-foreground">Extra seva and smaran. Adds Rajipo, not part of your streak.</p>
-            </div>
-            {sections(bonus)}
-          </>
+          <TaskListCard title="Bonus Rajipo" description="Extra seva and smaran. Adds Rajipo, not part of your streak." icon={StarIcon} done={bonusCount} total={bonus.length} tone="brand">
+            {rows(bonus, true)}
+          </TaskListCard>
         )}
       </div>
 

@@ -53,6 +53,9 @@ const ICONS = {
   NoticeIcon: 'campaign',
   ChaturmasIcon: 'auto_stories',
   AuditIcon: 'history',
+  QuoteIcon: 'format_quote',
+  BellIcon: 'notifications',
+  StarIcon: 'star-fill',
 }
 
 // Needs both outline + fill, switched at runtime by a `weight="fill"` prop.

@@ -31,7 +31,7 @@ Mostly warm cream and white. Colour comes from the section hues; solid saffron i
 
 ### Section hues
 
-Each section card sets `--tone` and `--tone-soft`. Soft goes behind the icon and ticked tiles; the plain one is for the icon, tick and points.
+CSS variables `--tone-{section}` and `--tone-{section}-soft`, kept for the week strip's "logged" mark and anywhere else a section needs to be told apart from another. The flat task list itself (Home) is uncoloured — brand-700 for the tick, not the section's hue.
 
 | Section | Tone | Soft |
 |---|---|---|
@@ -117,12 +117,12 @@ Wix Madefor Display 700 for headings and numbers that matter. Instrument Sans 40
 - **Segmented control:** two or three sibling views. `hairline` track, white thumb, ink text. Use `SegmentedLinks`; there is no other tab style.
 - **Filter:** plain caption text with a caret at the end of the title row. Use `FilterMenu`, on Feed and Leaderboard alike.
 - **Chip:** filters, or four or more views in a scrolling row. White when off; `brand-50` with `brand-800` text when on. Use `chip(on)`.
-- **Hero card:** white. A line of encouragement (`lib/encouragement.ts`), the ring with today's Rajipo, then the streak and the last seven days.
+- **Hero card:** white. A line of encouragement (`lib/encouragement.ts`), the day's fraction and a flat `brand-700` progress bar, then the streak and the last seven days.
 - **Day marks:** empty circle for nothing, teal tick for a logged day, gold seal for 100% Aahanik. The shapes differ, not only the colours.
 - **Streak:** days in a row with at least one main task ticked. Bonus tasks do not count.
 - **Praise:** a heart. It bursts once on the tap that praises, never on load or when removing praise.
-- **Task tile:** `surface` when open; the section's soft hue and a tick in its tone when done.
-- **Progress ring:** `surface` track, crimson-to-rose arc for main tasks, and a thin marigold arc inside it for bonus tasks. On a dark card, pass `color="#ffffff"`.
+- **Task row:** one flat, divided list per card ("Today's Aahanik", "Bonus Rajipo") — a tick circle, the name, an optional play/reading button, and a points chip. No per-section tone; the tick goes solid `brand-700` (bonus points chip stays `genda-soft`). The bonus card's header is solid `brand-600`.
+- **Progress ring:** `surface` track, saffron-to-marigold arc. Used only by the 100%-day celebration now, not the hero card. On a dark card, pass `color="#ffffff"`.
 - **Tab bar:** floats above the content on all four sides, four tabs (Aahanik, Leaderboard, Feed, Profile), a dark `ink` pill. The active tab is a solid `brand-700` pill with a filled icon; inactive tabs are translucent white text. Chaturmas is hidden for now; its pages still work.
 - **Write button:** floats above the tab bar and shrinks to a circle while scrolling down.
 - **Back link:** `BackLink` returns to where you came from.
@@ -153,7 +153,7 @@ Wix Madefor Display 700 for headings and numbers that matter. Instrument Sans 40
 | Use flat, solid colour on cards and buttons | Add a gradient outside the four places above |
 | Keep the tab bar floating, inset from the edges | Dock it full-width, or add a top bar |
 | Use tints for "selected" | Use solid red or black for "selected" |
-| Give each section its own hue | Colour everything red |
+| Keep Home's task list flat and uncoloured | Group tasks back into per-section coloured cards |
 
 ## Icons
 

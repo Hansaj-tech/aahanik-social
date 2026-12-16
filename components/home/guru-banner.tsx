@@ -3,6 +3,7 @@
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { Carousel } from '@/components/application/carousel/carousel-base'
+import { QuoteIcon } from '@/components/icons'
 
 interface GuruBannerProps {
   images: string[]
@@ -18,6 +19,18 @@ interface GuruBannerProps {
  */
 export function GuruBanner({ images, quote }: GuruBannerProps) {
   if (images.length === 0 && !quote) return null
+
+  if (images.length === 0) {
+    return (
+      <div className="mb-3 flex items-start gap-3 rounded-2xl bg-brand-600 px-4 py-3 text-white">
+        <QuoteIcon aria-hidden className="h-5 w-5 shrink-0 text-white/70" />
+        <div className="min-w-0">
+          <p className="text-caption font-medium text-white/70">Daily Inspiration</p>
+          <p className="mt-0.5 text-body">{quote}</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="mb-3 overflow-hidden rounded-2xl bg-surface">
