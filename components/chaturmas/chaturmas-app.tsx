@@ -81,8 +81,8 @@ export function ChaturmasApp({ config, texts }: { config: ChaturmasSeasonConfig 
             <div className="mb-4 flex flex-col gap-2">
               <Select
                 aria-label={t.book}
-                value={selectedTextId ?? ''}
-                onChange={(key) => setSelectedTextId(String(key))}
+                selectedKey={selectedTextId ?? ''}
+                onSelectionChange={(key) => setSelectedTextId(String(key))}
                 items={texts.map((x) => ({ id: x.id, label: pick({ en: x.name, gu: x.nameGu }, lang) }))}
               >
                 {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}

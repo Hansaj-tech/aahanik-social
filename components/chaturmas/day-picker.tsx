@@ -26,8 +26,8 @@ export function DayPicker({ selectedDay, maxDay, onSelectDay, strings }: DayPick
         aria-label={strings.previousDay}
       />
       <Select
-        value={String(selectedDay)}
-        onChange={(key) => {
+        selectedKey={String(selectedDay)}
+        onSelectionChange={(key) => {
           const v = String(key)
           onSelectDay(Number(v))
         }}

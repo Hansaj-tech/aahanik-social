@@ -39,7 +39,7 @@ export function MonthlyReportButton() {
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row">
-      <Select aria-label="Month" value={month} onChange={(key) => setMonth(String(key))} className="sm:max-w-[200px]" items={MONTHS.map((m) => ({ id: m.key, label: m.label }))}>
+      <Select aria-label="Month" selectedKey={month} onSelectionChange={(key) => setMonth(String(key))} className="sm:max-w-[200px]" items={MONTHS.map((m) => ({ id: m.key, label: m.label }))}>
         {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
       </Select>
       <Button color="secondary" className="gap-2 self-start" isDisabled={loading} iconLeading={<Download data-icon="leading" />} onPress={download}>

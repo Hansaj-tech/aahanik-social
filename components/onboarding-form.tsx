@@ -67,8 +67,8 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
           <Select
             label="Kshetra"
             placeholder="Select your Kshetra"
-            value={kshetra}
-            onChange={(key) => setKshetra(String(key))}
+            selectedKey={kshetra}
+            onSelectionChange={(key) => setKshetra(String(key))}
             items={[...KSHETRAS.map((k) => ({ id: k, label: k }))]}
           >
             {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}

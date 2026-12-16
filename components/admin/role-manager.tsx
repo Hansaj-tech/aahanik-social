@@ -136,8 +136,8 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
           )}
           <Select
             label="Role"
-            value={role}
-            onChange={(key) => {
+            selectedKey={role}
+            onSelectionChange={(key) => {
               const v = String(key)
               setRole(v as Role)
             }}

@@ -31,7 +31,7 @@ function EditRow({ a, onDone, onCancel }: { a: Announcement; onDone: () => void;
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-border p-3">
       <TextArea value={message} onChange={(v) => setMessage(v)} rows={3} maxLength={500} />
-      <Select value={kshetra} onChange={(key) => setKshetra(String(key))} items={[{ id: ALL_USERS, label: 'All users' }, ...KSHETRAS.map((k) => ({ id: k, label: `${k} only` }))]}>
+      <Select selectedKey={kshetra} onSelectionChange={(key) => setKshetra(String(key))} items={[{ id: ALL_USERS, label: 'All users' }, ...KSHETRAS.map((k) => ({ id: k, label: `${k} only` }))]}>
         {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
       </Select>
       <div className="flex justify-end gap-2">
@@ -89,8 +89,8 @@ export function NotificationComposer({ announcements }: { announcements: Announc
         <div className="flex flex-col gap-2 sm:w-64">
           <Select
             label="Audience"
-            value={kshetra}
-            onChange={(key) => setKshetra(String(key))}
+            selectedKey={kshetra}
+            onSelectionChange={(key) => setKshetra(String(key))}
             items={[{ id: ALL_USERS, label: "All users" }, ...KSHETRAS.map((k) => ({ id: k, label: `${k} only` }))]}
           >
             {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}

@@ -45,8 +45,8 @@ export function ProfileForm({ initial }: Props) {
         <TextArea label="Bio" id="bio" value={bio} onChange={(v) => setBio(v)} maxLength={280} rows={3} placeholder="A line about you" />
         <Select
           label="Kshetra"
-          value={kshetra}
-          onChange={(key) => setKshetra(String(key))}
+          selectedKey={kshetra}
+          onSelectionChange={(key) => setKshetra(String(key))}
           items={[...KSHETRAS.map((k) => ({ id: k, label: k }))]}
         >
           {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}

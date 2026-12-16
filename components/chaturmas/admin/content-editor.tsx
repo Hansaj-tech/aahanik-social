@@ -97,8 +97,8 @@ export function ContentEditor({ texts }: { texts: ChaturmasText[] }) {
           <div className="flex flex-1 flex-col gap-2">
             <Select
               label="Text"
-              value={textId}
-              onChange={(key) => setTextId(String(key))}
+              selectedKey={textId}
+              onSelectionChange={(key) => setTextId(String(key))}
               items={[...texts.map((t) => ({ id: t.id, label: t.name }))]}
             >
               {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}

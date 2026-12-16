@@ -59,8 +59,8 @@ function Form({ initial, onSave, onCancel, saving }: { initial: Draft; onSave: (
       <div className="grid gap-3 sm:grid-cols-2">
         <Select
           label="List"
-          value={d.kind}
-          onChange={(key) => {
+          selectedKey={d.kind}
+          onSelectionChange={(key) => {
             const v = String(key)
             setD((x) => ({ ...x, kind: v as Draft['kind'], oneTime: v === 'main' ? false : x.oneTime }))
           }}
@@ -70,8 +70,8 @@ function Form({ initial, onSave, onCancel, saving }: { initial: Draft; onSave: (
         </Select>
         <Select
           label="Group"
-          value={d.group}
-          onChange={(key) => {
+          selectedKey={d.group}
+          onSelectionChange={(key) => {
             const v = String(key)
             set('group', v as ActivityGroup)
           }}
