@@ -1,4 +1,4 @@
-import { ReminderEditor, BLANK_REMINDER } from '@/components/reminders/reminder-editor'
+import { ReminderEditor } from '@/components/reminders/reminder-editor'
 import type { ReminderPref } from '@/lib/dal/push'
 
 interface Task {
@@ -17,7 +17,7 @@ export function RemindersManager({ tasks, prefs }: { tasks: Task[]; prefs: Remin
       <div className="mt-4 flex flex-col gap-2">
         {tasks.map((t) => (
           <div key={t.id} className="rounded-2xl border border-border p-3">
-            <ReminderEditor taskName={t.name} pref={byId.get(t.id) ?? BLANK_REMINDER(t.id)} />
+            <ReminderEditor activityId={t.id} taskName={t.name} pref={byId.get(t.id)} />
           </div>
         ))}
       </div>

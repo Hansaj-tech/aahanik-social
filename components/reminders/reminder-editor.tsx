@@ -13,11 +13,22 @@ const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 export const BLANK_REMINDER = (activityId: string): ReminderPref => ({ activityId, enabled: false, time: '06:00', daysOfWeek: [] })
 
 /** One task's reminder: on/off, time, and which days — saves itself on every change. */
-export function ReminderEditor({ taskName, pref, onSaved }: { taskName: string; pref: ReminderPref; onSaved?: (pref: ReminderPref) => void }) {
-  const [enabled, setEnabled] = useState(pref.enabled)
-  const [time, setTime] = useState(pref.time)
-  const [daysOfWeek, setDaysOfWeek] = useState(pref.daysOfWeek)
-  const [custom, setCustom] = useState(pref.daysOfWeek.length > 0)
+export function ReminderEditor({
+  activityId,
+  taskName,
+  pref,
+  onSaved,
+}: {
+  activityId: string
+  taskName: string
+  pref?: ReminderPref
+  onSaved?: (pref: ReminderPref) => void
+}) {
+  const base = pref ?? BLANK_REMINDER(activityId)
+  const [enabled, setEnabled] = useState(base.enabled)
+  const [time, setTime] = useState(base.time)
+  const [daysOfWeek, setDaysOfWeek] = useState(base.daysOfWeek)
+  const [custom, setCustom] = useState(base.daysOfWeek.length > 0)
   const [pending, start] = useTransition()
 
   const save = (next: ReminderPref) =>
@@ -37,7 +48,7 @@ export function ReminderEditor({ taskName, pref, onSaved }: { taskName: string; 
           isDisabled={pending}
           onChange={(v) => {
             setEnabled(v)
-            save({ activityId: pref.activityId, enabled: v, time, daysOfWeek })
+            save({ activityId, enabled: v, time, daysOfWeek })
           }}
         />
       </div>
@@ -49,7 +60,7 @@ export function ReminderEditor({ taskName, pref, onSaved }: { taskName: string; 
             value={time}
             onChange={(v) => {
               setTime(v)
-              save({ activityId: pref.activityId, enabled, time: v, daysOfWeek })
+              save({ activityId, enabled, time: v, daysOfWeek })
             }}
           />
           <button type="button" onClick={() => setCustom((c) => !c)} className="self-start text-caption text-muted-foreground underline-offset-4 hover:underline">
@@ -67,7 +78,7 @@ export function ReminderEditor({ taskName, pref, onSaved }: { taskName: string; 
                     onClick={() => {
                       const next = on ? daysOfWeek.filter((d) => d !== i) : [...daysOfWeek, i].sort()
                       setDaysOfWeek(next)
-                      save({ activityId: pref.activityId, enabled, time, daysOfWeek: next })
+                      save({ activityId, enabled, time, daysOfWeek: next })
                     }}
                     className={chip(on)}
                   >

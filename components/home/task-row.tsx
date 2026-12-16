@@ -176,7 +176,7 @@ export function TaskRow({
           <Dialog aria-label={`Reminder for ${task.name}`} className="pb-[env(safe-area-inset-bottom)]">
             <span aria-hidden className="mx-auto mt-3 block h-1 w-10 rounded-full bg-hairline" />
             <div className="px-4 pb-8 pt-4">
-              <ReminderEditor taskName={task.name} pref={pref} onSaved={onReminderSaved} />
+              <ReminderEditor activityId={task.id} taskName={task.name} pref={pref} onSaved={onReminderSaved} />
             </div>
           </Dialog>
         </Modal>
