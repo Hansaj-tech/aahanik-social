@@ -4,7 +4,7 @@ import type { DigestRow } from '@/lib/dal/leaderboard'
 
 const pts = (n: number) => n.toLocaleString('en-IN')
 
-/** A read-only snapshot for admins: top 3 by this week's Rajipo, per Kshetra. */
+/** A read-only snapshot for admins: top 3 by overall Rajipo, per Kshetra. */
 export function WeeklyDigest({ groups }: { groups: { kshetra: string; top: DigestRow[] }[] }) {
   if (groups.length === 0) {
     return <p className="text-body text-muted-foreground">No Kshetras with members yet.</p>
@@ -12,14 +12,14 @@ export function WeeklyDigest({ groups }: { groups: { kshetra: string; top: Diges
 
   return (
     <section>
-      <h2 className="font-display text-heading">This week’s digest</h2>
-      <p className="mt-1 text-body text-muted-foreground">Top 3 by Rajipo earned since Monday, per Kshetra.</p>
+      <h2 className="font-display text-heading">Digest</h2>
+      <p className="mt-1 text-body text-muted-foreground">Top 3 by overall Rajipo, per Kshetra.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {groups.map((g) => (
           <div key={g.kshetra} className="rounded-2xl bg-white p-4 shadow-card">
             <p className="font-display text-body">{g.kshetra}</p>
             {g.top.length === 0 ? (
-              <p className="mt-2 text-caption text-muted-foreground">No Rajipo yet this week.</p>
+              <p className="mt-2 text-caption text-muted-foreground">No Rajipo yet.</p>
             ) : (
               <ul className="mt-3 flex flex-col gap-2.5">
                 {g.top.map((r, i) => (

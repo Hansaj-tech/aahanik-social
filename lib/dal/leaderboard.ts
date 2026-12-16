@@ -1,7 +1,7 @@
 import 'server-only'
 import { adminDb, COL, type UserDoc } from '@/db'
-import { activeDateFor, canModerate, displayStreak, moderatedKshetras, type Actor } from '@/lib/policy'
-import { monthKey, weekKey } from '@/lib/rajipo-period'
+import { canModerate, displayStreak, moderatedKshetras, type Actor } from '@/lib/policy'
+import { monthKey } from '@/lib/rajipo-period'
 import { KSHETRAS } from '@/lib/constants'
 
 export interface LeaderRow {
@@ -116,9 +116,10 @@ export interface DigestRow {
 }
 
 /**
- * Top 3 by this week's Rajipo, per Kshetra — a read-only snapshot for admins to
- * glance at or share, distinct from the personalized weekly-recap push notification.
- * An app admin sees every Kshetra; a Kshetra admin sees only the ones they moderate.
+ * Top 3 by overall (lifetime) Rajipo, per Kshetra — a read-only snapshot for
+ * admins to glance at or share, distinct from the personalized weekly-recap
+ * push notification. An app admin sees every Kshetra; a Kshetra admin sees
+ * only the ones they moderate.
  */
 export async function getWeeklyDigest(actor: Actor): Promise<{ kshetra: string; top: DigestRow[] }[]> {
   const scope = moderatedKshetras(actor)
@@ -126,13 +127,12 @@ export async function getWeeklyDigest(actor: Actor): Promise<{ kshetra: string; 
   let query = adminDb().collection(COL.users) as FirebaseFirestore.Query
   if (scope) query = query.where('kshetra', 'in', scope.slice(0, 10))
   const snap = await query.get()
-  const wk = weekKey(activeDateFor('Asia/Kolkata'))
 
   const byKshetra = new Map<string, DigestRow[]>()
   for (const doc of snap.docs) {
     const u = doc.data() as UserDoc
     if (!u.kshetra) continue
-    const points = u.weeklyRajipoWeek === wk ? u.weeklyRajipo : 0
+    const points = u.rajipo
     const list = byKshetra.get(u.kshetra) ?? []
     list.push({ username: u.username, displayName: u.displayName, avatarUrl: u.avatarUrl, points })
     byKshetra.set(u.kshetra, list)

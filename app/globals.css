@@ -43,7 +43,7 @@
   /* Gradients, for four places only: the ring, the leaderboard stage, the celebration, the profile band. */
   --gradient-stage: linear-gradient(170deg, #7c2d12 0%, #c2410c 100%);
   --gradient-joy: linear-gradient(150deg, #9a3412 0%, #c2410c 45%, #f5a623 100%);
-  --gradient-band: linear-gradient(100deg, #fde68a 0%, #fed7aa 50%, #fecaca 100%);
+  --gradient-band: #ea580c;
   --ink: #3b1d0a;
   --ink-soft: #6b4321;
   --surface: #fff3e0;

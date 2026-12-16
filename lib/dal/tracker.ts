@@ -39,7 +39,7 @@ export interface TrackerState {
   activities: Activity[]
   /** Ids ticked for this day (daily tasks) or ever (one-time tasks). */
   done: string[]
-  /** Days in a row with at least one main task ticked. */
+  /** Days in a row with every active main task ticked. */
   streak: number
   /** Consecutive-day streak per task id. */
   streaks: Record<string, number>
@@ -58,35 +58,32 @@ export async function getTracker(actor: Actor, knownTz?: string): Promise<Tracke
   const tz = knownTz ?? (await getTimezone(actor))
   const date = activeDateFor(tz)
   const calendarToday = activeDateFor(tz, new Date(Date.now() + 6 * 3600_000)) // local calendar date
-  const [acts, allActs] = await Promise.all([listActivities(date), listActivities(date, { includeInactive: true })])
+  const acts = await listActivities(date)
   const since = addDays(date, -400)
   const prevDate = addDays(date, -1)
 
-  const [historySnap, oneTimeSnap, userSnap] = await Promise.all([
+  const [historySnap, oneTimeSnap, perfectSnap, userSnap] = await Promise.all([
     userRef.collection(SUBCOL.activityLogs).where('date', '>=', since).get(),
     userRef.collection(SUBCOL.bonusTaskCompletions).get(),
+    userRef.collection(SUBCOL.perfectDays).where('date', '>=', since).get(),
     userRef.get(),
   ])
   const me = userSnap.data() as UserDoc | undefined
 
-  const allMainIds = new Set(allActs.filter((a) => a.kind === 'main').map((a) => a.id))
   const activeMainIds = new Set(acts.filter((a) => a.kind === 'main').map((a) => a.id))
 
   // byActivity[id] = every date that activity was ticked, from the per-day docs.
   const byActivity = new Map<string, string[]>()
   let todayPoints = 0
-  const mainDoneDates: string[] = []
   for (const doc of historySnap.docs) {
     const dayLog = doc.data() as ActivityLogDoc
-    let hasMain = false
     for (const id of Object.keys(dayLog.activities)) {
       if (!byActivity.has(id)) byActivity.set(id, [])
       byActivity.get(id)!.push(dayLog.date)
-      if (allMainIds.has(id)) hasMain = true
     }
     if (dayLog.date === date) todayPoints = dayLog.totalPoints
-    if (hasMain) mainDoneDates.push(dayLog.date)
   }
+  const perfectDates = perfectSnap.docs.map((d) => d.id) // doc id is the date key
   const oneTimeDone = new Set(oneTimeSnap.docs.map((d) => d.id))
   const done = acts.filter((a) => (a.oneTime ? oneTimeDone.has(a.id) : byActivity.get(a.id)?.includes(date))).map((a) => a.id)
   const week = Array.from({ length: 7 }, (_, i) => {
@@ -108,7 +105,7 @@ export async function getTracker(actor: Actor, knownTz?: string): Promise<Tracke
     todayPoints,
     rajipo: me?.rajipo ?? 0,
     // From history, not the saved field, so a broken streak shows as 0 straight away.
-    streak: streakFromDates(mainDoneDates, date),
+    streak: streakFromDates(perfectDates, date),
     longestStreak: me?.longestStreak ?? 0,
     week,
     previous: {
@@ -190,30 +187,30 @@ export async function setActivity(
   let streak: number
   let rajipoAfter: number
   if (act.kind === 'main') {
-    const [allMainSnap, activeMainSnap, historySnap, userSnap] = await Promise.all([
-      db.collection(COL.activities).where('kind', '==', 'main').get(),
+    const [activeMainSnap, perfectSnap, userSnap] = await Promise.all([
       db.collection(COL.activities).where('kind', '==', 'main').where('active', '==', true).get(),
-      userRef.collection(SUBCOL.activityLogs).where('date', '>=', addDays(active, -400)).get(),
+      userRef.collection(SUBCOL.perfectDays).where('date', '>=', addDays(active, -400)).get(),
       userRef.get(),
     ])
-    const allMainIds = new Set(allMainSnap.docs.map((d) => d.id))
     const activeMainIds = new Set(activeMainSnap.docs.map((d) => d.id))
-    const mainDoneDates = historySnap.docs
-      .filter((d) => Object.keys((d.data() as ActivityLogDoc).activities).some((id) => allMainIds.has(id)))
-      .map((d) => d.id) // doc id is the date key
-    streak = streakFromDates(mainDoneDates, active)
-    const lastSubmittedDate = mainDoneDates.sort().at(-1) ?? null
     const me = userSnap.data() as UserDoc
-    const longestStreak = Math.max(me.longestStreak, streak)
 
     const dayActs = (daySnapAfter.data() as ActivityLogDoc | undefined)?.activities ?? {}
     const mainDone = Object.keys(dayActs).filter((id) => activeMainIds.has(id)).length
     const perfectRef = userRef.collection(SUBCOL.perfectDays).doc(date)
-    const wasPerfect = (await perfectRef.get()).exists
+    const wasPerfect = perfectSnap.docs.some((d) => d.id === date)
     const isPerfect = activeMainIds.size > 0 && mainDone >= activeMainIds.size
     if (isPerfect) await perfectRef.set({ date, createdAt: nowIso })
     else if (wasPerfect) await perfectRef.delete()
     const perfectCountDelta = (isPerfect ? 1 : 0) - (wasPerfect ? 1 : 0)
+
+    // The main streak is consecutive perfect days (every active main task done) — not just any main task.
+    const perfectDates = new Set(perfectSnap.docs.map((d) => d.id)) // doc id is the date key
+    if (isPerfect) perfectDates.add(date)
+    else perfectDates.delete(date)
+    streak = streakFromDates(perfectDates, active)
+    const lastSubmittedDate = [...perfectDates].sort().at(-1) ?? null
+    const longestStreak = Math.max(me.longestStreak, streak)
 
     await userRef.update({
       rajipo: FieldValue.increment(delta),
