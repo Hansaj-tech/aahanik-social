@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Pencil, Trash } from '@/components/icons'
+import { NoticeIcon, Pencil, Trash } from '@/components/icons'
 import { toast } from 'sonner'
 import { Select } from '@/components/base/select/select'
 import { TextArea } from '@/components/base/textarea/textarea'
@@ -108,8 +108,15 @@ export function NotificationComposer({ announcements }: { announcements: Announc
               editingId === a.id ? (
                 <EditRow key={a.id} a={a} onDone={() => (setEditingId(null), router.refresh())} onCancel={() => setEditingId(null)} />
               ) : (
-                <div key={a.id} className="flex items-start justify-between gap-3 rounded-2xl border border-border p-3">
-                  <div>
+                <div key={a.id} className="flex items-start gap-3 rounded-2xl p-3 ring-1 ring-hairline">
+                  <span
+                    aria-hidden
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                    style={{ background: 'var(--tone-aarti-soft)', color: 'var(--tone-aarti)' }}
+                  >
+                    <NoticeIcon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
                     <p className="whitespace-pre-wrap text-body text-foreground">{a.message}</p>
                     <p className="mt-1 text-caption text-muted-foreground">{a.kshetra ? `Targeted: ${a.kshetra}` : 'All users'}</p>
                   </div>

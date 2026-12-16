@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowUp, Pencil, Plus } from '@/components/icons'
+import { AartiIcon, ArrowDown, ArrowUp, MansiIcon, OtherIcon, Pencil, PoojaIcon, Plus, VanchanIcon } from '@/components/icons'
 import { toast } from 'sonner'
 import { Button } from '@/components/base/buttons/button'
 import { Input } from '@/components/base/input/input'
@@ -28,6 +28,14 @@ export interface AdminActivity {
 type Draft = Omit<AdminActivity, 'id' | 'link' | 'group'> & { link: string; group: ActivityGroup }
 
 const blank: Draft = { name: '', group: 'other', kind: 'bonus', points: 10, active: true, oneTime: false, startDate: null, endDate: null, link: '' }
+
+const GROUP_ICON: Record<ActivityGroup, typeof AartiIcon> = {
+  aarti: AartiIcon,
+  mansi: MansiIcon,
+  vanchan: VanchanIcon,
+  pooja: PoojaIcon,
+  other: OtherIcon,
+}
 
 function toDraft(a: AdminActivity): Draft {
   return { ...a, link: a.link ?? '', group: (ACTIVITY_GROUPS as readonly string[]).includes(a.group) ? (a.group as ActivityGroup) : 'other' }
@@ -124,7 +132,20 @@ export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }
                 <Form initial={toDraft(a)} saving={pending} onCancel={() => setEditing(null)} onSave={(d) => save(a.id, d)} />
               </li>
             ) : (
-              <li key={a.id} className={cn('flex items-center gap-2 px-3 py-2', !a.active && 'opacity-55')}>
+              <li key={a.id} className={cn('flex items-center gap-3 px-3 py-2', !a.active && 'opacity-55')}>
+                {(() => {
+                  const g = (ACTIVITY_GROUPS as readonly string[]).includes(a.group) ? (a.group as ActivityGroup) : 'other'
+                  const Icon = GROUP_ICON[g]
+                  return (
+                    <span
+                      aria-hidden
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                      style={{ background: `var(--tone-${g}-soft)`, color: `var(--tone-${g})` }}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </span>
+                  )
+                })()}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{a.name}</p>
                   <p className="truncate text-caption text-muted-foreground">

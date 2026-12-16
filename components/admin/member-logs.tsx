@@ -5,6 +5,7 @@ import { InputBase, TextField } from '@/components/base/input/input'
 import { Button } from '@/components/base/buttons/button'
 import { Search, X } from '@/components/icons'
 import { UserAvatar } from '@/components/user-avatar'
+import { Bone } from '@/components/skeletons'
 import { getMemberLogsAction, searchMembersAction } from '@/app/actions/admin'
 import type { DailyLogDay, LogMember } from '@/lib/dal/admin-logs'
 import { toast } from 'sonner'
@@ -110,17 +111,21 @@ export function MemberLogs() {
         {member && (
           <div className="flex flex-col gap-2 border-t border-border pt-4">
             {pending || days === null ? (
-              <p className="text-body text-muted-foreground">Loading…</p>
+              <div role="status" aria-label="Loading" className="flex flex-col gap-2">
+                <Bone className="h-14 w-full" />
+                <Bone className="h-14 w-full" />
+                <Bone className="h-14 w-full" />
+              </div>
             ) : days.every((d) => d.items.length === 0) ? (
               <p className="text-body text-muted-foreground">No ticks in the last 30 days.</p>
             ) : (
               days
                 .filter((d) => d.items.length > 0)
                 .map((d) => (
-                  <div key={d.date} className="rounded-2xl border border-border p-3 text-body">
+                  <div key={d.date} className="rounded-2xl p-3 text-body ring-1 ring-hairline">
                     <div className="flex items-center justify-between">
                       <p className="font-medium">{fmt(d.date)}</p>
-                      <p className="text-caption text-muted-foreground">{d.total} Rajipo</p>
+                      <p className="text-caption text-muted-foreground tabular-nums">{d.total} Rajipo</p>
                     </div>
                     <p className="mt-0.5 text-caption text-muted-foreground">{d.items.map((i) => i.name).join(', ')}</p>
                   </div>

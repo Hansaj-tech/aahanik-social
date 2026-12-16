@@ -20,6 +20,7 @@ type Role = 'member' | 'kshetra_admin' | 'admin'
 interface Staff {
   username: string
   displayName: string
+  avatarUrl: string | null
   role: Role
   adminKshetras: string[]
 }

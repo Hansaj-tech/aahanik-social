@@ -19,6 +19,7 @@ type Role = 'member' | 'kshetra_admin' | 'admin'
 interface Staff {
   username: string
   displayName: string
+  avatarUrl: string | null
   role: Role
   adminKshetras: string[]
 }
@@ -168,8 +169,9 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
 
         <div className="flex flex-col gap-2 border-t border-border pt-4">
           {staff.map((s) => (
-            <div key={s.username} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-border p-3 text-body">
-              <div className="min-w-0 basis-full">
+            <div key={s.username} className="flex flex-wrap items-center gap-3 rounded-2xl p-3 text-body ring-1 ring-hairline">
+              <UserAvatar name={s.displayName} src={s.avatarUrl} className="h-9 w-9" />
+              <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{s.displayName}</p>
                 <p className="truncate text-caption text-muted-foreground">@{s.username}</p>
               </div>

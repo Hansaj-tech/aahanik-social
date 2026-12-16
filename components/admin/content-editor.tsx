@@ -52,7 +52,7 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
         <p className="mt-1 text-muted-foreground">What everyone sees above and beside their tasks.</p>
       </div>
 
-      <fieldset className="flex flex-col gap-3">
+      <fieldset className="flex flex-col gap-3 rounded-[20px] bg-white p-5 shadow-card">
         <legend className="mb-1 text-heading font-display">This week’s Vanchan</legend>
         <TextArea label="Vachnamrut reading" {...bind('vachnamrut')} rows={2} placeholder="e.g. Gadhada Pratham 1 to 5" />
         <Input label="Vachnamrut link" {...bind('vachnamrutLink')} placeholder="https://" />
@@ -60,14 +60,14 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
         <Input label="Swamini Vato link" {...bind('swaminiVatoLink')} placeholder="https://" />
       </fieldset>
 
-      <fieldset className="flex flex-col gap-3">
+      <fieldset className="flex flex-col gap-3 rounded-[20px] bg-white p-5 shadow-card">
         <legend className="mb-1 text-heading font-display">Quote and motivations</legend>
         <TextArea label="Quote (shown when there are no motivations)" {...bind('dailyQuote')} rows={2} />
         <TextArea label="Motivations, one per line (they take turns)" {...bind('motivations')} rows={4} />
         <div className="sm:w-56"><Input label="Hours before the next one" {...bind('motivationHours')} type="number" /></div>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-3">
+      <fieldset className="flex flex-col gap-3 rounded-[20px] bg-white p-5 shadow-card">
         <legend className="mb-1 text-heading font-display">Guru image and badges</legend>
         <TextArea label="Image links, one per line (the first is shown next to the greeting)" {...bind('guruImages')} rows={3} placeholder="https://" />
         <Input label="Badge milestones in Rajipo, comma separated" {...bind('achievementStages')} />
