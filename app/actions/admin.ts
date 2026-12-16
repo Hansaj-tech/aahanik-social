@@ -9,7 +9,7 @@ import { createActivity, moveActivity, saveConfig, updateActivity } from '@/lib/
 import { searchMembers, getMemberLogs, type LogMember, type DailyLogDay } from '@/lib/dal/admin-logs'
 import { ACTIVITY_GROUPS, KSHETRAS } from '@/lib/constants'
 import { run, UserError, type Result } from '@/lib/dal/result'
-import { kshetra, username, uuid } from './schemas'
+import { kshetra, username, docId } from './schemas'
 
 const announceSchema = z.object({ message: z.string().trim().min(1).max(500), kshetra: kshetra.nullable() })
 
@@ -26,13 +26,13 @@ export async function createAnnouncementAction(input: z.input<typeof announceSch
 export async function deleteAnnouncementAction(id: string): Promise<Result> {
   return run(async () => {
     const me = await requireUser()
-    await deleteAnnouncement(toActor(me), uuid.parse(id))
+    await deleteAnnouncement(toActor(me), docId.parse(id))
     revalidatePath('/', 'layout')
     return undefined
   })
 }
 
-const updateAnnounceSchema = announceSchema.extend({ id: uuid })
+const updateAnnounceSchema = announceSchema.extend({ id: docId })
 
 export async function updateAnnouncementAction(input: z.input<typeof updateAnnounceSchema>): Promise<Result> {
   return run(async () => {

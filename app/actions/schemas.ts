@@ -9,7 +9,10 @@ export const username = z
 export const displayName = z.string().trim().min(1, 'Enter your name').max(60, 'Keep your name under 60 characters')
 export const kshetra = z.enum(KSHETRAS, { message: 'Pick your Kshetra' })
 export const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
-export const uuid = z.uuid()
+/** A Firestore auto-generated document id (20 alphanumeric chars) — not an RFC UUID. */
+export const docId = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{1,64}$/, 'Invalid id')
 export const gunBody = z
   .string()
   .trim()

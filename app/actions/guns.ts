@@ -7,7 +7,7 @@ import { requireUser, toActor } from '@/lib/dal/session'
 import { createGun, getFeed, reviewGun, setHidden, togglePraise, type GunView } from '@/lib/dal/guns'
 import { searchUsers, type PublicUser } from '@/lib/dal/users'
 import { run, UserError, type Result } from '@/lib/dal/result'
-import { feedQuery, gunBody, username, uuid } from './schemas'
+import { feedQuery, gunBody, username, docId } from './schemas'
 
 async function assertHuman() {
   const verification = await checkBotId()
@@ -45,7 +45,7 @@ export async function praiseAction(id: string, praise: boolean): Promise<Result<
   return run(async () => {
     await assertHuman()
     const me = await requireUser()
-    const res = await togglePraise(toActor(me), uuid.parse(id), z.boolean().parse(praise))
+    const res = await togglePraise(toActor(me), docId.parse(id), z.boolean().parse(praise))
     revalidatePath('/feed') // also clears remembered pages, so the heart is right after switching tabs
     return res
   })
@@ -54,7 +54,7 @@ export async function praiseAction(id: string, praise: boolean): Promise<Result<
 export async function hideGunAction(id: string, hidden: boolean): Promise<Result> {
   return run(async () => {
     const me = await requireUser()
-    await setHidden(toActor(me), uuid.parse(id), z.boolean().parse(hidden))
+    await setHidden(toActor(me), docId.parse(id), z.boolean().parse(hidden))
     revalidatePath(`/u/${me.username}`)
     revalidatePath(`/gun/${id}`)
     return undefined
@@ -62,7 +62,7 @@ export async function hideGunAction(id: string, hidden: boolean): Promise<Result
 }
 
 const reviewSchema = z.object({
-  id: uuid,
+  id: docId,
   approve: z.boolean(),
   reason: z.string().trim().max(280).nullable().optional(),
 })
