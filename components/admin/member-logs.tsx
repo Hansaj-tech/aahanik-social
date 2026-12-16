@@ -186,7 +186,7 @@ export function MemberLogs({ viewerUsername }: { viewerUsername: string }) {
   }, [query, member])
 
   return (
-    <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+    <section className="rounded-[24px] bg-white shadow-card">
       <header className="flex flex-col gap-1 px-6 pt-6">
         <h2 className="font-display text-heading">Member activity</h2>
         <p className="text-body text-muted-foreground">Search a member to see their stats, activity breakdown, and ગુણ.</p>
