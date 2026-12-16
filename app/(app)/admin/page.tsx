@@ -5,6 +5,8 @@ import { listAll } from '@/lib/dal/announcements'
 import { listStaff } from '@/lib/dal/users'
 import { isAppAdmin } from '@/lib/policy'
 import { AdminTabs } from '@/components/admin/admin-tabs'
+import { StatTile } from '@/components/admin/stat-tile'
+import { ShieldCheck, NoticeIcon, Heart, AuditIcon } from '@/components/icons'
 import { listActivities } from '@/lib/dal/tracker'
 import { getConfig } from '@/lib/dal/config'
 import { listAuditLog } from '@/lib/dal/audit'
@@ -29,6 +31,12 @@ export default async function AdminPage() {
       <div>
         <h1 className="text-display font-display">Admin</h1>
         <p className="mt-1 text-muted-foreground">{appAdmin ? 'App administrator' : `Kshetra admin · ${me.adminKshetras.join(', ')}`}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <StatTile icon={Heart} value={pending.length} label="Pending ગુણ" tone="var(--tone-pooja)" toneSoft="var(--tone-pooja-soft)" />
+        {appAdmin && <StatTile icon={ShieldCheck} value={staff.length} label="Staff" tone="var(--tone-vanchan)" toneSoft="var(--tone-vanchan-soft)" />}
+        {appAdmin && <StatTile icon={NoticeIcon} value={announcements.length} label="Announcements" tone="var(--tone-aarti)" toneSoft="var(--tone-aarti-soft)" />}
+        {appAdmin && <StatTile icon={AuditIcon} value={audit.length} label="Audit entries" tone="var(--tone-mansi)" toneSoft="var(--tone-mansi-soft)" />}
       </div>
       <AdminTabs
         pending={pending}

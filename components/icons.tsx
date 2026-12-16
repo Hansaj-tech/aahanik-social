@@ -8,6 +8,7 @@ import {
   ArrowSquareOutIcon,
   BookBookmarkIcon,
   BookOpenTextIcon,
+  ClockCounterClockwiseIcon,
   FlowerLotusIcon,
   HandHeartIcon,
   HandsClappingIcon,
@@ -70,3 +71,4 @@ export const FullDayIcon = (p: P) => <SealCheckIcon aria-hidden weight="fill" {.
 export const BadgeIcon = (p: P) => <MedalIcon weight="duotone" {...p} />
 export const NoticeIcon = (p: P) => <MegaphoneIcon weight="duotone" {...p} />
 export const ChaturmasIcon = (p: P) => <BookBookmarkIcon weight="duotone" {...p} />
+export const AuditIcon = (p: P) => <ClockCounterClockwiseIcon weight="duotone" {...p} />
