@@ -1,0 +1,112 @@
+// One-off/reusable generator: reads raw outline (and, where needed, filled)
+// SVGs from @material-symbols/svg-400 and emits components/icons.tsx.
+// Run with: node scripts/generate-material-icons.mjs
+import { readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const root = path.join(__dirname, '..')
+const svgDir = path.join(root, 'node_modules/@material-symbols/svg-400/outlined')
+
+function pathDataOf(name) {
+  const file = readFileSync(path.join(svgDir, `${name}.svg`), 'utf8')
+  const m = file.match(/<path d="([^"]+)"/)
+  if (!m) throw new Error(`No path found in ${name}.svg`)
+  return m[1]
+}
+
+// name -> { outline, fill? } — fill is only needed where a `weight="fill"` call site exists.
+const ICONS = {
+  // Plain re-exports (single outline shape each)
+  ArrowDown: 'arrow_downward',
+  ArrowUp: 'arrow_upward',
+  AtSign: 'alternate_email',
+  ChevronDown: 'keyboard_arrow_down',
+  ChevronLeft: 'chevron_left',
+  ChevronRight: 'chevron_right',
+  Check: 'check',
+  Download: 'download',
+  Share: 'ios_share',
+  ExternalLink: 'open_in_new',
+  Eye: 'visibility',
+  EyeOff: 'visibility_off',
+  Heart: 'favorite',
+  Lock: 'lock',
+  Search: 'search',
+  Pencil: 'edit',
+  PenLine: 'edit_note',
+  Play: 'play_arrow',
+  Plus: 'add',
+  ShieldCheck: 'verified_user',
+  LogOut: 'logout',
+  Trash: 'delete',
+  X: 'close',
+  // Sections (things)
+  AartiIcon: 'flare',
+  MansiIcon: 'self_improvement',
+  VanchanIcon: 'menu_book',
+  PoojaIcon: 'local_florist',
+  OtherIcon: 'volunteer_activism',
+  // Marks / misc, fixed weight
+  BadgeIcon: 'military_tech',
+  NoticeIcon: 'campaign',
+  ChaturmasIcon: 'auto_stories',
+  AuditIcon: 'history',
+}
+
+// Needs both outline + fill, switched at runtime by a `weight="fill"` prop.
+const FILLABLE = {
+  Crown: 'crown',
+  StreakIcon: 'bolt',
+  FullDayIcon: 'verified',
+  AahanikTab: 'checklist',
+  LeaderboardTab: 'trophy',
+  FeedTab: 'groups',
+  ProfileTab: 'account_circle',
+}
+
+const simpleEntries = Object.entries(ICONS).map(([name, file]) => [name, { outline: pathDataOf(file) }])
+const fillableEntries = Object.entries(FILLABLE).map(([name, file]) => [
+  name,
+  { outline: pathDataOf(file), fill: pathDataOf(`${file}-fill`) },
+])
+const all = Object.fromEntries([...simpleEntries, ...fillableEntries])
+
+function esc(s) {
+  return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+}
+
+const lines = []
+lines.push(`/**`)
+lines.push(` * Every icon in the app, by meaning. Material Symbols (outlined), as static SVG`)
+lines.push(` * path data baked in at build time — no font/ligature, no runtime dependency.`)
+lines.push(` * Regenerate with \`node scripts/generate-material-icons.mjs\` after editing the`)
+lines.push(` * ICONS/FILLABLE maps there. A filled ('weight="fill"') variant only exists for`)
+lines.push(` * icons that actually need to switch at runtime (tabs, crown, streak, full day).`)
+lines.push(` */`)
+lines.push(`import type { SVGProps } from 'react'`)
+lines.push(``)
+lines.push(`type Weight = 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone'`)
+lines.push(`export type IconProps = SVGProps<SVGSVGElement> & { weight?: Weight }`)
+lines.push(``)
+lines.push(`function makeIcon(outline: string, fill?: string) {`)
+lines.push(`  const Icon = ({ weight, ...rest }: IconProps) => (`)
+lines.push(`    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" fill="currentColor" width="1em" height="1em" {...rest}>`)
+lines.push(`      <path d={weight === 'fill' && fill ? fill : outline} />`)
+lines.push(`    </svg>`)
+lines.push(`  )`)
+lines.push(`  return Icon`)
+lines.push(`}`)
+lines.push(``)
+
+for (const [name, { outline, fill }] of Object.entries(all)) {
+  if (fill) {
+    lines.push(`export const ${name} = makeIcon("${esc(outline)}", "${esc(fill)}")`)
+  } else {
+    lines.push(`export const ${name} = makeIcon("${esc(outline)}")`)
+  }
+}
+
+writeFileSync(path.join(root, 'components/icons.tsx'), lines.join('\n') + '\n')
+console.log(`Wrote components/icons.tsx with ${Object.keys(all).length} icons.`)

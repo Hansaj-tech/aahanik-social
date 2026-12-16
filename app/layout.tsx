@@ -1,23 +1,29 @@
 import type { Metadata, Viewport } from 'next'
-import { Noto_Sans_Gujarati, PT_Sans, Roboto } from 'next/font/google'
+import { Instrument_Sans, Noto_Sans_Gujarati, Spline_Sans_Mono, Wix_Madefor_Display } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { Toaster } from 'sonner'
 import { RouteProvider } from '@/providers/router-provider'
 import './globals.css'
 
-// PT Sans (bold) for headings and bold text, Roboto for everything else.
-// Neither has Gujarati glyphs, so Noto Sans Gujarati sits behind both in the
-// stack for ગુણ and Chaturmas readings.
-const ptSans = PT_Sans({
+// Wix Madefor Display (headings, bold text), Instrument Sans for everything else,
+// Spline Sans Mono for tabular/technical labels. None have Gujarati glyphs, so
+// Noto Sans Gujarati sits behind all three in the stack for ગુણ and Chaturmas readings.
+const wixMadefor = Wix_Madefor_Display({
   subsets: ['latin'],
-  weight: ['700'],
-  variable: '--font-pt-sans',
+  weight: ['600', '700'],
+  variable: '--font-wix-madefor',
 })
 
-const roboto = Roboto({
+const instrumentSans = Instrument_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-instrument-sans',
+})
+
+const splineMono = Spline_Sans_Mono({
   subsets: ['latin'],
   weight: ['400', '500'],
-  variable: '--font-roboto',
+  variable: '--font-spline-mono',
 })
 
 const gujarati = Noto_Sans_Gujarati({
@@ -42,8 +48,8 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  // One colour on purpose: the app has a single (light) theme and a white header.
-  themeColor: '#ffffff',
+  // One colour on purpose: the app has a single (light) theme and a warm cream header.
+  themeColor: '#fff3e0',
   width: 'device-width',
   initialScale: 1,
   // Lets env(safe-area-inset-*) work (notch, home indicator); never disable zoom.
@@ -53,7 +59,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${ptSans.variable} ${roboto.variable} ${gujarati.variable}`}>
+    <html lang="en" className={`${wixMadefor.variable} ${instrumentSans.variable} ${splineMono.variable} ${gujarati.variable}`}>
       <body className="font-sans antialiased">
         <RouteProvider>{children}</RouteProvider>
         <Toaster position="top-center" toastOptions={{ className: 'font-sans text-body' }} />

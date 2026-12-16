@@ -52,7 +52,7 @@ export const BADGE_TIERS = [
   { name: 'Gold', color: '#d4a20b' },
   { name: 'Diamond', color: '#1aa3bf' },
   { name: 'Platinum', color: '#7c5cd6' },
-  { name: 'Divine', color: '#b91c1c' },
+  { name: 'Divine', color: '#c2410c' },
 ] as const
 
 /** Before this local hour, you are still filling in yesterday's Aahanik. */

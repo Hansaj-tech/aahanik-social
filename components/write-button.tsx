@@ -21,7 +21,7 @@ export function WriteButton() {
   }, [])
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom)+16px)] z-30">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(96px+env(safe-area-inset-bottom))] z-30">
       <div className="mx-auto flex max-w-2xl justify-end px-4">
         <Link
           href="/gun/new"

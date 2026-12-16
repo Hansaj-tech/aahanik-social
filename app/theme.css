@@ -1,11 +1,11 @@
 /* Untitled UI theme (https://www.untitledui.com/react), tuned to Aahanik:
-   red brand, neutral zinc greys, PT Sans + Roboto, and the 4-size type scale.
+   saffron brand, warm neutrals, Wix Madefor Display + Instrument Sans, and the 4-size type scale.
    Light mode only; the upstream dark-mode block is left out. */
 @theme {
     /* FONT FAMILY */
-    --font-body: var(--font-roboto), var(--font-gujarati), system-ui, sans-serif;
-    --font-display: var(--font-pt-sans), var(--font-gujarati), system-ui, sans-serif;
-    --font-mono: ui-monospace, "Roboto Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    --font-body: var(--font-instrument-sans), var(--font-gujarati), system-ui, sans-serif;
+    --font-display: var(--font-wix-madefor), var(--font-gujarati), system-ui, sans-serif;
+    --font-mono: var(--font-spline-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
     /* FONT SIZE: Untitled UI's names mapped onto Aahanik's four sizes (caption 13, body 16, heading 22, display 34). */
     --text-xs: 13px;
@@ -95,17 +95,17 @@
     --color-alpha-white: rgb(255 255 255);
     --color-alpha-black: rgb(0 0 0);
 
-    --color-brand-50: #fef2f2;
-    --color-brand-100: #fee2e2;
-    --color-brand-200: #fecaca;
-    --color-brand-300: #fca5a5;
-    --color-brand-400: #f87171;
-    --color-brand-500: #ef4444;
-    --color-brand-600: #dc2626;
-    --color-brand-700: #b91c1c;
-    --color-brand-800: #991b1b;
-    --color-brand-900: #7f1d1d;
-    --color-brand-950: #450a0a;
+    --color-brand-50: #fff7ed;
+    --color-brand-100: #ffedd5;
+    --color-brand-200: #fed7aa;
+    --color-brand-300: #fdba74;
+    --color-brand-400: #fb923c;
+    --color-brand-500: #f97316;
+    --color-brand-600: #ea580c;
+    --color-brand-700: #c2410c;
+    --color-brand-800: #9a3412;
+    --color-brand-900: #7c2d12;
+    --color-brand-950: #431407;
 
     /* LIGHT MODE VARIABLES */
 

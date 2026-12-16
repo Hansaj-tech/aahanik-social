@@ -24,15 +24,16 @@ export function AppShell({ username, children }: ShellProps) {
   ]
 
   return (
-    <div className="min-h-dvh bg-surface pb-[calc(64px+env(safe-area-inset-bottom))]">
+    <div className="min-h-dvh bg-surface pb-[calc(84px+env(safe-area-inset-bottom))]">
       <main className="mx-auto max-w-2xl pt-[env(safe-area-inset-top)]">{children}</main>
 
-      {/* Tab bar, docked to the bottom edge */}
+      {/* Tab bar: floats above the content, inset from the edges */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-hairline bg-white/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 [@media(prefers-reduced-transparency:reduce)]:bg-white"
+        className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <div className="mx-auto grid h-16 max-w-md grid-cols-4">
+        <div className="grid grid-cols-4 gap-1 rounded-full bg-ink p-1.5 shadow-lg">
           {tabs.map((t) => (
             <Link
               key={t.href}
@@ -41,11 +42,11 @@ export function AppShell({ username, children }: ShellProps) {
               prefetch={username !== null}
               aria-current={t.active ? 'page' : undefined}
               className={cn(
-                'flex flex-col items-center justify-center gap-1 text-caption font-medium transition-[color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.94]',
-                t.active ? 'text-ink' : 'text-muted-foreground',
+                'flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-caption font-medium transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.94]',
+                t.active ? 'bg-brand-700 text-white' : 'text-white/60 hover:text-white/85',
               )}
             >
-              <t.icon aria-hidden weight={t.active ? 'fill' : 'regular'} className="h-6 w-6" />
+              <t.icon aria-hidden weight={t.active ? 'fill' : 'regular'} className="h-5 w-5" />
               {t.label}
             </Link>
           ))}

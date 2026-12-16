@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * Circular progress: a soft track and an arc, crimson to rose unless `color` is given.
+ * Circular progress: a soft track and an arc, saffron to marigold unless `color` is given.
  * `inner` draws a second, thinner marigold arc inside it, for bonus tasks; it is hidden at 0.
  * The arc length transitions, so ticking a task visibly fills the ring.
  */
@@ -52,8 +52,8 @@ export function ProgressRing({
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
         <defs>
           <linearGradient id={gid} gradientUnits="userSpaceOnUse" x1={size} y1={size / 2} x2={0} y2={size / 2}>
-            <stop stopColor="#dc2626" />
-            <stop offset="1" stopColor="#db2777" />
+            <stop stopColor="#c2410c" />
+            <stop offset="1" stopColor="#f5a623" />
           </linearGradient>
         </defs>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />

@@ -8,24 +8,24 @@ People from 18 to 50 open Aahanik once or twice a day, often for under a minute.
 
 1. **One thing first.** Each screen has one element you notice before anything else. On home it is today's Rajipo.
 2. **Values beat labels.** The number is bigger than the words describing it.
-3. **Colour means something.** Red is the main action. Each section has its own hue. Nothing is coloured just to fill space.
+3. **Colour means something.** Saffron is the main action. Each section has its own hue. Nothing is coloured just to fill space.
 4. **Readable at 50, not childish at 18.** Large text and targets, no cartoon styling.
 
 ## Colour
 
-Mostly white and grey. Colour comes from the section hues; solid red is kept for the one main action on a screen.
+Mostly warm cream and white. Colour comes from the section hues; solid saffron is kept for the one main action on a screen.
 
-### Red
+### Saffron
 
 | Token | Hex | Use |
 |---|---|---|
-| `brand-50` | `#fef2f2` | Selected chip |
-| `brand-100` | `#fee2e2` | Hover on `brand-50` |
-| `brand-200` | `#fecaca` | Outline of a selected chip |
-| `brand-400` | `#f87171` | Decoration only |
-| `brand-500` | `#ef4444` | Graphics and focus rings, never text |
-| `brand-700` | `#b91c1c` | Main action |
-| `brand-800` | `#991b1b` | Pressed state; red text on a tint |
+| `brand-50` | `#fff7ed` | Selected chip |
+| `brand-100` | `#ffedd5` | Hover on `brand-50` |
+| `brand-200` | `#fed7aa` | Outline of a selected chip |
+| `brand-400` | `#fb923c` | Decoration only |
+| `brand-500` | `#f97316` | Graphics and focus rings, never text |
+| `brand-700` | `#c2410c` | Main action |
+| `brand-800` | `#9a3412` | Pressed state; saffron text on a tint |
 
 `brand-300`, `600`, `900` and `950` only complete the ramp for library components.
 
@@ -35,10 +35,10 @@ Each section card sets `--tone` and `--tone-soft`. Soft goes behind the icon and
 
 | Section | Tone | Soft |
 |---|---|---|
-| Aarti | `#b45309` amber | `#fef7e0` |
-| Mansi | `#6d28d9` violet | `#ede9fe` |
-| Vanchan | `#0369a1` blue | `#e0f2fe` |
-| Pooja | `#be185d` lotus pink | `#fce7f3` |
+| Aarti | `#9a3412` amber | `#fff1e0` |
+| Mansi | `#5b21b6` violet | `#ede9fe` |
+| Vanchan | `#075985` blue | `#e0f2fe` |
+| Pooja | `#831843` rose | `#fce7f3` |
 | Other | `#0f766e` teal | `#e0f7f2` |
 
 ### Gradients
@@ -49,11 +49,11 @@ Allowed in four places only: the progress ring, the leaderboard stage, the 100% 
 
 | Token | Hex | Use |
 |---|---|---|
-| `ink` | `#1c1c1e` | Headings, body text, numbers |
-| `ink-soft` | `#48484a` | Secondary text on tints, icons |
-| `muted-foreground` | `#636366` | Captions, counts, inactive tabs |
-| `hairline` | `#e5e5ea` | Borders, segmented control track |
-| `surface` | `#f2f2f7` | Page background, unticked task |
+| `ink` | `#3b1d0a` | Headings, body text, numbers |
+| `ink-soft` | `#6b4321` | Secondary text on tints, icons |
+| `muted-foreground` | `#7c4a26` | Captions, counts, inactive tabs |
+| `hairline` | `#f5dfc6` | Borders, segmented control track |
+| `surface` | `#fff3e0` | Page background, unticked task |
 | `white` | `#ffffff` | Cards |
 
 ### Marigold
@@ -74,19 +74,20 @@ Text needs at least 4.5:1; icons and progress graphics need 3:1.
 
 | Pair | Ratio |
 |---|---|
-| `ink` on white | 17.0 |
-| `muted-foreground` on `surface` | 5.4 |
-| `brand-700` on white, or white on `brand-700` | 6.5 |
-| `brand-800` on `brand-50` | 7.6 |
+| `ink` on white | 15.4 |
+| `muted-foreground` on `surface` | 6.7 |
+| `brand-700` on white, or white on `brand-700` | 5.2 |
+| `brand-800` on `brand-50` | 6.9 |
 | `genda-deep` on `genda-soft` | 5.8 |
-| `brand-700` on `brand-200` | 4.5, graphics only; use `brand-800` for text |
+| `destructive` on white | 6.5 |
+| `brand-700` on `brand-200` | 3.8, graphics only; use `brand-800` for text |
 | `genda` on white | 2.0, so always pair the bolt with a number in ink or grey |
 
 ## Type
 
 Agreed with the owner. Do not change fonts, sizes or weights without asking first.
 
-PT Sans 700 for headings and numbers that matter. Roboto 400 and 500 for everything else. Noto Sans Gujarati covers Gujarati text.
+Wix Madefor Display 700 for headings and numbers that matter. Instrument Sans 400 and 500 for everything else. Noto Sans Gujarati covers Gujarati text. Spline Sans Mono is reserved for Kshetra codes and other tabular/technical labels (`font-mono`).
 
 | Class | Size | Use |
 |---|---|---|
@@ -122,7 +123,7 @@ PT Sans 700 for headings and numbers that matter. Roboto 400 and 500 for everyth
 - **Praise:** a heart. It bursts once on the tap that praises, never on load or when removing praise.
 - **Task tile:** `surface` when open; the section's soft hue and a tick in its tone when done.
 - **Progress ring:** `surface` track, crimson-to-rose arc for main tasks, and a thin marigold arc inside it for bonus tasks. On a dark card, pass `color="#ffffff"`.
-- **Tab bar:** docked, four tabs (Aahanik, Leaderboard, Feed, Profile), translucent white. The active tab is ink with a filled icon. Chaturmas is hidden for now; its pages still work.
+- **Tab bar:** floats above the content on all four sides, four tabs (Aahanik, Leaderboard, Feed, Profile), a dark `ink` pill. The active tab is a solid `brand-700` pill with a filled icon; inactive tabs are translucent white text. Chaturmas is hidden for now; its pages still work.
 - **Write button:** floats above the tab bar and shrinks to a circle while scrolling down.
 - **Back link:** `BackLink` returns to where you came from.
 - **Loading:** every main page has a `loading.tsx` that matches its layout.
@@ -150,10 +151,10 @@ PT Sans 700 for headings and numbers that matter. Roboto 400 and 500 for everyth
 |---|---|
 | Let one number lead the screen | Add rows of stat cards |
 | Use flat, solid colour on cards and buttons | Add a gradient outside the four places above |
-| Keep the tab bar docked | Float it, or add a top bar |
+| Keep the tab bar floating, inset from the edges | Dock it full-width, or add a top bar |
 | Use tints for "selected" | Use solid red or black for "selected" |
 | Give each section its own hue | Colour everything red |
 
 ## Icons
 
-Phosphor, all from `components/icons.tsx`, where each icon has one meaning. Two-tone for things, regular or bold for actions, filled for marks and the active tab. In a server component, hand an icon to `Button` as an element (`<Pencil data-icon="leading" />`); passing the function crashes the page.
+Material Symbols (outlined), all from `components/icons.tsx`, where each icon has one meaning. Each is baked-in static SVG path data — no icon font, no runtime dependency — generated by `node scripts/generate-material-icons.mjs` from `@material-symbols/svg-400`; regenerate it after adding an icon to that script's `ICONS`/`FILLABLE` maps rather than hand-editing `icons.tsx`. Outlined by default; a handful of icons that need to switch at runtime (the tab bar, the leaderboard crown, the streak bolt, the full-day seal) carry both an outline and a filled path, selected with `weight="fill"`. In a server component, hand an icon to `Button` as an element (`<Pencil data-icon="leading" />`); passing the function crashes the page.

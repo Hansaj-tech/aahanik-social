@@ -24,41 +24,41 @@
 }
 
 :root {
-  /* 70-20-10: neutrals (70), red tints (20), solid red (10). Roles are in design.md.
-     The red ramp is --color-brand-* in theme.css. Marigold is for streak and bonus only. */
+  /* 70-20-10: neutrals (70), saffron tints (20), solid saffron (10). Roles are in design.md.
+     The saffron ramp is --color-brand-* in theme.css. Marigold is for streak and bonus only. */
   --genda: #f5a623;
   --genda-soft: #fdebc8;
   --genda-deep: #8a4b08;
   /* One hue per section: -soft behind, the plain one for icons, ticks and text. */
-  --tone-aarti: #b45309;
-  --tone-aarti-soft: #fef7e0;
-  --tone-mansi: #6d28d9;
+  --tone-aarti: #9a3412;
+  --tone-aarti-soft: #fff1e0;
+  --tone-mansi: #5b21b6;
   --tone-mansi-soft: #ede9fe;
-  --tone-vanchan: #0369a1;
+  --tone-vanchan: #075985;
   --tone-vanchan-soft: #e0f2fe;
-  --tone-pooja: #be185d;
+  --tone-pooja: #831843;
   --tone-pooja-soft: #fce7f3;
   --tone-other: #0f766e;
   --tone-other-soft: #e0f7f2;
   /* Gradients, for four places only: the ring, the leaderboard stage, the celebration, the profile band. */
-  --gradient-stage: linear-gradient(170deg, #0b3b4a 0%, #0f766e 100%);
-  --gradient-joy: linear-gradient(150deg, #9f1239 0%, #be185d 45%, #6d28d9 100%);
-  --gradient-band: linear-gradient(100deg, #fde68a 0%, #fbcfe8 50%, #ddd6fe 100%);
-  --ink: #1c1c1e;
-  --ink-soft: #48484a;
-  --surface: #f2f2f7;
-  --hairline: #e5e5ea;
+  --gradient-stage: linear-gradient(170deg, #7c2d12 0%, #c2410c 100%);
+  --gradient-joy: linear-gradient(150deg, #9a3412 0%, #c2410c 45%, #f5a623 100%);
+  --gradient-band: linear-gradient(100deg, #fde68a 0%, #fed7aa 50%, #fecaca 100%);
+  --ink: #3b1d0a;
+  --ink-soft: #6b4321;
+  --surface: #fff3e0;
+  --hairline: #f5dfc6;
 
   --background: #ffffff;
   --foreground: var(--ink);
   --muted: var(--surface);
-  --muted-foreground: #636366;
-  --destructive: #b91c1c;
+  --muted-foreground: #7c4a26;
+  --destructive: #ba1a1a;
   --border: var(--hairline);
 }
 
 @theme inline {
-  --font-sans: var(--font-roboto), var(--font-gujarati), system-ui, sans-serif;
+  --font-sans: var(--font-instrument-sans), var(--font-gujarati), system-ui, sans-serif;
 
   /* The 4-size scale is display/heading/body/caption. hero is a graphic numeral (podium) only. */
   --text-hero: 64px;
@@ -99,8 +99,8 @@
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
-  /* Two fonts, fixed weights. PT Sans 700 for headings, bold text and
-     .font-display; Roboto 400/500 for everything else. */
+  /* Two fonts, fixed weights. Wix Madefor Display 700 for headings, bold text and
+     .font-display; Instrument Sans 400/500 for everything else. */
   h1, h2, h3, strong, b, .font-display {
     font-family: var(--font-display);
     font-weight: 700;
@@ -174,7 +174,7 @@ button, [role='button'], [role='tab'] {
   animation: tick-pop 360ms var(--ease-out);
 }
 @keyframes tick-pop {
-  0% { transform: scale(0.8); box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone, #b91c1c) 35%, transparent); }
+  0% { transform: scale(0.8); box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone, #c2410c) 35%, transparent); }
   50% { transform: scale(1.15); box-shadow: 0 0 0 6px transparent; }
   100% { transform: scale(1); }
 }
