@@ -37,6 +37,7 @@ export function AdminTabs({
   config,
   audit,
   digest,
+  meUsername,
 }: {
   pending: GunView[]
   scope: string
@@ -47,20 +48,21 @@ export function AdminTabs({
   config: AppConfigData
   audit: AuditRow[]
   digest: { kshetra: string; top: DigestRow[] }[]
+  meUsername: string
 }) {
   if (!appAdmin) {
     return (
       <Tabs>
         <Tabs.List type="underline" items={[
           { id: 'approvals', label: 'Approvals', badge: pending.length || undefined },
-          { id: 'logs', label: 'Daily logs' },
+          { id: 'logs', label: 'Member activity' },
           { id: 'digest', label: 'Digest' },
         ]} />
         <Tabs.Panel id="approvals" className="mt-6">
           <ModerationQueue initial={pending} scope={scope} />
         </Tabs.Panel>
         <Tabs.Panel id="logs" className="mt-6">
-          <MemberLogs />
+          <MemberLogs viewerUsername={meUsername} />
         </Tabs.Panel>
         <Tabs.Panel id="digest" className="mt-6">
           <WeeklyDigest groups={digest} />
@@ -73,7 +75,7 @@ export function AdminTabs({
     <Tabs>
       <Tabs.List type="underline" items={[
         { id: 'approvals', label: 'Approvals', badge: pending.length || undefined },
-        { id: 'logs', label: 'Daily logs' },
+        { id: 'logs', label: 'Member activity' },
         { id: 'digest', label: 'Digest' },
         { id: 'tasks', label: 'Tasks' },
         { id: 'content', label: 'Content' },
@@ -85,7 +87,7 @@ export function AdminTabs({
         <ModerationQueue initial={pending} scope={scope} />
       </Tabs.Panel>
       <Tabs.Panel id="logs" className="mt-6">
-        <MemberLogs />
+        <MemberLogs viewerUsername={meUsername} />
       </Tabs.Panel>
       <Tabs.Panel id="digest" className="mt-6">
         <WeeklyDigest groups={digest} />

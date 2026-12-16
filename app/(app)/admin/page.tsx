@@ -50,6 +50,7 @@ export default async function AdminPage() {
         config={config}
         audit={audit}
         digest={digest}
+        meUsername={me.username}
       />
     </div>
   )

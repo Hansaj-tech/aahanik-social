@@ -1,6 +1,6 @@
 import 'server-only'
-import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type UserDoc } from '@/db'
-import { canModerate, moderatedKshetras, escapeLike, activeDateFor, addDays, displayStreak, type Actor } from '@/lib/policy'
+import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type Role, type UserDoc } from '@/db'
+import { canModerate, moderatedKshetras, escapeLike, activeDateFor, displayStreak, type Actor } from '@/lib/policy'
 import { monthKey } from '@/lib/rajipo-period'
 
 export interface LogMember {
@@ -9,9 +9,11 @@ export interface LogMember {
   displayName: string
   avatarUrl: string | null
   kshetra: string
+  role: Role
   rajipo: number
   streak: number
   longestStreak: number
+  daysLoggedCount: number
 }
 
 function toMember(u: UserDoc): LogMember {
@@ -21,9 +23,11 @@ function toMember(u: UserDoc): LogMember {
     displayName: u.displayName,
     avatarUrl: u.avatarUrl,
     kshetra: u.kshetra,
+    role: u.role,
     rajipo: u.rajipo,
     streak: displayStreak(u.streak, u.lastSubmittedDate),
     longestStreak: u.longestStreak,
+    daysLoggedCount: u.daysLoggedCount,
   }
 }
 
@@ -48,42 +52,6 @@ export async function searchMembers(actor: Actor, q: string): Promise<LogMember[
     if (!seen.has(u.uid)) seen.set(u.uid, toMember(u))
   }
   return [...seen.values()].slice(0, 8)
-}
-
-export interface DailyLogDay {
-  date: string
-  items: { name: string; points: number }[]
-  total: number
-}
-
-export async function getMemberLogs(actor: Actor, username: string, days = 30): Promise<{ member: LogMember; days: DailyLogDay[] } | null> {
-  const memberSnap = await adminDb().collection(COL.users).where('usernameLower', '==', username.toLowerCase()).limit(1).get()
-  const memberDoc = memberSnap.docs[0]
-  if (!memberDoc) return null
-  const u = memberDoc.data() as UserDoc
-  if (!canModerate(actor, u.kshetra)) throw new Error('Not authorized')
-  const member = toMember(u)
-
-  const since = addDays(activeDateFor('Asia/Kolkata'), -(days - 1))
-  const [logsSnap, actsSnap] = await Promise.all([
-    memberDoc.ref.collection(SUBCOL.activityLogs).where('date', '>=', since).get(),
-    adminDb().collection(COL.activities).get(),
-  ])
-  const nameById = new Map(actsSnap.docs.map((d) => [d.id, (d.data() as ActivityDoc).name]))
-
-  const byDate = new Map<string, { name: string; points: number }[]>()
-  for (const doc of logsSnap.docs) {
-    const log = doc.data() as ActivityLogDoc
-    const items = Object.entries(log.activities).map(([id, a]) => ({ name: nameById.get(id) ?? id, points: a.points }))
-    byDate.set(log.date, items)
-  }
-  const daysOut: DailyLogDay[] = Array.from({ length: days }, (_, i) => {
-    const date = addDays(since, i)
-    const items = byDate.get(date) ?? []
-    return { date, items, total: items.reduce((n, it) => n + it.points, 0) }
-  }).reverse()
-
-  return { member, days: daysOut }
 }
 
 export interface ActivityStat {

@@ -231,6 +231,17 @@ export async function togglePraise(actor: Actor, id: string, praise: boolean): P
   })
 }
 
+/** All of a member's ગુણ, any status — a Kshetra admin's context when reviewing someone, not just what's public. */
+export async function getMemberGuns(actor: Actor, username: string, tab: 'received' | 'written'): Promise<GunView[]> {
+  const memberSnap = await adminDb().collection(COL.users).where('usernameLower', '==', username.toLowerCase()).limit(1).get()
+  const u = memberSnap.docs[0]?.data() as UserDoc | undefined
+  if (!u) return []
+  if (!canModerate(actor, u.kshetra)) throw new GunError('Not authorized')
+  const field = tab === 'received' ? 'subjectId' : 'authorId'
+  const snap = await adminDb().collection(COL.guns).where(field, '==', u.uid).orderBy('createdAt', 'desc').limit(50).get()
+  return hydrate(actor, snap.docs.map((d) => d.data() as GunDoc))
+}
+
 /** Public counts for a profile header (approved Guns only). */
 export async function getProfileCounts(profileUserId: string): Promise<{ received: number; praise: number; written: number }> {
   const [receivedSnap, writtenSnap] = await Promise.all([

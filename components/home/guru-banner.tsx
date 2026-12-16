@@ -40,7 +40,7 @@ export function GuruBanner({ images, quote }: GuruBannerProps) {
             {images.map((src, i) => (
               <Carousel.Item key={src + i}>
                 <div className="relative aspect-[1600/435] w-full bg-muted">
-                  <Image src={src} alt="" fill className="object-cover" sizes="100vw" priority={i === 0} />
+                  <Image src={src} alt="" fill className="object-contain" sizes="100vw" priority={i === 0} />
                 </div>
               </Carousel.Item>
             ))}
