@@ -127,6 +127,9 @@ export const TabList = <T extends Orientation>({
 
                         orientation === "vertical" && "w-max flex-col",
 
+                        // More tabs than fit a narrow screen scroll within this row, not the whole page.
+                        orientation === "horizontal" && !fullWidth && "overflow-x-auto scrollbar-hide",
+
                         // Only horizontal tabs with underline type have bottom border
                         orientation === "horizontal" &&
                             type === "underline" &&

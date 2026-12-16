@@ -10,11 +10,13 @@ import { ActivitiesEditor } from '@/components/admin/activities-editor'
 import { ContentEditor } from '@/components/admin/content-editor'
 import { AuditLog } from '@/components/admin/audit-log'
 import { MemberLogs } from '@/components/admin/member-logs'
+import { WeeklyDigest } from '@/components/admin/weekly-digest'
 import type { GunView } from '@/lib/dal/guns'
 import type { Announcement } from '@/lib/dal/announcements'
 import type { Activity } from '@/lib/dal/tracker'
 import type { AppConfigData } from '@/db'
 import type { AuditRow } from '@/lib/dal/audit'
+import type { DigestRow } from '@/lib/dal/leaderboard'
 
 type Role = 'member' | 'kshetra_admin' | 'admin'
 interface Staff {
@@ -34,6 +36,7 @@ export function AdminTabs({
   acts,
   config,
   audit,
+  digest,
 }: {
   pending: GunView[]
   scope: string
@@ -43,6 +46,7 @@ export function AdminTabs({
   acts: Activity[]
   config: AppConfigData
   audit: AuditRow[]
+  digest: { kshetra: string; top: DigestRow[] }[]
 }) {
   if (!appAdmin) {
     return (
@@ -50,12 +54,16 @@ export function AdminTabs({
         <Tabs.List type="underline" items={[
           { id: 'approvals', label: 'Approvals', badge: pending.length || undefined },
           { id: 'logs', label: 'Daily logs' },
+          { id: 'digest', label: 'Digest' },
         ]} />
         <Tabs.Panel id="approvals" className="mt-6">
           <ModerationQueue initial={pending} scope={scope} />
         </Tabs.Panel>
         <Tabs.Panel id="logs" className="mt-6">
           <MemberLogs />
+        </Tabs.Panel>
+        <Tabs.Panel id="digest" className="mt-6">
+          <WeeklyDigest groups={digest} />
         </Tabs.Panel>
       </Tabs>
     )
@@ -66,6 +74,7 @@ export function AdminTabs({
       <Tabs.List type="underline" items={[
         { id: 'approvals', label: 'Approvals', badge: pending.length || undefined },
         { id: 'logs', label: 'Daily logs' },
+        { id: 'digest', label: 'Digest' },
         { id: 'tasks', label: 'Tasks' },
         { id: 'content', label: 'Content' },
         { id: 'announcements', label: 'Announcements' },
@@ -77,6 +86,9 @@ export function AdminTabs({
       </Tabs.Panel>
       <Tabs.Panel id="logs" className="mt-6">
         <MemberLogs />
+      </Tabs.Panel>
+      <Tabs.Panel id="digest" className="mt-6">
+        <WeeklyDigest groups={digest} />
       </Tabs.Panel>
       <Tabs.Panel id="tasks" className="mt-6 flex flex-col gap-6">
         <ActivitiesEditor activities={acts} />

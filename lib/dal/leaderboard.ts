@@ -1,7 +1,8 @@
 import 'server-only'
 import { adminDb, COL, type UserDoc } from '@/db'
-import { canModerate, displayStreak, type Actor } from '@/lib/policy'
-import { monthKey } from '@/lib/rajipo-period'
+import { activeDateFor, canModerate, displayStreak, moderatedKshetras, type Actor } from '@/lib/policy'
+import { monthKey, weekKey } from '@/lib/rajipo-period'
+import { KSHETRAS } from '@/lib/constants'
 
 export interface LeaderRow {
   rank: number
@@ -105,4 +106,40 @@ export async function getLeaderboard(actor: Actor, kshetra: string, monthStart: 
     return { top: mapped.slice(0, TOP), me: me && me.rank > TOP ? me : null }
   }
   return { kshetra: target, monthly: rank('monthly'), lifetime: rank('lifetime') }
+}
+
+export interface DigestRow {
+  username: string
+  displayName: string
+  avatarUrl: string | null
+  points: number
+}
+
+/**
+ * Top 3 by this week's Rajipo, per Kshetra — a read-only snapshot for admins to
+ * glance at or share, distinct from the personalized weekly-recap push notification.
+ * An app admin sees every Kshetra; a Kshetra admin sees only the ones they moderate.
+ */
+export async function getWeeklyDigest(actor: Actor): Promise<{ kshetra: string; top: DigestRow[] }[]> {
+  const scope = moderatedKshetras(actor)
+  if (scope !== null && scope.length === 0) return []
+  let query = adminDb().collection(COL.users) as FirebaseFirestore.Query
+  if (scope) query = query.where('kshetra', 'in', scope.slice(0, 10))
+  const snap = await query.get()
+  const wk = weekKey(activeDateFor('Asia/Kolkata'))
+
+  const byKshetra = new Map<string, DigestRow[]>()
+  for (const doc of snap.docs) {
+    const u = doc.data() as UserDoc
+    if (!u.kshetra) continue
+    const points = u.weeklyRajipoWeek === wk ? u.weeklyRajipo : 0
+    const list = byKshetra.get(u.kshetra) ?? []
+    list.push({ username: u.username, displayName: u.displayName, avatarUrl: u.avatarUrl, points })
+    byKshetra.set(u.kshetra, list)
+  }
+
+  const order = new Map(KSHETRAS.map((k, i) => [k as string, i]))
+  return [...byKshetra.entries()]
+    .map(([kshetra, rows]) => ({ kshetra, top: rows.sort((a, b) => b.points - a.points).slice(0, 3) }))
+    .sort((a, b) => (order.get(a.kshetra) ?? 99) - (order.get(b.kshetra) ?? 99))
 }

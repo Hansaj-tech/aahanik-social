@@ -6,7 +6,7 @@ import { requireUser, toActor } from '@/lib/dal/session'
 import { createAnnouncement, deleteAnnouncement, updateAnnouncement } from '@/lib/dal/announcements'
 import { setRole } from '@/lib/dal/users'
 import { createActivity, moveActivity, saveConfig, updateActivity } from '@/lib/dal/config'
-import { searchMembers, getMemberLogs, type LogMember, type DailyLogDay } from '@/lib/dal/admin-logs'
+import { searchMembers, getMemberLogs, getMemberBreakdown, type LogMember, type DailyLogDay, type ActivityStat } from '@/lib/dal/admin-logs'
 import { ACTIVITY_GROUPS, KSHETRAS } from '@/lib/constants'
 import { run, UserError, type Result } from '@/lib/dal/result'
 import { kshetra, username, docId } from './schemas'
@@ -167,5 +167,15 @@ export async function getMemberLogsAction(usernameInput: string): Promise<Result
   return run(async () => {
     const me = await requireUser()
     return getMemberLogs(toActor(me), username.parse(usernameInput))
+  })
+}
+
+export async function getMemberBreakdownAction(
+  usernameInput: string,
+  period: 'month' | 'lifetime',
+): Promise<Result<{ member: LogMember; totalDays: number; main: ActivityStat[]; bonus: ActivityStat[] } | null>> {
+  return run(async () => {
+    const me = await requireUser()
+    return getMemberBreakdown(toActor(me), username.parse(usernameInput), z.enum(['month', 'lifetime']).parse(period))
   })
 }

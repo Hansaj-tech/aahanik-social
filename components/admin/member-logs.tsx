@@ -3,14 +3,91 @@
 import { useEffect, useId, useState, useTransition } from 'react'
 import { InputBase, TextField } from '@/components/base/input/input'
 import { Button } from '@/components/base/buttons/button'
-import { Search, X } from '@/components/icons'
+import { Search, StreakIcon, X } from '@/components/icons'
 import { UserAvatar } from '@/components/user-avatar'
 import { Bone } from '@/components/skeletons'
-import { getMemberLogsAction, searchMembersAction } from '@/app/actions/admin'
-import type { DailyLogDay, LogMember } from '@/lib/dal/admin-logs'
+import { getMemberBreakdownAction, getMemberLogsAction, searchMembersAction } from '@/app/actions/admin'
+import type { ActivityStat, DailyLogDay, LogMember } from '@/lib/dal/admin-logs'
 import { toast } from 'sonner'
+import { cn } from '@/lib/utils'
 
 const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+
+type Period = 'month' | 'lifetime'
+
+function Bar({ a }: { a: ActivityStat }) {
+  const pct = a.total > 0 ? Math.round((a.done / a.total) * 100) : 0
+  return (
+    <div className="py-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-body">{a.name}</span>
+        <span className="shrink-0 text-caption tabular-nums text-muted-foreground">
+          {pct}% · {a.done}/{a.total}
+        </span>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface">
+        <div className="h-full rounded-full bg-brand-600 transition-[width] duration-300" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  )
+}
+
+function Breakdown({ username }: { username: string }) {
+  const [period, setPeriod] = useState<Period>('month')
+  const [data, setData] = useState<{ totalDays: number; main: ActivityStat[]; bonus: ActivityStat[] } | null>(null)
+  const [pending, start] = useTransition()
+
+  useEffect(() => {
+    start(async () => {
+      const res = await getMemberBreakdownAction(username, period)
+      if (res.ok) setData(res.data)
+      else toast.error(res.error)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [username, period])
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-body font-display">Activity breakdown</h3>
+        <div className="flex rounded-full bg-hairline p-1">
+          {(['month', 'lifetime'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setPeriod(p)}
+              className={cn(
+                'h-8 rounded-full px-3 text-caption font-medium transition-[background-color,color] duration-150',
+                period === p ? 'bg-white text-ink shadow-sm' : 'text-ink-soft',
+              )}
+            >
+              {p === 'month' ? 'This month' : 'Lifetime'}
+            </button>
+          ))}
+        </div>
+      </div>
+      {pending || !data ? (
+        <div className="flex flex-col gap-2">
+          <Bone className="h-10 w-full" />
+          <Bone className="h-10 w-full" />
+          <Bone className="h-10 w-full" />
+        </div>
+      ) : data.totalDays === 0 ? (
+        <p className="text-body text-muted-foreground">No activity logged {period === 'month' ? 'this month' : 'yet'}.</p>
+      ) : (
+        <>
+          <div className="divide-y divide-hairline">{data.main.map((a) => <Bar key={a.id} a={a} />)}</div>
+          {data.bonus.length > 0 && (
+            <>
+              <p className="mt-2 text-caption font-medium uppercase tracking-wide text-muted-foreground">Bonus Rajipo</p>
+              <div className="divide-y divide-hairline">{data.bonus.map((a) => <Bar key={a.id} a={a} />)}</div>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
 
 export function MemberLogs() {
   const listId = useId()
@@ -49,17 +126,22 @@ export function MemberLogs() {
   return (
     <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
       <header className="flex flex-col gap-1 px-6 pt-6">
-        <h2 className="font-display text-heading">Daily logs</h2>
-        <p className="text-body text-muted-foreground">30 days of ticks for one member, to help and encourage them.</p>
+        <h2 className="font-display text-heading">Member activity</h2>
+        <p className="text-body text-muted-foreground">Search a member to see how often they do each task, and their last 30 days.</p>
       </header>
       <div className="px-6 py-6 flex flex-col gap-4">
         {member ? (
-          <div className="flex items-center gap-3 rounded-xl border border-border px-3 py-2">
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border px-3 py-2">
             <UserAvatar name={member.displayName} src={member.avatarUrl} className="h-9 w-9" />
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium leading-tight">{member.displayName}</p>
               <p className="truncate text-caption text-muted-foreground">@{member.username}, {member.kshetra}</p>
             </div>
+            <span className="inline-flex items-center gap-1 text-caption tabular-nums text-muted-foreground" title="Streak">
+              <StreakIcon className={cn('h-3.5 w-3.5', member.streak ? 'text-genda' : 'text-zinc-300')} />
+              {member.streak}
+            </span>
+            <span className="text-caption tabular-nums text-muted-foreground" title="Rajipo">{member.rajipo.toLocaleString('en-IN')} Rajipo</span>
             <Button color="tertiary" size="sm" onPress={() => { setMember(null); setDays(null) }}>
               Change</Button>
           </div>
@@ -109,7 +191,14 @@ export function MemberLogs() {
         )}
 
         {member && (
+          <div className="border-t border-border pt-4">
+            <Breakdown username={member.username} />
+          </div>
+        )}
+
+        {member && (
           <div className="flex flex-col gap-2 border-t border-border pt-4">
+            <h3 className="text-body font-display">Last 30 days</h3>
             {pending || days === null ? (
               <div role="status" aria-label="Loading" className="flex flex-col gap-2">
                 <Bone className="h-14 w-full" />
