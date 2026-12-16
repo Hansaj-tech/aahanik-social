@@ -8,6 +8,7 @@ import { Button } from '@/components/base/buttons/button'
 import { UserAvatar } from '@/components/user-avatar'
 import { GunCard } from '@/components/gun-card'
 import { BadgeStrip } from '@/components/badge-strip'
+import { MonthlyReportQuickButton } from '@/components/profile/monthly-report-quick-button'
 import { getConfig } from '@/lib/dal/config'
 import { USERNAME_RE } from '@/lib/constants'
 
@@ -45,6 +46,7 @@ export default async function ProfilePage({
               {me.role !== 'member' && (
                 <Button color="tertiary" className="px-3" href="/admin" iconLeading={<ShieldCheck data-icon="leading" />}>Admin</Button>
               )}
+              <MonthlyReportQuickButton />
               <Button color="tertiary" className="-mr-3 px-3" href="/settings" iconLeading={<Pencil data-icon="leading" />} aria-label="Edit profile">Edit</Button>
             </div>
           ) : (

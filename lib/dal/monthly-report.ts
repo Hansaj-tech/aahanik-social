@@ -87,8 +87,8 @@ export async function getMonthlyReportData(actor: Actor, monthKey: string): Prom
     .map((a) => ({ name: a.name, done: doneCountByActivity.get(a.id) ?? 0 }))
 
   const bonusRows = mainTasks
-    .filter((a) => a.kind === 'bonus' && (doneCountByActivity.get(a.id) ?? 0) > 0)
-    .map((a) => ({ name: a.name, done: doneCountByActivity.get(a.id)!, points: pointsByActivity.get(a.id) ?? 0 }))
+    .filter((a) => a.kind === 'bonus')
+    .map((a) => ({ name: a.name, done: doneCountByActivity.get(a.id) ?? 0, points: pointsByActivity.get(a.id) ?? 0 }))
 
   const perfectDates = perfectSnap.docs.map((d) => d.id)
   return {

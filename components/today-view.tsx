@@ -15,6 +15,7 @@ import { WeekStrip, type WeekDay } from '@/components/home/week-strip'
 import { encouragement } from '@/lib/encouragement'
 import { ACTIVITY_GROUPS, type ActivityGroup } from '@/lib/constants'
 import type { TrackerState } from '@/lib/dal/tracker'
+import type { ReminderPref } from '@/lib/dal/push'
 import type { AppConfigData } from '@/db'
 import { cn } from '@/lib/utils'
 
@@ -25,6 +26,8 @@ interface Props {
   config: AppConfigData
   /** The current quote/motivation line, pre-resolved server-side (stable across hydration). */
   quote: string | null
+  /** This member's saved reminders, so each task row's bell shows whether one's set. */
+  reminders: ReminderPref[]
   /** Show the one-time notice that a Kshetra admin can see this member's daily logs. */
   showLogsNotice: boolean
   /** Show the one-time explainer for Rajipo, streak, and the gold seal. */
@@ -35,7 +38,8 @@ const groupOf = (g: string): ActivityGroup => ((ACTIVITY_GROUPS as readonly stri
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', o)
 
 
-export function TodayView({ initial, config, quote, showLogsNotice, showFirstTimeGuide }: Props) {
+export function TodayView({ initial, config, quote, reminders, showLogsNotice, showFirstTimeGuide }: Props) {
+  const [reminderBy, setReminderBy] = useState(() => new Map(reminders.map((r) => [r.activityId, r])))
   const [day, setDay] = useState<Day>('today')
   const [doneBy, setDoneBy] = useState(() => ({ today: new Set(initial.done), previous: new Set(initial.previous.done) }))
   const [pointsBy, setPointsBy] = useState({ today: initial.todayPoints, previous: initial.previous.points })
@@ -140,6 +144,8 @@ export function TodayView({ initial, config, quote, showLogsNotice, showFirstTim
         bonus={bonus}
         streak={day === 'today' ? (initial.streaks[a.id] ?? 0) : 0}
         onToggle={() => toggle(a.id)}
+        reminder={reminderBy.get(a.id)}
+        onReminderSaved={(pref) => setReminderBy((m) => new Map(m).set(a.id, pref))}
       />
     ))
 

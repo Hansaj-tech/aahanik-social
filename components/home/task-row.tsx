@@ -1,10 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { VanchanIcon, Check, ExternalLink, StreakIcon, Play } from '@/components/icons'
+import { VanchanIcon, Check, ExternalLink, StreakIcon, Play, BellIcon } from '@/components/icons'
 import { Heading } from 'react-aria-components'
 import { Dialog, Modal, ModalOverlay } from '@/components/application/modals/modal'
 import { Button } from '@/components/base/buttons/button'
+import { ReminderEditor, BLANK_REMINDER } from '@/components/reminders/reminder-editor'
+import type { ReminderPref } from '@/lib/dal/push'
 import { cn } from '@/lib/utils'
 
 export interface TaskData {
@@ -27,6 +29,8 @@ export function TaskRow({
   streak,
   disabled,
   onToggle,
+  reminder,
+  onReminderSaved,
 }: {
   task: TaskData
   done: boolean
@@ -34,10 +38,15 @@ export function TaskRow({
   streak: number
   disabled?: boolean
   onToggle: () => void
+  /** This task's saved reminder, if any — lets the bell show whether one's on. */
+  reminder?: ReminderPref
+  onReminderSaved?: (pref: ReminderPref) => void
 }) {
   const [sheet, setSheet] = useState(false)
+  const [reminderSheet, setReminderSheet] = useState(false)
   const [pop, setPop] = useState(false)
   const action = task.reading ? 'reading' : task.link ? (isVideo(task.link) ? 'video' : 'link') : null
+  const pref = reminder ?? BLANK_REMINDER(task.id)
 
   return (
     <li id={`t-${task.id}`} className="scroll-mt-24">
@@ -106,6 +115,15 @@ export function TaskRow({
             </a>
           )}
 
+          <button
+            type="button"
+            onClick={() => setReminderSheet(true)}
+            aria-label={pref.enabled ? `Edit reminder for ${task.name}, ${pref.time}` : `Set a reminder for ${task.name}`}
+            className={cn('flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-surface', pref.enabled ? 'text-brand-600' : 'text-ink-soft')}
+          >
+            <BellIcon className="h-4 w-4" />
+          </button>
+
           <span
             className={cn(
               'rounded-full px-2 py-1 text-caption font-medium leading-none tabular-nums',
@@ -152,6 +170,17 @@ export function TaskRow({
           </Modal>
         </ModalOverlay>
       )}
+
+      <ModalOverlay isOpen={reminderSheet} onOpenChange={setReminderSheet} isDismissable className="px-0 pb-0 [--modal-pb:0px] sm:px-8 sm:pb-(--modal-pb) sm:[--modal-pb:32px]">
+        <Modal className={(s) => cn('rounded-b-none rounded-t-[28px] sm:max-w-lg sm:rounded-[28px]', s.isEntering && 'max-sm:slide-in-from-bottom', s.isExiting && 'max-sm:slide-out-to-bottom')}>
+          <Dialog aria-label={`Reminder for ${task.name}`} className="pb-[env(safe-area-inset-bottom)]">
+            <span aria-hidden className="mx-auto mt-3 block h-1 w-10 rounded-full bg-hairline" />
+            <div className="px-4 pb-8 pt-4">
+              <ReminderEditor taskName={task.name} pref={pref} onSaved={onReminderSaved} />
+            </div>
+          </Dialog>
+        </Modal>
+      </ModalOverlay>
     </li>
   )
 }
