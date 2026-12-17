@@ -26,6 +26,19 @@ export async function saveConfig(actor: Actor, data: AppConfigData): Promise<voi
   })
 }
 
+/** Merges in just the bonus-task category list — unlike saveConfig, never touches the
+ * other Home-screen content fields, since Admin → Tasks only ever edits this one. */
+export async function updateBonusCategories(actor: Actor, categories: string[]): Promise<void> {
+  if (!isAppAdmin(actor)) throw new Error('Not authorized')
+  const ref = adminDb().collection(COL.config).doc(CONFIG_ID)
+  await adminDb().runTransaction(async (tx) => {
+    const before = (await tx.get(ref)).data() as AppConfigDoc | undefined
+    const data: AppConfigData = { ...(before?.data ?? {}), bonusCategories: categories }
+    tx.set(ref, { data, updatedBy: actor.id, updatedAt: new Date().toISOString() })
+    await logAction(tx, actor, 'save_config', CONFIG_ID, before?.data ?? null, data)
+  })
+}
+
 export type ActivityInput = {
   name: string
   group: string

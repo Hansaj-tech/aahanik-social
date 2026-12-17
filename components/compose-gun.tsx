@@ -12,6 +12,36 @@ import { GUN_MAX, GUN_MIN } from '@/lib/constants'
 import type { PublicUser } from '@/lib/dal/users'
 import { cn } from '@/lib/utils'
 
+// Hidden for now: photo storage has no working backend (Firebase Storage needs the paid
+// Blaze plan). Flip back on once a free storage backend (e.g. Vercel Blob) is wired up.
+const PHOTO_UPLOAD_ENABLED = false
+
+const DOWNSCALE_MAX_DIM = 1600
+const DOWNSCALE_QUALITY = 0.82
+
+/** Re-encodes a picked photo as a smaller JPEG before it ever leaves the browser — a
+ * straight-from-camera photo can be several MB, more than a server action should carry in
+ * one request. Falls back to the original file if decoding fails for any reason. */
+async function downscalePhoto(file: File): Promise<File> {
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, DOWNSCALE_MAX_DIM / Math.max(bitmap.width, bitmap.height))
+    const width = Math.max(1, Math.round(bitmap.width * scale))
+    const height = Math.max(1, Math.round(bitmap.height * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return file
+    ctx.drawImage(bitmap, 0, 0, width, height)
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', DOWNSCALE_QUALITY))
+    if (!blob) return file
+    return new File([blob], 'photo.jpg', { type: 'image/jpeg' })
+  } catch {
+    return file
+  }
+}
+
 export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser | null; draftKey: string }) {
   const router = useRouter()
   const listId = useId()
@@ -92,21 +122,24 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
   }
 
   const MAX_PHOTO_BYTES = 8 * 1024 * 1024
-  const pickPhoto = (file: File | undefined) => {
+  const pickPhoto = async (file: File | undefined) => {
     if (!file) return
     if (!file.type.startsWith('image/')) {
       toast.error('Please choose an image')
       return
     }
-    if (file.size > MAX_PHOTO_BYTES) {
+    // Phone cameras routinely produce multi-MB photos, well past what a server action can
+    // carry in one request — shrink it in the browser first so a real photo always goes through.
+    const upload = await downscalePhoto(file)
+    if (upload.size > MAX_PHOTO_BYTES) {
       toast.error('Photo is too large (max 8MB)')
       return
     }
     if (photo) URL.revokeObjectURL(photo.previewUrl)
-    const previewUrl = URL.createObjectURL(file)
+    const previewUrl = URL.createObjectURL(upload)
     setPhoto({ previewUrl, url: null, uploading: true })
     const fd = new FormData()
-    fd.set('photo', file)
+    fd.set('photo', upload)
     uploadGunPhotoAction(fd).then((res) => {
       if (res.ok) setPhoto((p) => (p?.previewUrl === previewUrl ? { previewUrl, url: res.data.url, uploading: false } : p))
       else {
@@ -239,53 +272,57 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
           A good ગુણ says what they did, when it happened, and what it taught you.
         </p>
 
-        <input
-          ref={galleryRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            pickPhoto(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
-        <input
-          ref={cameraRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="hidden"
-          onChange={(e) => {
-            pickPhoto(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
+        {PHOTO_UPLOAD_ENABLED && (
+          <>
+            <input
+              ref={galleryRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                pickPhoto(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+            <input
+              ref={cameraRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                pickPhoto(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
 
-        {photo ? (
-          <div className="relative mt-3 w-28">
-            {/* eslint-disable-next-line @next/next/no-img-element -- local object URL preview */}
-            <img src={photo.previewUrl} alt="" className="h-28 w-28 rounded-2xl object-cover" />
-            {photo.uploading && (
-              <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-ink/40 text-caption text-white">Uploading…</div>
+            {photo ? (
+              <div className="relative mt-3 w-28">
+                {/* eslint-disable-next-line @next/next/no-img-element -- local object URL preview */}
+                <img src={photo.previewUrl} alt="" className="h-28 w-28 rounded-2xl object-cover" />
+                {photo.uploading && (
+                  <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-ink/40 text-caption text-white">Uploading…</div>
+                )}
+                <button
+                  type="button"
+                  onClick={removePhoto}
+                  aria-label="Remove photo"
+                  className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-ink text-white shadow-card"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <div className="mt-3 flex gap-2">
+                <Button color="secondary" size="sm" className="gap-1.5 rounded-full" onPress={() => cameraRef.current?.click()} iconLeading={CameraIcon}>
+                  Take photo
+                </Button>
+                <Button color="secondary" size="sm" className="gap-1.5 rounded-full" onPress={() => galleryRef.current?.click()} iconLeading={GalleryIcon}>
+                  Gallery
+                </Button>
+              </div>
             )}
-            <button
-              type="button"
-              onClick={removePhoto}
-              aria-label="Remove photo"
-              className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-ink text-white shadow-card"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ) : (
-          <div className="mt-3 flex gap-2">
-            <Button color="secondary" size="sm" className="gap-1.5 rounded-full" onPress={() => cameraRef.current?.click()} iconLeading={CameraIcon}>
-              Take photo
-            </Button>
-            <Button color="secondary" size="sm" className="gap-1.5 rounded-full" onPress={() => galleryRef.current?.click()} iconLeading={GalleryIcon}>
-              Gallery
-            </Button>
-          </div>
+          </>
         )}
       </section>
 

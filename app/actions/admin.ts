@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { requireUser, toActor } from '@/lib/dal/session'
 import { createAnnouncement, deleteAnnouncement, updateAnnouncement } from '@/lib/dal/announcements'
 import { setRole } from '@/lib/dal/users'
-import { createActivity, moveActivity, saveConfig, updateActivity } from '@/lib/dal/config'
+import { createActivity, moveActivity, saveConfig, updateActivity, updateBonusCategories } from '@/lib/dal/config'
 import { getMemberBreakdown, getMemberLogs, getKshetraReport, type LogMember, type ActivityStat, type DailyLogDay, type KshetraReportRow } from '@/lib/dal/admin-logs'
 import { getMemberGuns, type GunView } from '@/lib/dal/guns'
 import { ACTIVITY_GROUPS, KSHETRAS } from '@/lib/constants'
@@ -112,6 +112,18 @@ export async function moveActivityAction(id: string, direction: -1 | 1): Promise
   return run(async () => {
     const me = await requireUser()
     await moveActivity(toActor(me), z.string().regex(/^[a-z0-9-]{2,40}$/).parse(id), z.union([z.literal(-1), z.literal(1)]).parse(direction))
+    revalidatePath('/', 'layout')
+    return undefined
+  })
+}
+
+const categoriesSchema = z.array(z.string().trim().min(1).max(40)).max(30)
+
+export async function updateBonusCategoriesAction(categories: string[]): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    const data = categoriesSchema.parse(categories)
+    await updateBonusCategories(toActor(me), [...new Set(data)])
     revalidatePath('/', 'layout')
     return undefined
   })

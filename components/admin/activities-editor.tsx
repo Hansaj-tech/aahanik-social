@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { AartiIcon, ArrowDown, ArrowUp, MansiIcon, OtherIcon, Pencil, PoojaIcon, Plus, VanchanIcon } from '@/components/icons'
+import { AartiIcon, ArrowDown, ArrowUp, MansiIcon, OtherIcon, Pencil, PoojaIcon, Plus, VanchanIcon, X } from '@/components/icons'
 import { toast } from 'sonner'
 import { Button } from '@/components/base/buttons/button'
 import { Input } from '@/components/base/input/input'
 import { Toggle } from '@/components/base/toggle/toggle'
 import { Select } from '@/components/base/select/select'
-import { createActivityAction, moveActivityAction, updateActivityAction } from '@/app/actions/admin'
+import { createActivityAction, moveActivityAction, updateActivityAction, updateBonusCategoriesAction } from '@/app/actions/admin'
 import { ACTIVITY_GROUPS, GROUP_LABEL, type ActivityGroup } from '@/lib/constants'
 import { cn } from '@/lib/utils'
 
@@ -96,29 +96,15 @@ function Form({
       <Input label="Link (YouTube video, reading, etc.)" id="act-link" value={d.link} onChange={(v) => set('link', v)} placeholder="https://" />
       {d.kind === 'bonus' && (
         <>
-          <Input
-            label="Category (optional)"
-            id="act-category"
-            value={d.category}
-            onChange={(v) => set('category', v)}
-            placeholder="Bonus Rajipo"
-            hint="Groups this task under its own heading on Home, instead of the default Bonus Rajipo one."
-            maxLength={40}
-          />
-          {categories.length > 0 && (
-            <div className="-mt-1 flex flex-wrap gap-1.5">
-              {categories.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => set('category', c)}
-                  className={cn('rounded-full border px-2.5 py-1 text-caption', d.category === c ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-hairline text-muted-foreground')}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-          )}
+          <Select
+            label="Category"
+            selectedKey={d.category || 'none'}
+            onSelectionChange={(key) => set('category', String(key) === 'none' ? '' : String(key))}
+            items={[{ id: 'none', label: 'Bonus Rajipo (default)' }, ...categories.map((c) => ({ id: c, label: c }))]}
+            hint={categories.length === 0 ? 'Add a category above to group bonus tasks under their own heading.' : undefined}
+          >
+            {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+          </Select>
           <Toggle size="md" label="One-time task" hint="Can be done once, not daily" isSelected={d.oneTime} onChange={(v) => set('oneTime', v)} />
         </>
       )}
@@ -135,11 +121,72 @@ function Form({
   )
 }
 
-export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }) {
+function CategoryManager({ categories }: { categories: string[] }) {
+  const router = useRouter()
+  const [adding, setAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [pending, start] = useTransition()
+
+  const save = (next: string[]) =>
+    start(async () => {
+      const res = await updateBonusCategoriesAction(next)
+      if (res.ok) router.refresh()
+      else toast.error(res.error)
+    })
+
+  const add = () => {
+    const trimmed = name.trim()
+    if (!trimmed || categories.includes(trimmed)) {
+      setAdding(false)
+      setName('')
+      return
+    }
+    save([...categories, trimmed])
+    setAdding(false)
+    setName('')
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {categories.map((c) => (
+        <span key={c} className="flex items-center gap-1 rounded-full border border-hairline py-1 pl-2.5 pr-1 text-caption text-ink">
+          {c}
+          <button
+            type="button"
+            aria-label={`Remove category ${c}`}
+            disabled={pending}
+            onClick={() => save(categories.filter((x) => x !== c))}
+            className="flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-surface"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      ))}
+      {adding ? (
+        <form
+          className="flex items-center gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            add()
+          }}
+        >
+          <Input aria-label="New category name" value={name} onChange={setName} placeholder="e.g. Seva" maxLength={40} autoFocus />
+          <Button type="submit" size="sm" isDisabled={pending || !name.trim()}>Add</Button>
+          <Button type="button" color="tertiary" size="sm" onPress={() => { setAdding(false); setName('') }}>Cancel</Button>
+        </form>
+      ) : (
+        <Button color="secondary" size="sm" className="gap-1 rounded-full border-hairline" onPress={() => setAdding(true)} iconLeading={Plus}>
+          Add category
+        </Button>
+      )}
+    </div>
+  )
+}
+
+export function ActivitiesEditor({ activities, categories }: { activities: AdminActivity[]; categories: string[] }) {
   const router = useRouter()
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [pending, start] = useTransition()
-  const categories = [...new Set(activities.map((a) => a.category).filter((c): c is string => !!c))].sort()
 
   const save = (id: string | 'new', d: Draft) =>
     start(async () => {
@@ -213,6 +260,9 @@ export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }
         <p className="mt-1 max-w-[60ch] text-muted-foreground">
           Main tasks fill the progress ring and count for the streak. Changing points affects new ticks only; past days keep what they earned.
         </p>
+        <div className="mt-3">
+          <CategoryManager categories={categories} />
+        </div>
       </div>
       {section('main')}
       {section('bonus')}

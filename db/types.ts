@@ -120,6 +120,8 @@ export interface AppConfigData {
   }
   achievementStages?: number[]
   perfectDayBonus?: number
+  /** Named groupings for bonus tasks (e.g. "Seva"), managed from Admin → Tasks. */
+  bonusCategories?: string[]
 }
 
 export interface AppConfigDoc {

@@ -92,7 +92,7 @@ export function AdminTabs({
         <KshetraReport rows={report} />
       </Tabs.Panel>
       <Tabs.Panel id="tasks" className="mt-6 flex flex-col gap-6">
-        <ActivitiesEditor activities={acts} />
+        <ActivitiesEditor activities={acts} categories={config.bonusCategories ?? []} />
       </Tabs.Panel>
       <Tabs.Panel id="content" className="mt-6">
         <ContentEditor config={config} />
