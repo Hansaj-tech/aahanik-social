@@ -57,6 +57,8 @@ const ICONS = {
   QuoteIcon: 'format_quote',
   BellIcon: 'notifications',
   StarIcon: 'star-fill',
+  CameraIcon: 'photo_camera',
+  GalleryIcon: 'photo_library',
 }
 
 // Needs both outline + fill, switched at runtime by a `weight="fill"` prop.

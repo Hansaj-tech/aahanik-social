@@ -59,6 +59,10 @@ export function ModerationQueue({ initial, scope }: { initial: GunView[]; scope:
                 </span>
               </div>
               <p className="whitespace-pre-wrap break-words text-body">{g.body}</p>
+              {g.photoUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- Firebase Storage URL, not worth an allowlist
+                <img src={g.photoUrl} alt="" className="max-h-64 w-full rounded-2xl object-cover" loading="lazy" />
+              )}
               {rejecting === g.id ? (
                 <div className="flex gap-2">
                   <Input

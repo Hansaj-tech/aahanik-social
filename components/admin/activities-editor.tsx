@@ -17,6 +17,7 @@ export interface AdminActivity {
   name: string
   group: string
   kind: 'main' | 'bonus'
+  category?: string | null
   points: number
   active: boolean
   oneTime: boolean
@@ -25,9 +26,9 @@ export interface AdminActivity {
   link: string | null
 }
 
-type Draft = Omit<AdminActivity, 'id' | 'link' | 'group'> & { link: string; group: ActivityGroup }
+type Draft = Omit<AdminActivity, 'id' | 'link' | 'group' | 'category'> & { link: string; group: ActivityGroup; category: string }
 
-const blank: Draft = { name: '', group: 'other', kind: 'bonus', points: 10, active: true, oneTime: false, startDate: null, endDate: null, link: '' }
+const blank: Draft = { name: '', group: 'other', kind: 'bonus', category: '', points: 10, active: true, oneTime: false, startDate: null, endDate: null, link: '' }
 
 const GROUP_ICON: Record<ActivityGroup, typeof AartiIcon> = {
   aarti: AartiIcon,
@@ -38,10 +39,22 @@ const GROUP_ICON: Record<ActivityGroup, typeof AartiIcon> = {
 }
 
 function toDraft(a: AdminActivity): Draft {
-  return { ...a, link: a.link ?? '', group: (ACTIVITY_GROUPS as readonly string[]).includes(a.group) ? (a.group as ActivityGroup) : 'other' }
+  return { ...a, link: a.link ?? '', category: a.category ?? '', group: (ACTIVITY_GROUPS as readonly string[]).includes(a.group) ? (a.group as ActivityGroup) : 'other' }
 }
 
-function Form({ initial, onSave, onCancel, saving }: { initial: Draft; onSave: (d: Draft) => void; onCancel: () => void; saving: boolean }) {
+function Form({
+  initial,
+  categories,
+  onSave,
+  onCancel,
+  saving,
+}: {
+  initial: Draft
+  categories: string[]
+  onSave: (d: Draft) => void
+  onCancel: () => void
+  saving: boolean
+}) {
   const [d, setD] = useState(initial)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }))
   return (
@@ -82,7 +95,32 @@ function Form({ initial, onSave, onCancel, saving }: { initial: Draft; onSave: (
       </div>
       <Input label="Link (YouTube video, reading, etc.)" id="act-link" value={d.link} onChange={(v) => set('link', v)} placeholder="https://" />
       {d.kind === 'bonus' && (
-        <Toggle size="md" label="One-time task" hint="Can be done once, not daily" isSelected={d.oneTime} onChange={(v) => set('oneTime', v)} />
+        <>
+          <Input
+            label="Category (optional)"
+            id="act-category"
+            value={d.category}
+            onChange={(v) => set('category', v)}
+            placeholder="Bonus Rajipo"
+            hint="Groups this task under its own heading on Home, instead of the default Bonus Rajipo one."
+            maxLength={40}
+          />
+          {categories.length > 0 && (
+            <div className="-mt-1 flex flex-wrap gap-1.5">
+              {categories.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => set('category', c)}
+                  className={cn('rounded-full border px-2.5 py-1 text-caption', d.category === c ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-hairline text-muted-foreground')}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          )}
+          <Toggle size="md" label="One-time task" hint="Can be done once, not daily" isSelected={d.oneTime} onChange={(v) => set('oneTime', v)} />
+        </>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <Input label="Show from (optional)" id="act-start" type="date" value={d.startDate ?? ''} onChange={(v) => set('startDate', v || null)} />
@@ -101,6 +139,7 @@ export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }
   const router = useRouter()
   const [editing, setEditing] = useState<string | 'new' | null>(null)
   const [pending, start] = useTransition()
+  const categories = [...new Set(activities.map((a) => a.category).filter((c): c is string => !!c))].sort()
 
   const save = (id: string | 'new', d: Draft) =>
     start(async () => {
@@ -129,7 +168,7 @@ export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }
           {list.map((a, i) =>
             editing === a.id ? (
               <li key={a.id} className="p-2">
-                <Form initial={toDraft(a)} saving={pending} onCancel={() => setEditing(null)} onSave={(d) => save(a.id, d)} />
+                <Form initial={toDraft(a)} categories={categories} saving={pending} onCancel={() => setEditing(null)} onSave={(d) => save(a.id, d)} />
               </li>
             ) : (
               <li key={a.id} className={cn('flex items-center gap-3 px-3 py-2', !a.active && 'opacity-55')}>
@@ -150,6 +189,7 @@ export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }
                   <p className="truncate font-medium">{a.name}</p>
                   <p className="truncate text-caption text-muted-foreground">
                     {GROUP_LABEL[(ACTIVITY_GROUPS as readonly string[]).includes(a.group) ? (a.group as ActivityGroup) : 'other']}, +{a.points}
+                    {a.kind === 'bonus' ? `, ${a.category || 'Bonus Rajipo'}` : ''}
                     {a.oneTime ? ', one-time' : ''}
                     {!a.active ? ', hidden' : ''}
                     {a.link ? ', has link' : ''}
@@ -177,7 +217,7 @@ export function ActivitiesEditor({ activities }: { activities: AdminActivity[] }
       {section('main')}
       {section('bonus')}
       {editing === 'new' ? (
-        <Form initial={blank} saving={pending} onCancel={() => setEditing(null)} onSave={(d) => save('new', d)} />
+        <Form initial={blank} categories={categories} saving={pending} onCancel={() => setEditing(null)} onSave={(d) => save('new', d)} />
       ) : (
         <Button color="secondary" className="h-11 gap-2 self-start rounded-full border-hairline" onPress={() => setEditing('new')} iconLeading={Plus}>Add a task</Button>
       )}

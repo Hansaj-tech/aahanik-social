@@ -88,6 +88,9 @@ export interface ActivityDoc {
   name: string
   group: string
   kind: ActivityKind
+  /** Bonus tasks only: groups them under their own heading (e.g. "Seva") instead of the
+   * default "Bonus Rajipo" one. Unused, and always null, for 'main' tasks. */
+  category?: string | null
   points: number
   order: number
   active: boolean
@@ -135,6 +138,7 @@ export interface GunDoc {
   status: GunStatus
   praiseCount: number
   aiAssisted: boolean
+  photoUrl?: string | null
   createdAt: string
   approvedAt: string | null
   reviewedBy: string | null

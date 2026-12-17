@@ -30,6 +30,7 @@ export type ActivityInput = {
   name: string
   group: string
   kind: 'main' | 'bonus'
+  category: string | null
   points: number
   active: boolean
   oneTime: boolean

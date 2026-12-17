@@ -31,6 +31,7 @@ export interface GunPerson {
 export interface GunView {
   id: string
   body: string
+  photoUrl: string | null
   kshetra: string
   status: GunStatus
   praiseCount: number
@@ -58,6 +59,7 @@ async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
   return docs.map((g, i) => ({
     id: g.id,
     body: g.body,
+    photoUrl: g.photoUrl ?? null,
     kshetra: g.kshetra,
     status: g.status,
     praiseCount: g.praiseCount,
@@ -74,7 +76,7 @@ async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
 
 export async function createGun(
   actor: Actor,
-  input: { subjectUsername: string; body: string; aiAssisted?: boolean },
+  input: { subjectUsername: string; body: string; photoUrl?: string | null; aiAssisted?: boolean },
 ): Promise<{ id: string }> {
   const targetSnap = await adminDb().collection(COL.users).where('usernameLower', '==', input.subjectUsername.toLowerCase()).limit(1).get()
   const target = targetSnap.docs[0]?.data() as UserDoc | undefined
@@ -91,6 +93,7 @@ export async function createGun(
     authorId: actor.id,
     subjectId: target.uid,
     body: input.body,
+    photoUrl: input.photoUrl ?? null,
     kshetra: target.kshetra,
     status: 'pending',
     praiseCount: 0,

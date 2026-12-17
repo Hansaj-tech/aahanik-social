@@ -77,18 +77,18 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
   return (
     <article className="rounded-[24px] bg-white px-4 pb-2 pt-4 shadow-card">
       <header className="flex items-center gap-3">
-        <TapLink href={`/u/${gun.subject.username}`} className="shrink-0">
-          <UserAvatar name={gun.subject.displayName} src={gun.subject.avatarUrl} className="h-11 w-11" />
+        <TapLink href={`/u/${gun.author.username}`} className="shrink-0">
+          <UserAvatar name={gun.author.displayName} src={gun.author.avatarUrl} className="h-11 w-11" />
         </TapLink>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <TapLink href={`/u/${gun.subject.username}`} className="truncate font-display text-body leading-tight">
-              {gun.subject.displayName}
+            <TapLink href={`/u/${gun.author.username}`} className="truncate font-display text-body leading-tight">
+              {gun.author.displayName}
             </TapLink>
-            {gun.subject.streak > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium tabular-nums text-ink-soft" title={`${gun.subject.streak}-day streak`}>
+            {gun.author.streak > 0 && (
+              <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium tabular-nums text-ink-soft" title={`${gun.author.streak}-day streak`}>
                 <StreakIcon className="h-3.5 w-3.5 text-genda" />
-                {gun.subject.streak}
+                {gun.author.streak}
               </span>
             )}
           </div>
@@ -101,6 +101,10 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
 
       <TapLink href={`/gun/${gun.id}`} className="mt-3 block">
         <p className="whitespace-pre-wrap break-words text-body leading-[1.6]">{gun.body}</p>
+        {gun.photoUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- Firebase Storage URL, not worth an allowlist
+          <img src={gun.photoUrl} alt="" className="mt-3 max-h-80 w-full rounded-2xl object-cover" loading="lazy" />
+        )}
       </TapLink>
 
       {STATUS_NOTE[status] && (
@@ -111,9 +115,9 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
       )}
 
       <footer className="mt-2 flex items-center gap-1">
-        <TapLink href={`/u/${gun.author.username}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-caption leading-tight text-muted-foreground">
-          Noticed by
-          <span className="break-words font-medium text-ink">{gun.author.displayName}</span>
+        <TapLink href={`/u/${gun.subject.username}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-caption leading-tight text-muted-foreground">
+          Noticed for
+          <span className="break-words font-medium text-ink">{gun.subject.displayName}</span>
         </TapLink>
         {isSubject && (status === 'approved' || status === 'hidden') && (
           <button

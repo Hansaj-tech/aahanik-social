@@ -77,6 +77,7 @@ const activitySchema = z.object({
   name: z.string().trim().min(1, 'Give the task a name').max(60),
   group: z.enum(ACTIVITY_GROUPS),
   kind: z.enum(['main', 'bonus']),
+  category: z.string().trim().max(40).nullable(),
   points: z.coerce.number().int().min(0).max(1000),
   active: z.boolean(),
   oneTime: z.boolean(),
@@ -90,7 +91,7 @@ export async function createActivityAction(input: z.input<typeof activitySchema>
     const me = await requireUser()
     const data = activitySchema.parse(input)
     if (data.kind === 'main' && data.oneTime) throw new UserError('Main tasks repeat daily; make one-time tasks bonus tasks')
-    await createActivity(toActor(me), data)
+    await createActivity(toActor(me), { ...data, category: data.kind === 'bonus' ? data.category || null : null })
     revalidatePath('/', 'layout')
     return undefined
   })
@@ -101,7 +102,7 @@ export async function updateActivityAction(id: string, input: z.input<typeof act
     const me = await requireUser()
     const data = activitySchema.parse(input)
     if (data.kind === 'main' && data.oneTime) throw new UserError('Main tasks repeat daily; make one-time tasks bonus tasks')
-    await updateActivity(toActor(me), z.string().regex(/^[a-z0-9-]{2,40}$/).parse(id), data)
+    await updateActivity(toActor(me), z.string().regex(/^[a-z0-9-]{2,40}$/).parse(id), { ...data, category: data.kind === 'bonus' ? data.category || null : null })
     revalidatePath('/', 'layout')
     return undefined
   })

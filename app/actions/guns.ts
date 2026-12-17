@@ -5,7 +5,8 @@ import { z } from 'zod'
 import { checkBotId } from 'botid/server'
 import { requireUser, toActor } from '@/lib/dal/session'
 import { createGun, getFeed, reviewGun, setHidden, togglePraise, type GunView } from '@/lib/dal/guns'
-import { searchUsers, type PublicUser } from '@/lib/dal/users'
+import { searchUsers, listKshetraMembers, type PublicUser } from '@/lib/dal/users'
+import { uploadGunPhoto } from '@/lib/dal/uploads'
 import { run, UserError, type Result } from '@/lib/dal/result'
 import { feedQuery, gunBody, username, docId } from './schemas'
 
@@ -14,7 +15,7 @@ async function assertHuman() {
   if (verification.isBot) throw new UserError('Request blocked')
 }
 
-const createSchema = z.object({ subjectUsername: username, body: gunBody })
+const createSchema = z.object({ subjectUsername: username, body: gunBody, photoUrl: z.string().url().nullable().optional() })
 
 export async function createGunAction(input: z.input<typeof createSchema>): Promise<Result<{ id: string }>> {
   return run(async () => {
@@ -27,10 +28,29 @@ export async function createGunAction(input: z.input<typeof createSchema>): Prom
   })
 }
 
+export async function uploadGunPhotoAction(formData: FormData): Promise<Result<{ url: string }>> {
+  return run(async () => {
+    await assertHuman()
+    const me = await requireUser()
+    const file = formData.get('photo')
+    if (!(file instanceof File)) throw new UserError('No photo received')
+    const bytes = Buffer.from(await file.arrayBuffer())
+    const url = await uploadGunPhoto(toActor(me), bytes, file.type)
+    return { url }
+  })
+}
+
 export async function searchUsersAction(q: string): Promise<Result<PublicUser[]>> {
   return run(async () => {
     const me = await requireUser()
     return searchUsers(toActor(me), z.string().max(40).parse(q))
+  })
+}
+
+export async function listKshetraMembersAction(): Promise<Result<PublicUser[]>> {
+  return run(async () => {
+    const me = await requireUser()
+    return listKshetraMembers(toActor(me))
   })
 }
 

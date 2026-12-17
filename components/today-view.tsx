@@ -81,6 +81,17 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, s
   const done = doneBy[day]
   const count = main.filter((a) => done.has(a.id)).length
   const bonusCount = bonus.filter((a) => done.has(a.id)).length
+  // Admin-named categories (e.g. "Seva") get their own card; everything else stays under "Bonus Rajipo".
+  const bonusGroups = (() => {
+    const m = new Map<string, typeof bonus>()
+    for (const a of bonus) {
+      const key = a.category || 'Bonus Rajipo'
+      const list = m.get(key)
+      if (list) list.push(a)
+      else m.set(key, [a])
+    }
+    return [...m.entries()]
+  })()
   const prevMain = initial.activities.filter((a) => a.kind === 'main' && prevAvailable.has(a.id))
   // Today and yesterday follow the ticks on screen; older days come from the server.
   const week: WeekDay[] = initial.week.map((w) => {
@@ -230,11 +241,19 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, s
           </button>
         )}
 
-        {bonus.length > 0 && (
-          <TaskListCard title="Bonus Rajipo" description="Extra seva and smaran. Adds Rajipo, not part of your streak." icon={StarIcon} done={bonusCount} total={bonus.length} tone="brand">
-            {rows(bonus, true)}
+        {bonusGroups.map(([title, list]) => (
+          <TaskListCard
+            key={title}
+            title={title}
+            description={title === 'Bonus Rajipo' ? 'Extra seva and smaran. Adds Rajipo, not part of your streak.' : 'Adds Rajipo, not part of your streak.'}
+            icon={StarIcon}
+            done={list.filter((a) => done.has(a.id)).length}
+            total={list.length}
+            tone="brand"
+          >
+            {rows(list, true)}
           </TaskListCard>
-        )}
+        ))}
       </div>
 
       <Celebration

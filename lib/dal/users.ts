@@ -181,6 +181,16 @@ export async function searchUsers(actor: Actor, q: string): Promise<PublicUser[]
   return [...seen.values()].slice(0, 8).map(toPublic)
 }
 
+/** Every member of the actor's own Kshetra, for a pick-list next to search when writing a ગુણ. */
+export async function listKshetraMembers(actor: Actor): Promise<PublicUser[]> {
+  const snap = await adminDb().collection(COL.users).where('kshetra', '==', actor.kshetra).get()
+  return snap.docs
+    .map((d) => d.data() as UserDoc)
+    .filter((u) => u.uid !== actor.id)
+    .map(toPublic)
+    .sort((a, b) => a.displayName.localeCompare(b.displayName))
+}
+
 /**
  * Soft delete: scrubs the personal fields a deleted member shouldn't keep showing (name,
  * photo, bio, email), frees their username for reuse, and signs them out everywhere. The uid

@@ -2,12 +2,12 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Search, X } from '@/components/icons'
+import { CameraIcon, GalleryIcon, Search, X } from '@/components/icons'
 import { toast } from 'sonner'
 import { InputBase, TextField } from '@/components/base/input/input'
 import { Button } from '@/components/base/buttons/button'
 import { UserAvatar } from '@/components/user-avatar'
-import { createGunAction, searchUsersAction } from '@/app/actions/guns'
+import { createGunAction, listKshetraMembersAction, searchUsersAction, uploadGunPhotoAction } from '@/app/actions/guns'
 import { GUN_MAX, GUN_MIN } from '@/lib/constants'
 import type { PublicUser } from '@/lib/dal/users'
 import { cn } from '@/lib/utils'
@@ -19,7 +19,11 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<PublicUser[]>([])
   const [searched, setSearched] = useState(false)
+  const [kshetraMembers, setKshetraMembers] = useState<PublicUser[]>([])
   const [body, setBody] = useState('')
+  const [photo, setPhoto] = useState<{ previewUrl: string; url: string | null; uploading: boolean } | null>(null)
+  const galleryRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
   const [sending, startSending] = useTransition()
 
   useEffect(() => {
@@ -35,6 +39,14 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
     }, 250)
     return () => clearTimeout(t)
   }, [query, subject])
+
+  // A quick pick-list of your own Kshetra's karyakars, alongside search.
+  useEffect(() => {
+    if (subject) return
+    listKshetraMembersAction().then((res) => {
+      if (res.ok) setKshetraMembers(res.data)
+    })
+  }, [subject])
 
   // Keep an unfinished ગુણ. It is only restored for the person it was about.
   const restored = useRef(false)
@@ -73,16 +85,53 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
     }
   }, [])
 
+  const pick = (u: PublicUser) => {
+    setSubject(u)
+    saveDraft(body, u)
+    setQuery('')
+  }
+
+  const MAX_PHOTO_BYTES = 8 * 1024 * 1024
+  const pickPhoto = (file: File | undefined) => {
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please choose an image')
+      return
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      toast.error('Photo is too large (max 8MB)')
+      return
+    }
+    if (photo) URL.revokeObjectURL(photo.previewUrl)
+    const previewUrl = URL.createObjectURL(file)
+    setPhoto({ previewUrl, url: null, uploading: true })
+    const fd = new FormData()
+    fd.set('photo', file)
+    uploadGunPhotoAction(fd).then((res) => {
+      if (res.ok) setPhoto((p) => (p?.previewUrl === previewUrl ? { previewUrl, url: res.data.url, uploading: false } : p))
+      else {
+        toast.error(res.error)
+        setPhoto((p) => (p?.previewUrl === previewUrl ? null : p))
+      }
+    })
+  }
+  const removePhoto = () => {
+    if (photo) URL.revokeObjectURL(photo.previewUrl)
+    setPhoto(null)
+  }
+
   const length = body.trim().length
   const tooShort = length > 0 && length < GUN_MIN
-  const canSend = !!subject && length >= GUN_MIN && length <= GUN_MAX && !sending
+  const photoReady = !photo || (!!photo.url && !photo.uploading)
+  const canSend = !!subject && length >= GUN_MIN && length <= GUN_MAX && !sending && photoReady
 
   const submit = () => {
     if (!subject) return
     startSending(async () => {
-      const res = await createGunAction({ subjectUsername: subject.username, body })
+      const res = await createGunAction({ subjectUsername: subject.username, body, photoUrl: photo?.url ?? null })
       if (res.ok) {
         saveDraft('', null)
+        removePhoto()
         toast.success('Sent for approval', { description: `It will appear on ${subject.displayName}’s profile once your Kshetra admin approves it.` })
         router.replace(`/gun/${res.data.id}`)
       } else toast.error(res.error)
@@ -139,15 +188,7 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
                 ) : (
                   results.map((u) => (
                     <li key={u.id} role="option" aria-selected={false}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSubject(u)
-                          saveDraft(body, u)
-                          setQuery('')
-                        }}
-                        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted"
-                      >
+                      <button type="button" onClick={() => pick(u)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted">
                         <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-9 w-9" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">{u.displayName}</span>
@@ -160,6 +201,19 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
                   ))
                 )}
               </ul>
+            )}
+            {!query && kshetraMembers.length > 0 && (
+              <div className="mt-3">
+                <p className="text-caption text-muted-foreground">Your Kshetra</p>
+                <div className="mt-2 flex gap-3 overflow-x-auto pb-1">
+                  {kshetraMembers.map((u) => (
+                    <button key={u.id} type="button" onClick={() => pick(u)} className="flex w-16 shrink-0 flex-col items-center gap-1 text-center">
+                      <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-12 w-12" />
+                      <span className="line-clamp-2 text-caption leading-tight text-ink">{u.displayName}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         )}
@@ -179,11 +233,60 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
           maxLength={GUN_MAX}
           rows={6}
           placeholder={subject ? `What good quality did you notice in ${subject.displayName.split(' ')[0]}?` : 'What good quality did you notice?'}
-          className="w-full resize-none bg-transparent text-body leading-[1.6] outline-none placeholder:text-muted-foreground/70"
+          className="w-full resize-none rounded-2xl border border-hairline bg-white px-4 py-3 text-body leading-[1.6] outline-none placeholder:text-muted-foreground/70 focus:border-brand-600"
         />
         <p className="max-w-[56ch] text-body text-muted-foreground">
           A good ગુણ says what they did, when it happened, and what it taught you.
         </p>
+
+        <input
+          ref={galleryRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            pickPhoto(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={(e) => {
+            pickPhoto(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+
+        {photo ? (
+          <div className="relative mt-3 w-28">
+            {/* eslint-disable-next-line @next/next/no-img-element -- local object URL preview */}
+            <img src={photo.previewUrl} alt="" className="h-28 w-28 rounded-2xl object-cover" />
+            {photo.uploading && (
+              <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-ink/40 text-caption text-white">Uploading…</div>
+            )}
+            <button
+              type="button"
+              onClick={removePhoto}
+              aria-label="Remove photo"
+              className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-ink text-white shadow-card"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : (
+          <div className="mt-3 flex gap-2">
+            <Button color="secondary" size="sm" className="gap-1.5 rounded-full" onPress={() => cameraRef.current?.click()} iconLeading={CameraIcon}>
+              Take photo
+            </Button>
+            <Button color="secondary" size="sm" className="gap-1.5 rounded-full" onPress={() => galleryRef.current?.click()} iconLeading={GalleryIcon}>
+              Gallery
+            </Button>
+          </div>
+        )}
       </section>
 
       <section
@@ -191,7 +294,13 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
         style={{ bottom: keyboard > 80 ? keyboard : 'calc(64px + env(safe-area-inset-bottom))' }}
       >
         <p className={cn('flex-1 text-body', subject && tooShort ? 'text-brand-700' : 'text-muted-foreground')}>
-          {!subject ? 'Choose who this is about to send it.' : tooShort ? `Write at least ${GUN_MIN} characters` : `${length} / ${GUN_MAX}. A Kshetra admin reviews it before it’s shown.`}
+          {!subject
+            ? 'Choose who this is about to send it.'
+            : tooShort
+              ? `Write at least ${GUN_MIN} characters`
+              : photo?.uploading
+                ? 'Uploading photo…'
+                : `${length} / ${GUN_MAX}. A Kshetra admin reviews it before it’s shown.`}
         </p>
         <Button onPress={submit} isDisabled={!canSend} className="h-11 shrink-0 rounded-full px-5 text-body font-medium">
           {sending ? 'Sending…' : 'Send for approval'}</Button>
