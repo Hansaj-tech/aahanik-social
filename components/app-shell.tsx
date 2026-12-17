@@ -8,9 +8,9 @@ import { trackPath } from '@/lib/nav-stack'
 import { cn } from '@/lib/utils'
 import { InstallPrompt } from '@/components/install-prompt'
 
-/** Scroll distance (px) before a direction change is trusted — ignores jitter and
- * momentum overshoot at the very top/bottom. */
-const SCROLL_THRESHOLD = 8
+/** Scroll distance (px) before a direction change is trusted — ignores the small jitter
+ * a touch scroll naturally has, so the bar doesn't flicker open/closed mid-gesture. */
+const SCROLL_THRESHOLD = 16
 /** How close to the top or bottom of the page counts as "at an edge". */
 const EDGE_MARGIN = 24
 
@@ -31,18 +31,40 @@ export function AppShell({ username, children }: ShellProps) {
   const lastY = useRef(0)
   useEffect(() => {
     lastY.current = window.scrollY
-    const onScroll = () => {
-      const y = window.scrollY
+    let frame = 0
+    const evaluate = () => {
+      frame = 0
+      const doc = document.documentElement
+      // visualViewport tracks the real visible height on mobile (same source the rest of
+      // this app uses for the on-screen keyboard); window.innerHeight alone jumps as the
+      // browser's address bar collapses mid-scroll, which read as a false "near the
+      // bottom" edge and made the bar flicker.
+      const viewportH = window.visualViewport?.height ?? window.innerHeight
+      const maxScroll = Math.max(0, doc.scrollHeight - viewportH)
+      // iOS rubber-bands past both ends on an overscroll — clamp so that bounce is never
+      // mistaken for the user scrolling further.
+      const y = Math.min(Math.max(window.scrollY, 0), maxScroll)
       const atTop = y <= EDGE_MARGIN
-      const atBottom = y + window.innerHeight >= document.documentElement.scrollHeight - EDGE_MARGIN
+      const atBottom = maxScroll - y <= EDGE_MARGIN
       const delta = y - lastY.current
       if (atTop || atBottom) setOpen(true)
       else if (delta > SCROLL_THRESHOLD) setOpen(false)
       else if (delta < -SCROLL_THRESHOLD) setOpen(true)
+      // Only move the reference point once a real, threshold-crossing scroll happened —
+      // otherwise many small sub-threshold samples during momentum scrolling would each
+      // nudge it, letting the bar flip state from an accumulation of jitter instead of an
+      // actual directional move.
       if (Math.abs(delta) > SCROLL_THRESHOLD) lastY.current = y
     }
+    const onScroll = () => {
+      if (frame) return
+      frame = requestAnimationFrame(evaluate)
+    }
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (frame) cancelAnimationFrame(frame)
+    }
   }, [])
   // A path change (tapping a tab) always lands back with the bar open.
   useEffect(() => setOpen(true), [pathname])

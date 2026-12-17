@@ -32,8 +32,12 @@ export function MonthlyReportQuickButton() {
   }
 
   return (
-    <Button color="tertiary" className="px-3" isDisabled={loading} iconLeading={<Download data-icon="leading" />} onPress={download} aria-label="Download last month’s report">
-      {loading ? 'Preparing…' : 'Report'}
-    </Button>
+    <Button
+      color="tertiary"
+      isDisabled={loading}
+      iconLeading={<Download data-icon="leading" />}
+      onPress={download}
+      aria-label={loading ? 'Preparing report…' : 'Download last month’s report'}
+    />
   )
 }

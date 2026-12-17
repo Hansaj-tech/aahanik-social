@@ -44,15 +44,18 @@ export default async function ProfilePage({
         <div className="-mt-11 flex items-end justify-between gap-3">
           <UserAvatar name={profile.displayName} src={profile.avatarUrl} className="h-[88px] w-[88px] text-heading ring-4 ring-white" />
           {isMe ? (
-            <div className="flex flex-wrap justify-end gap-1 translate-y-2">
+            // Icon-only: with text labels these didn't all fit one row on a phone-width
+            // screen, so the overflow wrapped onto a second line sitting half on the band
+            // and half on the plain background below it.
+            <div className="flex shrink-0 items-center gap-1 translate-y-2">
               {me.role !== 'member' && (
                 <>
-                  <Button color="tertiary" className="px-3" href="/admin" iconLeading={<ShieldCheck data-icon="leading" />}>Admin</Button>
-                  <Button color="tertiary" className="px-3" href="/admin/users" iconLeading={<UsersIcon data-icon="leading" />}>Users</Button>
+                  <Button color="tertiary" href="/admin" iconLeading={<ShieldCheck data-icon="leading" />} aria-label="Admin" />
+                  <Button color="tertiary" href="/admin/users" iconLeading={<UsersIcon data-icon="leading" />} aria-label="Users" />
                 </>
               )}
               <MonthlyReportQuickButton />
-              <Button color="tertiary" className="-mr-3 px-3" href="/settings" iconLeading={<Pencil data-icon="leading" />} aria-label="Edit profile">Edit</Button>
+              <Button color="tertiary" className="-mr-3" href="/settings" iconLeading={<Pencil data-icon="leading" />} aria-label="Edit profile" />
             </div>
           ) : (
             <Button className="h-11 translate-y-2 gap-2 rounded-full px-4" href={`/gun/new?to=${profile.username}`} iconLeading={<PenLine data-icon="leading" />}>Write a ગુણ</Button>
