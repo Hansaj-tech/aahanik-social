@@ -45,6 +45,9 @@ export function InstallPrompt() {
   const install = async () => {
     await deferred.prompt()
     await deferred.userChoice
+    // Whether they accepted or canceled the native dialog, don't ask again —
+    // a deferred prompt is one-shot anyway, and re-nagging after a decline is worse.
+    window.localStorage.setItem(DISMISSED_KEY, '1')
     setDeferred(null)
   }
 
