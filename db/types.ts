@@ -38,8 +38,11 @@ export interface UserDoc {
   timezone: string
   sawLogsNotice: boolean
   sawFirstTimeGuide: boolean
+  /** Highest badge tier index (into achievementStages) already celebrated — server-tracked so it survives across devices. -1 = none yet. */
+  lastCelebratedBadgeIndex: number
   fcmTokens: string[]
   createdAt: string // ISO datetime
+  deletedAt?: string // ISO datetime — set once, by the soft-delete account action
 }
 
 /** usernames/{usernameLower} — reservation doc, enforces uniqueness */
@@ -60,12 +63,15 @@ export interface BonusCompletionDoc {
   activityId: string
   points: number
   createdAt: string
+  date: string
 }
 
 /** users/{uid}/perfectDays/{dateKey} */
 export interface PerfectDayDoc {
   date: string
   createdAt: string
+  /** Bonus Rajipo actually credited for this day, so unticking later refunds the right amount even if the configured bonus has since changed. */
+  bonusPoints?: number
 }
 
 /** users/{uid}/reminders/{activityId} */
@@ -110,6 +116,7 @@ export interface AppConfigData {
     swaminiVatoLink?: string
   }
   achievementStages?: number[]
+  perfectDayBonus?: number
 }
 
 export interface AppConfigDoc {
@@ -146,6 +153,13 @@ export interface AnnouncementDoc {
   kshetra: string | null // null = everyone
   createdBy: string | null
   createdAt: string
+}
+
+/** users/{uid}/seenAnnouncements/{announcementId} — replaces the old localStorage dismissal,
+ * so it survives across devices and a cleared cache. */
+export interface SeenAnnouncementDoc {
+  announcementId: string
+  seenAt: string
 }
 
 /** adminActions/{id} — audit log */

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireUser, toActor } from '@/lib/dal/session'
-import { acknowledgeFirstTimeGuide, acknowledgeLogsNotice, setActivity, setTimezone } from '@/lib/dal/tracker'
+import { acknowledgeBadgeCelebration, acknowledgeFirstTimeGuide, acknowledgeLogsNotice, setActivity, setTimezone } from '@/lib/dal/tracker'
 import { run, type Result } from '@/lib/dal/result'
 import { isValidTimeZone } from '@/lib/policy'
 
@@ -56,6 +56,14 @@ export async function acknowledgeFirstTimeGuideAction(): Promise<Result> {
     const me = await requireUser()
     await acknowledgeFirstTimeGuide(toActor(me))
     revalidatePath('/')
+    return undefined
+  })
+}
+
+export async function acknowledgeBadgeCelebrationAction(index: number): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    await acknowledgeBadgeCelebration(toActor(me), z.number().int().min(0).max(20).parse(index))
     return undefined
   })
 }

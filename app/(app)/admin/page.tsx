@@ -11,6 +11,7 @@ import { listActivities } from '@/lib/dal/tracker'
 import { getConfig } from '@/lib/dal/config'
 import { listAuditLog } from '@/lib/dal/audit'
 import { getWeeklyDigest } from '@/lib/dal/leaderboard'
+import { getKshetraReport } from '@/lib/dal/admin-logs'
 import type { AppConfigData } from '@/db'
 
 export default async function AdminPage() {
@@ -18,7 +19,7 @@ export default async function AdminPage() {
   if (me.role === 'member') notFound()
   const actor = toActor(me)
   const appAdmin = isAppAdmin(actor)
-  const [pending, announcements, staff, acts, config, audit, digest] = await Promise.all([
+  const [pending, announcements, staff, acts, config, audit, digest, report] = await Promise.all([
     listPending(actor),
     appAdmin ? listAll(actor) : Promise.resolve([]),
     appAdmin ? listStaff(actor) : Promise.resolve([]),
@@ -26,6 +27,7 @@ export default async function AdminPage() {
     appAdmin ? getConfig() : Promise.resolve({} as AppConfigData),
     appAdmin ? listAuditLog(actor) : Promise.resolve([]),
     getWeeklyDigest(actor),
+    getKshetraReport(actor),
   ])
 
   return (
@@ -50,6 +52,7 @@ export default async function AdminPage() {
         config={config}
         audit={audit}
         digest={digest}
+        report={report}
         meUsername={me.username}
       />
     </div>

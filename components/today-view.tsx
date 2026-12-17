@@ -7,13 +7,15 @@ import { TaskListCard } from '@/components/home/task-list-card'
 import { TaskRow, type TaskData } from '@/components/home/task-row'
 import { StarIcon } from '@/components/icons'
 import { Celebration, shouldCelebrate } from '@/components/home/celebration'
+import { BadgeCelebration } from '@/components/home/badge-celebration'
 import { GuruBanner } from '@/components/home/guru-banner'
 import { LogsNotice } from '@/components/home/logs-notice'
 import { FirstTimeGuide } from '@/components/home/first-time-guide'
-import { ticksSettledAction, toggleActivityAction } from '@/app/actions/tracker'
+import { ticksSettledAction, toggleActivityAction, acknowledgeBadgeCelebrationAction } from '@/app/actions/tracker'
 import { WeekStrip, type WeekDay } from '@/components/home/week-strip'
 import { encouragement } from '@/lib/encouragement'
 import { ACTIVITY_GROUPS, type ActivityGroup } from '@/lib/constants'
+import { tierIndex } from '@/lib/policy'
 import type { TrackerState } from '@/lib/dal/tracker'
 import type { ReminderPref } from '@/lib/dal/push'
 import type { AppConfigData } from '@/db'
@@ -32,19 +34,25 @@ interface Props {
   showLogsNotice: boolean
   /** Show the one-time explainer for Rajipo, streak, and the gold seal. */
   showFirstTimeGuide: boolean
+  /** Highest badge tier already celebrated, server-tracked — -1 if none yet. */
+  lastCelebratedBadgeIndex: number
 }
 
 const groupOf = (g: string): ActivityGroup => ((ACTIVITY_GROUPS as readonly string[]).includes(g) ? (g as ActivityGroup) : 'other')
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', o)
 
 
-export function TodayView({ initial, config, quote, reminders, showLogsNotice, showFirstTimeGuide }: Props) {
+export function TodayView({ initial, config, quote, reminders, showLogsNotice, showFirstTimeGuide, lastCelebratedBadgeIndex }: Props) {
   const [reminderBy, setReminderBy] = useState(() => new Map(reminders.map((r) => [r.activityId, r])))
   const [day, setDay] = useState<Day>('today')
   const [doneBy, setDoneBy] = useState(() => ({ today: new Set(initial.done), previous: new Set(initial.previous.done) }))
   const [pointsBy, setPointsBy] = useState({ today: initial.todayPoints, previous: initial.previous.points })
   const [totals, setTotals] = useState({ rajipo: initial.rajipo, streak: initial.streak })
   const [celebrate, setCelebrate] = useState(false)
+  const [badgeCelebrate, setBadgeCelebrate] = useState<number | null>(null)
+  const ackedBadgeIndex = useRef(lastCelebratedBadgeIndex)
+  const pendingBadgeTier = useRef<number | null>(null)
+  const stages = config.achievementStages ?? []
   const inFlight = useRef(new Set<string>())
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -119,7 +127,16 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, s
     if (res.ok) {
       setPointsBy((p) => ({ ...p, [d]: res.data.todayPoints }))
       setTotals({ rajipo: res.data.rajipo, streak: res.data.streak })
-      if (completesToday && shouldCelebrate(initial.date)) setCelebrate(true)
+      const dayCelebrates = completesToday && shouldCelebrate(initial.date)
+      if (dayCelebrates) setCelebrate(true)
+      const newTier = stages.length ? tierIndex(res.data.rajipo, stages) : -1
+      if (newTier > ackedBadgeIndex.current) {
+        ackedBadgeIndex.current = newTier
+        void acknowledgeBadgeCelebrationAction(newTier)
+        // Never stack two celebration modals: the badge one waits for the day's to close.
+        if (dayCelebrates) pendingBadgeTier.current = newTier
+        else setBadgeCelebrate(newTier)
+      }
       if (refreshTimer.current) clearTimeout(refreshTimer.current)
       refreshTimer.current = setTimeout(() => {
         refreshTimer.current = null
@@ -220,7 +237,19 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, s
         )}
       </div>
 
-      <Celebration isOpen={celebrate} total={main.length} streak={totals.streak} onClose={() => setCelebrate(false)} />
+      <Celebration
+        isOpen={celebrate}
+        total={main.length}
+        streak={totals.streak}
+        onClose={() => {
+          setCelebrate(false)
+          if (pendingBadgeTier.current !== null) {
+            setBadgeCelebrate(pendingBadgeTier.current)
+            pendingBadgeTier.current = null
+          }
+        }}
+      />
+      <BadgeCelebration tierIndex={badgeCelebrate} rajipo={totals.rajipo} isOpen={badgeCelebrate !== null} onClose={() => setBadgeCelebrate(null)} />
     </div>
   )
 }

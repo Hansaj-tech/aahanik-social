@@ -1,5 +1,5 @@
 import 'server-only'
-import { adminDb, COL, type UserDoc, type Role as DocRole } from '@/db'
+import { adminDb, adminAuth, COL, type UserDoc, type Role as DocRole } from '@/db'
 import { escapeLike, isAppAdmin, displayStreak, type Actor, type Role } from '@/lib/policy'
 import { monthKey, weekKey } from '@/lib/rajipo-period'
 import { utcDateKey } from '@/lib/policy'
@@ -94,6 +94,7 @@ export async function createUserFromOnboarding(input: OnboardingInput): Promise<
       timezone: input.timezone,
       sawLogsNotice: false,
       sawFirstTimeGuide: false,
+      lastCelebratedBadgeIndex: -1,
       fcmTokens: [],
       createdAt: nowIso,
     }
@@ -178,6 +179,36 @@ export async function searchUsers(actor: Actor, q: string): Promise<PublicUser[]
     if (u.uid !== actor.id && !seen.has(u.uid)) seen.set(u.uid, u)
   }
   return [...seen.values()].slice(0, 8).map(toPublic)
+}
+
+/**
+ * Soft delete: scrubs the personal fields a deleted member shouldn't keep showing (name,
+ * photo, bio, email), frees their username for reuse, and signs them out everywhere. The uid
+ * and every other doc that references it (guns, leaderboard history, audit log) are untouched,
+ * so nothing else breaks — a real delete would orphan ગુણ written about or by this person.
+ */
+export async function deleteAccount(actor: Actor): Promise<void> {
+  const userRef = adminDb().collection(COL.users).doc(actor.id)
+  const placeholder = `deleted-${actor.id.slice(0, 8)}`
+  await adminDb().runTransaction(async (tx) => {
+    const snap = await tx.get(userRef)
+    const u = snap.data() as UserDoc
+    tx.delete(adminDb().collection(COL.usernames).doc(u.usernameLower))
+    tx.update(userRef, {
+      username: placeholder,
+      usernameLower: placeholder,
+      displayName: 'Deleted user',
+      displayNameLower: 'deleted user',
+      avatarUrl: null,
+      bio: null,
+      email: null,
+      role: 'member',
+      adminKshetras: [],
+      fcmTokens: [],
+      deletedAt: new Date().toISOString(),
+    })
+  })
+  await adminAuth().revokeRefreshTokens(actor.id)
 }
 
 // ---------- App-admin role management ----------

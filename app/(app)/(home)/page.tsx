@@ -19,6 +19,7 @@ export default async function HomePage() {
       reminders={reminders}
       showLogsNotice={!me.sawLogsNotice}
       showFirstTimeGuide={!me.sawFirstTimeGuide}
+      lastCelebratedBadgeIndex={me.lastCelebratedBadgeIndex ?? -1}
     />
   )
 }

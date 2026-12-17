@@ -23,6 +23,7 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
     swaminiVato: v.swaminiVato ?? '',
     swaminiVatoLink: v.swaminiVatoLink ?? '',
     achievementStages: (config.achievementStages ?? []).join(', '),
+    perfectDayBonus: String(config.perfectDayBonus ?? 0),
   })
   const bind = (k: keyof typeof f) => ({
     id: `cfg-${k}`,
@@ -71,6 +72,14 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
         <legend className="mb-1 text-heading font-display">Guru image and badges</legend>
         <TextArea label="Image links, one per line (the first is shown next to the greeting)" {...bind('guruImages')} rows={3} placeholder="https://" />
         <Input label="Badge milestones in Rajipo, comma separated" {...bind('achievementStages')} />
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-3 rounded-[20px] bg-white p-5 shadow-card">
+        <legend className="mb-1 text-heading font-display">Scoring</legend>
+        <div className="sm:w-56">
+          <Input label="Perfect-day bonus Rajipo" {...bind('perfectDayBonus')} type="number" />
+        </div>
+        <p className="text-caption text-muted-foreground">Extra Rajipo awarded once a day, on top of each task's own points, when every active main task is ticked.</p>
       </fieldset>
 
       <Button type="submit" isDisabled={pending} className="h-11 self-start rounded-full px-6">

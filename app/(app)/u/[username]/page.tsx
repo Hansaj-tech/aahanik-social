@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { StreakIcon, Lock, Pencil, PenLine, ShieldCheck } from '@/components/icons'
+import { StreakIcon, Lock, Pencil, PenLine, ShieldCheck, UsersIcon } from '@/components/icons'
 import { requireUserPage, toActor } from '@/lib/dal/session'
 import { getPublicProfile } from '@/lib/dal/users'
 import { getProfileCounts, getProfileGuns } from '@/lib/dal/guns'
@@ -9,6 +9,7 @@ import { UserAvatar } from '@/components/user-avatar'
 import { GunCard } from '@/components/gun-card'
 import { BadgeStrip } from '@/components/badge-strip'
 import { MonthlyReportQuickButton } from '@/components/profile/monthly-report-quick-button'
+import { ShareStreakButton } from '@/components/profile/share-streak-button'
 import { getConfig } from '@/lib/dal/config'
 import { USERNAME_RE } from '@/lib/constants'
 
@@ -42,9 +43,12 @@ export default async function ProfilePage({
         <div className="-mt-11 flex items-end justify-between gap-3">
           <UserAvatar name={profile.displayName} src={profile.avatarUrl} className="h-[88px] w-[88px] text-heading ring-4 ring-white" />
           {isMe ? (
-            <div className="flex translate-y-2 gap-1">
+            <div className="flex flex-wrap justify-end gap-1 translate-y-2">
               {me.role !== 'member' && (
-                <Button color="tertiary" className="px-3" href="/admin" iconLeading={<ShieldCheck data-icon="leading" />}>Admin</Button>
+                <>
+                  <Button color="tertiary" className="px-3" href="/admin" iconLeading={<ShieldCheck data-icon="leading" />}>Admin</Button>
+                  <Button color="tertiary" className="px-3" href="/admin/users" iconLeading={<UsersIcon data-icon="leading" />}>Users</Button>
+                </>
               )}
               <MonthlyReportQuickButton />
               <Button color="tertiary" className="-mr-3 px-3" href="/settings" iconLeading={<Pencil data-icon="leading" />} aria-label="Edit profile">Edit</Button>
@@ -93,7 +97,12 @@ export default async function ProfilePage({
               <strong className="font-display text-heading tabular-nums">{me.rajipo.toLocaleString('en-IN')}</strong>{' '}
               <span className="text-muted-foreground">Rajipo in total</span>
             </p>
+            <p className="mt-1 text-body">
+              <strong className="font-display text-heading tabular-nums">{me.perfectDaysCount}</strong>{' '}
+              <span className="text-muted-foreground">100% day{me.perfectDaysCount === 1 ? '' : 's'}</span>
+            </p>
             <BadgeStrip rajipo={me.rajipo} stages={config.achievementStages ?? []} />
+            <ShareStreakButton />
           </section>
         )}
       </section>

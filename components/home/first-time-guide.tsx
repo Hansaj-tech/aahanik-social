@@ -19,7 +19,7 @@ export function FirstTimeGuide() {
       <p className="flex items-center gap-2 text-muted-foreground">
         <StreakIcon className="h-4 w-4 shrink-0 text-genda" />
         <span>
-          Your <strong className="text-ink">streak</strong> is the days in a row with at least one task done.
+          Your <strong className="text-ink">streak</strong> is the days in a row with every Aahanik task done.
         </span>
       </p>
       <p className="flex items-center gap-2 text-muted-foreground">

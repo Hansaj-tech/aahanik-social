@@ -242,6 +242,31 @@ export async function getMemberGuns(actor: Actor, username: string, tab: 'receiv
   return hydrate(actor, snap.docs.map((d) => d.data() as GunDoc))
 }
 
+export interface ShareableGun {
+  body: string
+  author: { displayName: string; avatarUrl: string | null }
+  subject: { displayName: string; avatarUrl: string | null }
+}
+
+/** Unauthenticated read for the share-card image route — only ever an already-public
+ * (approved) ગુણ, the same thing anyone can already see in the feed. */
+export async function getApprovedGunForShare(id: string): Promise<ShareableGun | null> {
+  const snap = await adminDb().collection(COL.guns).doc(id).get()
+  const g = snap.data() as GunDoc | undefined
+  if (!g || g.status !== 'approved') return null
+  const [authorSnap, subjectSnap] = await Promise.all([
+    adminDb().collection(COL.users).doc(g.authorId).get(),
+    adminDb().collection(COL.users).doc(g.subjectId).get(),
+  ])
+  const author = authorSnap.data() as UserDoc | undefined
+  const subject = subjectSnap.data() as UserDoc | undefined
+  return {
+    body: g.body,
+    author: { displayName: author?.displayName ?? '[deleted]', avatarUrl: author?.avatarUrl ?? null },
+    subject: { displayName: subject?.displayName ?? '[deleted]', avatarUrl: subject?.avatarUrl ?? null },
+  }
+}
+
 /** Public counts for a profile header (approved Guns only). */
 export async function getProfileCounts(profileUserId: string): Promise<{ received: number; praise: number; written: number }> {
   const [receivedSnap, writtenSnap] = await Promise.all([

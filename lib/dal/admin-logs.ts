@@ -1,6 +1,6 @@
 import 'server-only'
 import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type Role, type UserDoc } from '@/db'
-import { canModerate, moderatedKshetras, escapeLike, activeDateFor, displayStreak, type Actor } from '@/lib/policy'
+import { canModerate, moderatedKshetras, escapeLike, activeDateFor, addDays, displayStreak, type Actor } from '@/lib/policy'
 import { monthKey } from '@/lib/rajipo-period'
 
 export interface LogMember {
@@ -14,6 +14,7 @@ export interface LogMember {
   streak: number
   longestStreak: number
   daysLoggedCount: number
+  perfectDaysCount: number
 }
 
 function toMember(u: UserDoc): LogMember {
@@ -28,7 +29,20 @@ function toMember(u: UserDoc): LogMember {
     streak: displayStreak(u.streak, u.lastSubmittedDate),
     longestStreak: u.longestStreak,
     daysLoggedCount: u.daysLoggedCount,
+    perfectDaysCount: u.perfectDaysCount,
   }
+}
+
+/** Every member a Kshetra admin may inspect: their own Kshetras, or everyone for an app admin.
+ * Filtering, search, and sorting all happen client-side once fetched — a small admin tool, not
+ * a paginated listing. */
+export async function listMembers(actor: Actor): Promise<LogMember[]> {
+  const scope = moderatedKshetras(actor)
+  if (scope !== null && scope.length === 0) return []
+  let query = adminDb().collection(COL.users) as FirebaseFirestore.Query
+  if (scope) query = query.where('kshetra', 'in', scope.slice(0, 10))
+  const snap = await query.get()
+  return snap.docs.map((d) => toMember(d.data() as UserDoc)).sort((a, b) => b.rajipo - a.rajipo)
 }
 
 /** Members a Kshetra admin may inspect: their own Kshetras, or everyone for an app admin.
@@ -52,6 +66,71 @@ export async function searchMembers(actor: Actor, q: string): Promise<LogMember[
     if (!seen.has(u.uid)) seen.set(u.uid, toMember(u))
   }
   return [...seen.values()].slice(0, 8)
+}
+
+export interface KshetraReportRow {
+  kshetra: string
+  members: number
+  avgRajipo: number
+  avgStreak: number
+  activeRate: number // fraction of members currently on a streak (ticked today or yesterday)
+}
+
+/** Per-Kshetra rollup for the admin "Report" tab — built from the same member list the Users
+ * directory already fetches, so it needs no new collection or denormalized counters. */
+export async function getKshetraReport(actor: Actor): Promise<KshetraReportRow[]> {
+  const members = await listMembers(actor)
+  const byKshetra = new Map<string, LogMember[]>()
+  for (const m of members) {
+    const list = byKshetra.get(m.kshetra)
+    if (list) list.push(m)
+    else byKshetra.set(m.kshetra, [m])
+  }
+  return [...byKshetra.entries()]
+    .map(([kshetra, ms]) => ({
+      kshetra,
+      members: ms.length,
+      avgRajipo: Math.round(ms.reduce((n, m) => n + m.rajipo, 0) / ms.length),
+      avgStreak: Math.round((ms.reduce((n, m) => n + m.streak, 0) / ms.length) * 10) / 10,
+      activeRate: ms.filter((m) => m.streak > 0).length / ms.length,
+    }))
+    .sort((a, b) => b.avgRajipo - a.avgRajipo)
+}
+
+export interface DailyLogDay {
+  date: string
+  items: { name: string; points: number }[]
+  total: number
+}
+
+export async function getMemberLogs(actor: Actor, username: string, days = 30): Promise<{ member: LogMember; days: DailyLogDay[] } | null> {
+  const memberSnap = await adminDb().collection(COL.users).where('usernameLower', '==', username.toLowerCase()).limit(1).get()
+  const memberDoc = memberSnap.docs[0]
+  if (!memberDoc) return null
+  const u = memberDoc.data() as UserDoc
+  if (!canModerate(actor, u.kshetra)) throw new Error('Not authorized')
+  const member = toMember(u)
+
+  const since = addDays(activeDateFor('Asia/Kolkata'), -(days - 1))
+  const [logsSnap, actsSnap] = await Promise.all([
+    memberDoc.ref.collection(SUBCOL.activityLogs).where('date', '>=', since).get(),
+    adminDb().collection(COL.activities).get(),
+  ])
+  const nameById = new Map(actsSnap.docs.map((d) => [d.id, (d.data() as ActivityDoc).name]))
+
+  const byDate = new Map<string, { name: string; points: number }[]>()
+  for (const doc of logsSnap.docs) {
+    const log = doc.data() as ActivityLogDoc
+    const items = Object.entries(log.activities).map(([id, a]) => ({ name: nameById.get(id) ?? id, points: a.points }))
+    byDate.set(log.date, items)
+  }
+  const daysOut: DailyLogDay[] = Array.from({ length: days }, (_, i) => {
+    const date = addDays(since, i)
+    const items = byDate.get(date) ?? []
+    return { date, items, total: items.reduce((n, it) => n + it.points, 0) }
+  }).reverse()
+
+  return { member, days: daysOut }
 }
 
 export interface ActivityStat {

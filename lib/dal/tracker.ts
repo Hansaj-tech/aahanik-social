@@ -1,8 +1,9 @@
 import 'server-only'
 import { FieldValue } from 'firebase-admin/firestore'
-import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type BonusCompletionDoc, type UserDoc } from '@/db'
+import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type BonusCompletionDoc, type PerfectDayDoc, type UserDoc } from '@/db'
 import { activeDateFor, addDays, isWithinWindow, streakFromDates, type Actor } from '@/lib/policy'
 import { monthKey, weekKey } from '@/lib/rajipo-period'
+import { getConfig } from '@/lib/dal/config'
 
 export type Activity = ActivityDoc
 
@@ -186,10 +187,11 @@ export async function setActivity(
   // 2. Recompute streak/perfect-day (main tasks only) and apply the Rajipo delta.
   let streak: number
   let rajipoAfter: number
+  let bonusDelta = 0
   if (act.kind === 'main') {
-    const [activeMainSnap, perfectSnap, userSnap] = await Promise.all([
+    const [activeMainSnap, perfectDocSnap, userSnap] = await Promise.all([
       db.collection(COL.activities).where('kind', '==', 'main').where('active', '==', true).get(),
-      userRef.collection(SUBCOL.perfectDays).where('date', '>=', addDays(active, -400)).get(),
+      userRef.collection(SUBCOL.perfectDays).doc(date).get(),
       userRef.get(),
     ])
     const activeMainIds = new Set(activeMainSnap.docs.map((d) => d.id))
@@ -198,30 +200,61 @@ export async function setActivity(
     const dayActs = (daySnapAfter.data() as ActivityLogDoc | undefined)?.activities ?? {}
     const mainDone = Object.keys(dayActs).filter((id) => activeMainIds.has(id)).length
     const perfectRef = userRef.collection(SUBCOL.perfectDays).doc(date)
-    const wasPerfect = perfectSnap.docs.some((d) => d.id === date)
+    const wasPerfect = perfectDocSnap.exists
     const isPerfect = activeMainIds.size > 0 && mainDone >= activeMainIds.size
-    if (isPerfect) await perfectRef.set({ date, createdAt: nowIso })
-    else if (wasPerfect) await perfectRef.delete()
-    const perfectCountDelta = (isPerfect ? 1 : 0) - (wasPerfect ? 1 : 0)
+
+    let lastSubmittedDate: string | null
+    let longestStreak: number
 
     // The main streak is consecutive perfect days (every active main task done) — not just any main task.
-    const perfectDates = new Set(perfectSnap.docs.map((d) => d.id)) // doc id is the date key
-    if (isPerfect) perfectDates.add(date)
-    else perfectDates.delete(date)
-    streak = streakFromDates(perfectDates, active)
-    const lastSubmittedDate = [...perfectDates].sort().at(-1) ?? null
-    const longestStreak = Math.max(me.longestStreak, streak)
+    if (isPerfect === wasPerfect) {
+      // Today's perfection didn't change (e.g. re-ticking an already-done task) — nothing to recompute.
+      streak = me.streak
+      lastSubmittedDate = me.lastSubmittedDate
+      longestStreak = me.longestStreak
+    } else if (isPerfect && day === 'today') {
+      // Common path: the tick that completes today. O(1) off stored fields — no range scan needed,
+      // since "yesterday was perfect" plus the existing streak fully determines the new one.
+      const bonus = (await getConfig()).perfectDayBonus ?? 0
+      await perfectRef.set({ date, createdAt: nowIso, bonusPoints: bonus })
+      bonusDelta = bonus
+      const yesterdayWasPerfect = me.lastSubmittedDate === addDays(date, -1)
+      streak = yesterdayWasPerfect ? me.streak + 1 : 1
+      lastSubmittedDate = date
+      longestStreak = Math.max(me.longestStreak, streak)
+    } else {
+      // Rarer paths that can ripple outside today — editing a past day, or unticking to break a
+      // perfect day — fall back to a full recompute over the perfect-days history.
+      if (isPerfect) {
+        const bonus = (await getConfig()).perfectDayBonus ?? 0
+        await perfectRef.set({ date, createdAt: nowIso, bonusPoints: bonus })
+        bonusDelta = bonus
+      } else {
+        bonusDelta = -((perfectDocSnap.data() as PerfectDayDoc | undefined)?.bonusPoints ?? 0)
+        await perfectRef.delete()
+      }
+      const perfectSnap = await userRef.collection(SUBCOL.perfectDays).where('date', '>=', addDays(active, -400)).get()
+      const perfectDates = new Set(perfectSnap.docs.map((d) => d.id)) // doc id is the date key
+      if (isPerfect) perfectDates.add(date)
+      else perfectDates.delete(date)
+      streak = streakFromDates(perfectDates, active)
+      lastSubmittedDate = [...perfectDates].sort().at(-1) ?? null
+      longestStreak = Math.max(me.longestStreak, streak)
+    }
+    const perfectCountDelta = (isPerfect ? 1 : 0) - (wasPerfect ? 1 : 0)
+
+    if (bonusDelta !== 0) await dayRef.update({ totalPoints: FieldValue.increment(bonusDelta) })
 
     await userRef.update({
-      rajipo: FieldValue.increment(delta),
+      rajipo: FieldValue.increment(delta + bonusDelta),
       streak,
       longestStreak,
       lastSubmittedDate,
       daysLoggedCount: FieldValue.increment(dayCountDelta),
       perfectDaysCount: FieldValue.increment(perfectCountDelta),
-      ...rajipoPeriodPatch(me, date, delta, dayCountDelta, perfectCountDelta),
+      ...rajipoPeriodPatch(me, date, delta + bonusDelta, dayCountDelta, perfectCountDelta),
     })
-    rajipoAfter = me.rajipo + delta
+    rajipoAfter = me.rajipo + delta + bonusDelta
   } else {
     const userSnap = await userRef.get()
     const me = userSnap.data() as UserDoc
@@ -234,7 +267,7 @@ export async function setActivity(
     rajipoAfter = me.rajipo + delta
   }
 
-  return { todayPoints, rajipo: rajipoAfter, streak }
+  return { todayPoints: todayPoints + bonusDelta, rajipo: rajipoAfter, streak }
 }
 
 /** Lazily reset the denormalized monthly/weekly leaderboard totals when stale, then apply delta. */
@@ -264,4 +297,14 @@ export async function acknowledgeLogsNotice(actor: Actor): Promise<void> {
 /** Dismiss the one-time explainer for Rajipo, streak, and the gold seal. */
 export async function acknowledgeFirstTimeGuide(actor: Actor): Promise<void> {
   await adminDb().collection(COL.users).doc(actor.id).update({ sawFirstTimeGuide: true })
+}
+
+/** Marks a badge tier's celebration as shown, so it never pops up again — a ratchet,
+ * since a slower tick (e.g. a retried request) could otherwise report an older index. */
+export async function acknowledgeBadgeCelebration(actor: Actor, index: number): Promise<void> {
+  const ref = adminDb().collection(COL.users).doc(actor.id)
+  await adminDb().runTransaction(async (tx) => {
+    const me = (await tx.get(ref)).data() as UserDoc
+    if (index > me.lastCelebratedBadgeIndex) tx.update(ref, { lastCelebratedBadgeIndex: index })
+  })
 }

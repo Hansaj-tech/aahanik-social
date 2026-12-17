@@ -1,0 +1,76 @@
+import { ImageResponse } from 'next/og'
+import { NextRequest } from 'next/server'
+import { requireUser } from '@/lib/dal/session'
+import { getConfig } from '@/lib/dal/config'
+import { tierIndex } from '@/lib/policy'
+import { BADGE_TIERS } from '@/lib/constants'
+
+const WIDTH = 1080
+const HEIGHT = 1080
+
+function Frame({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        backgroundColor: '#fff3e0',
+        padding: 64,
+        fontFamily: 'sans-serif',
+      }}
+    >
+      <div style={{ fontSize: 36, color: '#ea580c', fontWeight: 700, display: 'flex' }}>Aahanik</div>
+      {children}
+      <div style={{ fontSize: 26, color: '#9a9a9e', display: 'flex' }}>aahanik app</div>
+    </div>
+  )
+}
+
+export async function GET(req: NextRequest) {
+  const me = await requireUser().catch(() => null)
+  if (!me) return new Response('Unauthorized', { status: 401 })
+
+  const variant = req.nextUrl.searchParams.get('variant') === 'badge' ? 'badge' : 'week'
+
+  if (variant === 'week') {
+    return new ImageResponse(
+      (
+        <Frame>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+            <div style={{ fontSize: 30, color: '#6b6b70', display: 'flex' }}>{me.displayName}’s streak</div>
+            <div style={{ fontSize: 220, fontWeight: 700, color: '#ea580c', display: 'flex' }}>{me.streak}</div>
+            <div style={{ fontSize: 40, color: '#1c1c1e', display: 'flex' }}>day{me.streak === 1 ? '' : 's'} in a row</div>
+            <div style={{ marginTop: 32, fontSize: 32, color: '#6b6b70', display: 'flex' }}>
+              {me.rajipo.toLocaleString('en-IN')} Rajipo total
+            </div>
+          </div>
+        </Frame>
+      ),
+      { width: WIDTH, height: HEIGHT },
+    )
+  }
+
+  const config = await getConfig()
+  const stages = config.achievementStages ?? []
+  const requested = Number(req.nextUrl.searchParams.get('tier'))
+  const computed = tierIndex(me.rajipo, stages)
+  const idx = Math.min(Number.isInteger(requested) && requested >= 0 ? requested : computed, BADGE_TIERS.length - 1)
+  const tier = BADGE_TIERS[Math.max(idx, 0)]
+
+  return new ImageResponse(
+    (
+      <Frame>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
+          <div style={{ fontSize: 180, display: 'flex' }}>{tier.emoji}</div>
+          <div style={{ fontSize: 56, fontWeight: 700, color: tier.color, display: 'flex' }}>{tier.name} Badge</div>
+          <div style={{ marginTop: 16, fontSize: 34, color: '#1c1c1e', display: 'flex' }}>{me.displayName} unlocked it!</div>
+          <div style={{ marginTop: 8, fontSize: 28, color: '#6b6b70', display: 'flex' }}>{me.rajipo.toLocaleString('en-IN')} Rajipo</div>
+        </div>
+      </Frame>
+    ),
+    { width: WIDTH, height: HEIGHT },
+  )
+}

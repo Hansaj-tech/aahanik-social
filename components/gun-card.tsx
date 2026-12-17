@@ -8,6 +8,7 @@ import { PraiseHeart } from '@/components/praise-heart'
 import { TapLink } from '@/components/tap-link'
 import { UserAvatar } from '@/components/user-avatar'
 import { hideGunAction, praiseAction } from '@/app/actions/guns'
+import { shareImage } from '@/lib/share-image'
 import type { GunView } from '@/lib/dal/guns'
 import { cn } from '@/lib/utils'
 
@@ -56,6 +57,9 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
   }
 
   const onCopy = async () => {
+    const shared = await shareImage(`/api/share-card/gun/${gun.id}`, 'aahanik-gun.png', `A ગુણ about ${gun.subject.displayName}`)
+    if (shared) return
+    // The image share failed outright (not just a dismissed share sheet) — fall back to a plain link.
     const url = `${window.location.origin}/gun/${gun.id}`
     try {
       if (navigator.share) await navigator.share({ title: `A ગુણ about ${gun.subject.displayName}`, url })

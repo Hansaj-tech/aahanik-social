@@ -1,5 +1,8 @@
 import { differenceInCalendarDays } from 'date-fns'
 
+// Hidden for now: only placeholder seed content exists, not a real season. Flip to re-launch.
+export const CHATURMAS_ENABLED = false
+
 export type Lang = 'en' | 'gu'
 
 export interface Bilingual {

@@ -46,13 +46,15 @@ export const DEFAULT_ACTIVITIES = [
 
 export const DEFAULT_POINTS = 10
 export const DEFAULT_ACHIEVEMENT_STAGES = [1000, 5000, 10000, 20000, 30000, 40000]
+/** Extra Rajipo on top of a main task's own points, awarded once a day when every active main task gets done. */
+export const DEFAULT_PERFECT_DAY_BONUS = 20
 export const BADGE_TIERS = [
-  { name: 'Bronze', color: '#b06a1f' },
-  { name: 'Silver', color: '#8a96a8' },
-  { name: 'Gold', color: '#d4a20b' },
-  { name: 'Diamond', color: '#1aa3bf' },
-  { name: 'Platinum', color: '#7c5cd6' },
-  { name: 'Divine', color: '#c2410c' },
+  { name: 'Bronze', color: '#b06a1f', emoji: '🥉' },
+  { name: 'Silver', color: '#8a96a8', emoji: '🥈' },
+  { name: 'Gold', color: '#d4a20b', emoji: '🥇' },
+  { name: 'Diamond', color: '#1aa3bf', emoji: '💎' },
+  { name: 'Platinum', color: '#7c5cd6', emoji: '🏆' },
+  { name: 'Divine', color: '#c2410c', emoji: '✨' },
 ] as const
 
 /** Before this local hour, you are still filling in yesterday's Aahanik. */

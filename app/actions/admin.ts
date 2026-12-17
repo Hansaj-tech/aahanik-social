@@ -6,7 +6,7 @@ import { requireUser, toActor } from '@/lib/dal/session'
 import { createAnnouncement, deleteAnnouncement, updateAnnouncement } from '@/lib/dal/announcements'
 import { setRole } from '@/lib/dal/users'
 import { createActivity, moveActivity, saveConfig, updateActivity } from '@/lib/dal/config'
-import { searchMembers, getMemberBreakdown, type LogMember, type ActivityStat } from '@/lib/dal/admin-logs'
+import { searchMembers, getMemberBreakdown, getMemberLogs, getKshetraReport, type LogMember, type ActivityStat, type DailyLogDay, type KshetraReportRow } from '@/lib/dal/admin-logs'
 import { getMemberGuns, type GunView } from '@/lib/dal/guns'
 import { ACTIVITY_GROUPS, KSHETRAS } from '@/lib/constants'
 import { run, UserError, type Result } from '@/lib/dal/result'
@@ -136,6 +136,7 @@ const configSchema = z.object({
     .string()
     .transform((s) => s.split(/[,\s]+/).filter(Boolean).map(Number))
     .pipe(z.array(z.number().int().positive().max(10_000_000)).min(1).max(12)),
+  perfectDayBonus: z.coerce.number().int().min(0).max(1000),
 })
 
 export async function saveConfigAction(input: z.input<typeof configSchema>): Promise<Result> {
@@ -149,6 +150,7 @@ export async function saveConfigAction(input: z.input<typeof configSchema>): Pro
       guruImages: c.guruImages,
       vanchan: { vachnamrut: c.vachnamrut, vachnamrutLink: c.vachnamrutLink, swaminiVato: c.swaminiVato, swaminiVatoLink: c.swaminiVatoLink },
       achievementStages: [...new Set(c.achievementStages)].sort((a, b) => a - b),
+      perfectDayBonus: c.perfectDayBonus,
     })
     revalidatePath('/', 'layout')
     return undefined
@@ -168,6 +170,20 @@ export async function getMemberGunsAction(usernameInput: string, tab: 'received'
   return run(async () => {
     const me = await requireUser()
     return getMemberGuns(toActor(me), username.parse(usernameInput), z.enum(['received', 'written']).parse(tab))
+  })
+}
+
+export async function getKshetraReportAction(): Promise<Result<KshetraReportRow[]>> {
+  return run(async () => {
+    const me = await requireUser()
+    return getKshetraReport(toActor(me))
+  })
+}
+
+export async function getMemberLogsAction(usernameInput: string): Promise<Result<{ member: LogMember; days: DailyLogDay[] } | null>> {
+  return run(async () => {
+    const me = await requireUser()
+    return getMemberLogs(toActor(me), username.parse(usernameInput))
   })
 }
 

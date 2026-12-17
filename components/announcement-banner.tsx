@@ -1,48 +1,29 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useState } from "react";
 import { X, NoticeIcon } from '@/components/icons'
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/base/buttons/button";
+import { dismissAnnouncementAction } from "@/app/actions/announcements";
 import type { Announcement } from "@/lib/dal/announcements";
 
-const DISMISSED_KEY = "dismissed-announcements";
-
-// useLayoutEffect warns when it runs during server rendering; this component
-// only ever mounts on the client, but falls back to useEffect all the same.
-const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
-
-function getDismissed(): string[] {
-  try {
-    return JSON.parse(window.localStorage.getItem(DISMISSED_KEY) ?? "[]");
-  } catch {
-    return [];
-  }
-}
-
+/** Only ever passed the actor's unseen announcements — dismissal is tracked server-side
+ * (users/{uid}/seenAnnouncements), so what's rendered on the first paint already matches
+ * what stays after hydration; nothing here pops in or disappears on load. */
 export function AnnouncementBanner({
   announcements,
 }: {
   announcements: Announcement[];
 }) {
-  // Render every announcement on the first paint (server and client agree: no
-  // dismissal is known yet), then correct for real dismissals in a layout
-  // effect — before the browser paints, so nothing visibly jumps.
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [closing, setClosing] = useState<string | null>(null);
-
-  useIsomorphicLayoutEffect(() => {
-    const saved = getDismissed();
-    if (saved.length) setDismissed(saved);
-  }, []);
 
   const visible = announcements.filter((a) => !dismissed.includes(a.id));
 
   const dismiss = (id: string) => {
-    const next = [...dismissed, id];
-    window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
     setClosing(id);
-    setTimeout(() => setDismissed(next), 200); // after it has folded away
+    dismissAnnouncementAction(id);
+    setTimeout(() => setDismissed((d) => [...d, id]), 200); // after it has folded away
   };
 
   if (visible.length === 0) return null;

@@ -8,8 +8,9 @@ import { Search, X } from '@/components/icons'
 import { UserAvatar } from '@/components/user-avatar'
 import { Bone } from '@/components/skeletons'
 import { GunCard } from '@/components/gun-card'
-import { getMemberBreakdownAction, getMemberGunsAction, searchMembersAction } from '@/app/actions/admin'
-import type { ActivityStat, LogMember } from '@/lib/dal/admin-logs'
+import { getMemberBreakdownAction, getMemberGunsAction, getMemberLogsAction, searchMembersAction } from '@/app/actions/admin'
+import type { ActivityStat, DailyLogDay, LogMember } from '@/lib/dal/admin-logs'
+import { ChevronDown } from '@/components/icons'
 import type { GunView } from '@/lib/dal/guns'
 import type { Role } from '@/db'
 import { toast } from 'sonner'
@@ -119,6 +120,59 @@ function Breakdown({ username }: { username: string }) {
   )
 }
 
+const fmtDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+
+function DailyLog({ username }: { username: string }) {
+  const [open, setOpen] = useState(false)
+  const [data, setData] = useState<DailyLogDay[] | null>(null)
+  const [pending, start] = useTransition()
+
+  const toggle = () => {
+    if (!open && data === null) {
+      start(async () => {
+        const res = await getMemberLogsAction(username)
+        if (res.ok) setData(res.data?.days ?? [])
+        else toast.error(res.error)
+      })
+    }
+    setOpen((v) => !v)
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button type="button" onClick={toggle} className="flex items-center justify-between gap-3 text-left">
+        <h3 className="text-body font-display">Last 30 days</h3>
+        <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform duration-150', open && 'rotate-180')} />
+      </button>
+      {open && (
+        pending || data === null ? (
+          <div role="status" aria-label="Loading" className="flex flex-col gap-2">
+            <Bone className="h-14 w-full" />
+            <Bone className="h-14 w-full" />
+            <Bone className="h-14 w-full" />
+          </div>
+        ) : data.every((d) => d.items.length === 0) ? (
+          <p className="text-body text-muted-foreground">No ticks in the last 30 days.</p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {data
+              .filter((d) => d.items.length > 0)
+              .map((d) => (
+                <div key={d.date} className="rounded-2xl p-3 text-body ring-1 ring-hairline">
+                  <div className="flex items-center justify-between">
+                    <p className="font-medium">{fmtDay(d.date)}</p>
+                    <p className="text-caption text-muted-foreground tabular-nums">{d.total} Rajipo</p>
+                  </div>
+                  <p className="mt-0.5 text-caption text-muted-foreground">{d.items.map((i) => i.name).join(', ')}</p>
+                </div>
+              ))}
+          </div>
+        )
+      )}
+    </div>
+  )
+}
+
 function Guns({ username, viewerUsername }: { username: string; viewerUsername: string }) {
   const [tab, setTab] = useState<GunTab>('received')
   const [data, setData] = useState<GunView[] | null>(null)
@@ -217,6 +271,7 @@ export function MemberLogs({ viewerUsername }: { viewerUsername: string }) {
               <Stat value={member.kshetra} label="Kshetra" />
               <Stat value={String(member.daysLoggedCount)} label="Total days logged" />
               <Stat value={`${member.longestStreak}d`} label="Longest streak" />
+              <Stat value={String(member.perfectDaysCount)} label="100% days" />
             </div>
           </div>
         ) : (
@@ -273,6 +328,12 @@ export function MemberLogs({ viewerUsername }: { viewerUsername: string }) {
         {member && (
           <div className="border-t border-border pt-4">
             <Guns username={member.username} viewerUsername={viewerUsername} />
+          </div>
+        )}
+
+        {member && (
+          <div className="border-t border-border pt-4">
+            <DailyLog username={member.username} />
           </div>
         )}
       </div>

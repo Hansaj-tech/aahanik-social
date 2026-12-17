@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { AahanikTab, FeedTab, LeaderboardTab, ProfileTab } from '@/components/icons'
 import { trackPath } from '@/lib/nav-stack'
 import { cn } from '@/lib/utils'
+import { InstallPrompt } from '@/components/install-prompt'
 
 interface ShellProps {
   /** null while the signed-in person is still loading. */
@@ -25,7 +26,10 @@ export function AppShell({ username, children }: ShellProps) {
 
   return (
     <div className="min-h-dvh bg-surface pb-[calc(84px+env(safe-area-inset-bottom))]">
-      <main className="mx-auto max-w-2xl pt-[env(safe-area-inset-top)]">{children}</main>
+      <main className="mx-auto max-w-2xl pt-[env(safe-area-inset-top)]">
+        <InstallPrompt />
+        {children}
+      </main>
 
       {/* Tab bar: floats above the content, inset from the edges */}
       <nav

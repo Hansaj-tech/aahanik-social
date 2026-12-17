@@ -30,6 +30,7 @@ async function Posts({ me, actor, k }: { me: Me; actor: Actor; k?: string }) {
     getFeed(actor, { sort: 'new', range: 'all', kshetra, page: 0 }),
     listForUser(actor),
   ])
+  const unseen = announcements.filter((a) => !a.seen)
   return (
     <Feed
       kshetra={kshetra}
@@ -37,7 +38,8 @@ async function Posts({ me, actor, k }: { me: Me; actor: Actor; k?: string }) {
       viewerUsername={me.username}
       initial={items}
       initialHasMore={hasMore}
-      notice={<AnnouncementBanner announcements={announcements} />}
+      unseenCount={unseen.length}
+      notice={<AnnouncementBanner announcements={unseen} />}
     />
   )
 }

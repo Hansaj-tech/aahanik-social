@@ -44,5 +44,5 @@ export async function completeOnboardingAction(
     ...parsed.data,
   })
   if (!res.ok) return { error: res.error }
-  redirect('/')
+  redirect('/welcome')
 }

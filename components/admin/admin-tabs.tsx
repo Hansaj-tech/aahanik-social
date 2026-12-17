@@ -1,7 +1,5 @@
 'use client'
 
-import { ChaturmasIcon } from '@/components/icons'
-import { Button } from '@/components/base/buttons/button'
 import { Tabs } from '@/components/application/tabs/tabs'
 import { ModerationQueue } from '@/components/admin/moderation-queue'
 import { NotificationComposer } from '@/components/admin/notification-composer'
@@ -11,12 +9,14 @@ import { ContentEditor } from '@/components/admin/content-editor'
 import { AuditLog } from '@/components/admin/audit-log'
 import { MemberLogs } from '@/components/admin/member-logs'
 import { WeeklyDigest } from '@/components/admin/weekly-digest'
+import { KshetraReport } from '@/components/admin/kshetra-report'
 import type { GunView } from '@/lib/dal/guns'
 import type { Announcement } from '@/lib/dal/announcements'
 import type { Activity } from '@/lib/dal/tracker'
 import type { AppConfigData } from '@/db'
 import type { AuditRow } from '@/lib/dal/audit'
 import type { DigestRow } from '@/lib/dal/leaderboard'
+import type { KshetraReportRow } from '@/lib/dal/admin-logs'
 
 type Role = 'member' | 'kshetra_admin' | 'admin'
 interface Staff {
@@ -37,6 +37,7 @@ export function AdminTabs({
   config,
   audit,
   digest,
+  report,
   meUsername,
 }: {
   pending: GunView[]
@@ -48,6 +49,7 @@ export function AdminTabs({
   config: AppConfigData
   audit: AuditRow[]
   digest: { kshetra: string; top: DigestRow[] }[]
+  report: KshetraReportRow[]
   meUsername: string
 }) {
   if (!appAdmin) {
@@ -57,6 +59,7 @@ export function AdminTabs({
           { id: 'approvals', label: 'Approvals', badge: pending.length || undefined },
           { id: 'logs', label: 'Member activity' },
           { id: 'digest', label: 'Digest' },
+          { id: 'report', label: 'Report' },
         ]} />
         <Tabs.Panel id="approvals" className="mt-6">
           <ModerationQueue initial={pending} scope={scope} />
@@ -66,6 +69,9 @@ export function AdminTabs({
         </Tabs.Panel>
         <Tabs.Panel id="digest" className="mt-6">
           <WeeklyDigest groups={digest} />
+        </Tabs.Panel>
+        <Tabs.Panel id="report" className="mt-6">
+          <KshetraReport rows={report} />
         </Tabs.Panel>
       </Tabs>
     )
@@ -77,6 +83,7 @@ export function AdminTabs({
         { id: 'approvals', label: 'Approvals', badge: pending.length || undefined },
         { id: 'logs', label: 'Member activity' },
         { id: 'digest', label: 'Digest' },
+        { id: 'report', label: 'Report' },
         { id: 'tasks', label: 'Tasks' },
         { id: 'content', label: 'Content' },
         { id: 'announcements', label: 'Announcements' },
@@ -92,9 +99,11 @@ export function AdminTabs({
       <Tabs.Panel id="digest" className="mt-6">
         <WeeklyDigest groups={digest} />
       </Tabs.Panel>
+      <Tabs.Panel id="report" className="mt-6">
+        <KshetraReport rows={report} />
+      </Tabs.Panel>
       <Tabs.Panel id="tasks" className="mt-6 flex flex-col gap-6">
         <ActivitiesEditor activities={acts} />
-        <Button color="secondary" className="gap-2 self-start" href="/chaturmas/admin" iconLeading={<ChaturmasIcon data-icon="leading" />}>Chaturmas content</Button>
       </Tabs.Panel>
       <Tabs.Panel id="content" className="mt-6">
         <ContentEditor config={config} />

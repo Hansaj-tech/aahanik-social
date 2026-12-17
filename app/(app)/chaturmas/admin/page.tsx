@@ -3,8 +3,10 @@ import { requireUserPage } from '@/lib/dal/session'
 import { getTexts } from '@/lib/dal/chaturmas'
 import { ContentEditor } from '@/components/chaturmas/admin/content-editor'
 import { SeedButton } from '@/components/chaturmas/admin/seed-button'
+import { CHATURMAS_ENABLED } from '@/lib/chaturmas'
 
 export default async function ChaturmasAdminPage() {
+  if (!CHATURMAS_ENABLED) notFound()
   const me = await requireUserPage()
   if (me.role !== 'admin') notFound()
   const texts = await getTexts()

@@ -6,6 +6,7 @@ import { Heading } from 'react-aria-components'
 import { Dialog, Modal, ModalOverlay } from '@/components/application/modals/modal'
 import { Button } from '@/components/base/buttons/button'
 import { ReminderEditor, BLANK_REMINDER } from '@/components/reminders/reminder-editor'
+import { LinkPreviewSheet } from '@/components/home/link-preview-sheet'
 import type { ReminderPref } from '@/lib/dal/push'
 import { cn } from '@/lib/utils'
 
@@ -43,6 +44,7 @@ export function TaskRow({
   onReminderSaved?: (pref: ReminderPref) => void
 }) {
   const [sheet, setSheet] = useState(false)
+  const [linkSheet, setLinkSheet] = useState(false)
   const [reminderSheet, setReminderSheet] = useState(false)
   const [pop, setPop] = useState(false)
   const action = task.reading ? 'reading' : task.link ? (isVideo(task.link) ? 'video' : 'link') : null
@@ -104,15 +106,14 @@ export function TaskRow({
             </a>
           )}
           {action === 'link' && (
-            <a
-              href={task.link!}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={() => setLinkSheet(true)}
               aria-label={`Open link for ${task.name}`}
               className="flex h-8 w-8 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface"
             >
               <ExternalLink className="h-4 w-4" />
-            </a>
+            </button>
           )}
 
           <button
@@ -170,6 +171,8 @@ export function TaskRow({
           </Modal>
         </ModalOverlay>
       )}
+
+      {action === 'link' && <LinkPreviewSheet taskName={task.name} url={task.link!} isOpen={linkSheet} onOpenChange={setLinkSheet} />}
 
       <ModalOverlay isOpen={reminderSheet} onOpenChange={setReminderSheet} isDismissable className="px-0 pb-0 [--modal-pb:0px] sm:px-8 sm:pb-(--modal-pb) sm:[--modal-pb:32px]">
         <Modal className={(s) => cn('rounded-b-none rounded-t-[28px] sm:max-w-lg sm:rounded-[28px]', s.isEntering && 'max-sm:slide-in-from-bottom', s.isExiting && 'max-sm:slide-out-to-bottom')}>

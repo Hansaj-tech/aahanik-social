@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireUser, toActor } from '@/lib/dal/session'
-import { updateProfile } from '@/lib/dal/users'
+import { updateProfile, deleteAccount } from '@/lib/dal/users'
+import { exportMyData, type MyDataExport } from '@/lib/dal/export-data'
 import { run, UserError, type Result } from '@/lib/dal/result'
 import { displayName, kshetra, username } from './schemas'
 
@@ -22,5 +23,20 @@ export async function updateProfileAction(input: z.input<typeof schema>): Promis
     if (!res.ok) throw new UserError(res.error)
     revalidatePath('/', 'layout')
     return { username: data.username }
+  })
+}
+
+export async function deleteAccountAction(): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    await deleteAccount(toActor(me))
+    return undefined
+  })
+}
+
+export async function exportMyDataAction(): Promise<Result<MyDataExport>> {
+  return run(async () => {
+    const me = await requireUser()
+    return exportMyData(toActor(me))
   })
 }

@@ -39,6 +39,7 @@ const ICONS = {
   Play: 'play_arrow',
   Plus: 'add',
   ShieldCheck: 'verified_user',
+  UsersIcon: 'group',
   LogOut: 'logout',
   Trash: 'delete',
   X: 'close',

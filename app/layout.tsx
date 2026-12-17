@@ -45,6 +45,11 @@ export const metadata: Metadata = {
     ],
     apple: '/apple-icon.png',
   },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Aahanik',
+  },
 }
 
 export const viewport: Viewport = {

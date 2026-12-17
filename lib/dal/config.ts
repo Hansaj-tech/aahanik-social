@@ -1,7 +1,7 @@
 import 'server-only'
 import { adminDb, COL, type ActivityDoc, type AppConfigData, type AppConfigDoc } from '@/db'
 import { isAppAdmin, type Actor } from '@/lib/policy'
-import { DEFAULT_ACHIEVEMENT_STAGES } from '@/lib/constants'
+import { DEFAULT_ACHIEVEMENT_STAGES, DEFAULT_PERFECT_DAY_BONUS } from '@/lib/constants'
 import { logAction } from '@/lib/dal/audit'
 
 const CONFIG_ID = 'app'
@@ -9,7 +9,11 @@ const CONFIG_ID = 'app'
 export async function getConfig(): Promise<AppConfigData> {
   const snap = await adminDb().collection(COL.config).doc(CONFIG_ID).get()
   const data = (snap.data() as AppConfigDoc | undefined)?.data ?? {}
-  return { ...data, achievementStages: data.achievementStages?.length ? data.achievementStages : DEFAULT_ACHIEVEMENT_STAGES }
+  return {
+    ...data,
+    achievementStages: data.achievementStages?.length ? data.achievementStages : DEFAULT_ACHIEVEMENT_STAGES,
+    perfectDayBonus: data.perfectDayBonus ?? DEFAULT_PERFECT_DAY_BONUS,
+  }
 }
 
 export async function saveConfig(actor: Actor, data: AppConfigData): Promise<void> {

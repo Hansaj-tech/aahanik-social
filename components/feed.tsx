@@ -9,6 +9,7 @@ import { loadFeedAction } from '@/app/actions/guns'
 import type { Kshetra } from '@/lib/constants'
 import type { GunView } from '@/lib/dal/guns'
 import { FilterMenu } from '@/components/filter-menu'
+import { BellIcon } from '@/components/icons'
 
 interface FeedProps {
   /** null = everyone; otherwise only posts about people in this Kshetra. */
@@ -19,10 +20,11 @@ interface FeedProps {
   initialHasMore: boolean
   /** Announcements, shown under the title. */
   notice?: React.ReactNode
+  unseenCount?: number
 }
 
 /** Newest posts first. One quiet choice: everyone, or just your Kshetra. */
-export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMore, notice }: FeedProps) {
+export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMore, notice, unseenCount = 0 }: FeedProps) {
   const router = useRouter()
   const [items, setItems] = useState(initial)
   const [hasMore, setHasMore] = useState(initialHasMore)
@@ -66,20 +68,32 @@ export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMo
     <section aria-label="Posts" className="flex flex-col gap-3">
       <header className="flex items-center justify-between gap-3">
         <h1 className="text-display">Feed</h1>
-        <FilterMenu
-          label={kshetra ?? 'Everyone'}
-          sections={[
-            {
-              title: 'Posts from',
-              value: kshetra ?? 'all',
-              options: [
-                { id: 'all', label: 'Everyone' },
-                { id: myKshetra, label: `My Kshetra (${myKshetra})` },
-              ],
-              onChange: (id) => router.push(id === 'all' ? '/feed' : `/feed?k=${id}`, { scroll: false }),
-            },
-          ]}
-        />
+        <div className="flex items-center gap-1">
+          <Link
+            href="/notifications"
+            aria-label={unseenCount > 0 ? `Notifications, ${unseenCount} unread` : 'Notifications'}
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-muted"
+          >
+            <BellIcon className="h-5 w-5" />
+            {unseenCount > 0 && (
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand-600" aria-hidden />
+            )}
+          </Link>
+          <FilterMenu
+            label={kshetra ?? 'Everyone'}
+            sections={[
+              {
+                title: 'Posts from',
+                value: kshetra ?? 'all',
+                options: [
+                  { id: 'all', label: 'Everyone' },
+                  { id: myKshetra, label: `My Kshetra (${myKshetra})` },
+                ],
+                onChange: (id) => router.push(id === 'all' ? '/feed' : `/feed?k=${id}`, { scroll: false }),
+              },
+            ]}
+          />
+        </div>
       </header>
 
       {notice}
