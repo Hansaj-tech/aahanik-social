@@ -5,7 +5,8 @@ import { toast } from 'sonner'
 import { Button } from '@/components/base/buttons/button'
 import { TaskListCard } from '@/components/home/task-list-card'
 import { TaskRow, type TaskData } from '@/components/home/task-row'
-import { StarIcon } from '@/components/icons'
+import { StarIcon, SparkleIcon, StreakIcon } from '@/components/icons'
+import { StatTiles } from '@/components/stat-tiles'
 import { Celebration, shouldCelebrate } from '@/components/home/celebration'
 import { BadgeCelebration } from '@/components/home/badge-celebration'
 import { GuruBanner } from '@/components/home/guru-banner'
@@ -212,6 +213,16 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, s
 
           <WeekStrip days={week} streak={totals.streak} current={dayDate} />
         </section>
+
+        <div className="mt-4">
+          <StatTiles
+            items={[
+              { icon: SparkleIcon, value: totals.rajipo.toLocaleString('en-IN'), label: 'Rajipo', tone: 'brand' },
+              { icon: StreakIcon, value: `${totals.streak}d`, label: 'Day streak', tone: 'genda' },
+              { icon: StarIcon, value: `${pointsBy[day]}pts`, label: day === 'today' ? 'Today' : 'That day', tone: 'teal' },
+            ]}
+          />
+        </div>
       </section>
 
       <div className="flex flex-col gap-3 px-4">

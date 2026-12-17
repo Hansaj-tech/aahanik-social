@@ -59,6 +59,7 @@ const ICONS = {
   StarIcon: 'star-fill',
   CameraIcon: 'photo_camera',
   GalleryIcon: 'photo_library',
+  SparkleIcon: 'stars-fill',
 }
 
 // Needs both outline + fill, switched at runtime by a `weight="fill"` prop.

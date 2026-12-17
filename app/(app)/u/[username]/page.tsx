@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { StreakIcon, Lock, Pencil, PenLine, ShieldCheck, UsersIcon } from '@/components/icons'
+import { StreakIcon, SparkleIcon, FullDayIcon, Lock, Pencil, PenLine, ShieldCheck, UsersIcon } from '@/components/icons'
 import { requireUserPage, toActor } from '@/lib/dal/session'
 import { getPublicProfile } from '@/lib/dal/users'
 import { getProfileCounts, getProfileGuns } from '@/lib/dal/guns'
@@ -8,6 +8,7 @@ import { Button } from '@/components/base/buttons/button'
 import { UserAvatar } from '@/components/user-avatar'
 import { GunCard } from '@/components/gun-card'
 import { BadgeStrip } from '@/components/badge-strip'
+import { StatTiles } from '@/components/stat-tiles'
 import { MonthlyReportQuickButton } from '@/components/profile/monthly-report-quick-button'
 import { ShareStreakButton } from '@/components/profile/share-streak-button'
 import { getConfig } from '@/lib/dal/config'
@@ -93,14 +94,15 @@ export default async function ProfilePage({
               <Lock className="h-3.5 w-3.5" />
               Only you can see this
             </p>
-            <p className="mt-1 text-body">
-              <strong className="font-display text-heading tabular-nums">{me.rajipo.toLocaleString('en-IN')}</strong>{' '}
-              <span className="text-muted-foreground">Rajipo in total</span>
-            </p>
-            <p className="mt-1 text-body">
-              <strong className="font-display text-heading tabular-nums">{me.perfectDaysCount}</strong>{' '}
-              <span className="text-muted-foreground">100% day{me.perfectDaysCount === 1 ? '' : 's'}</span>
-            </p>
+            <div className="mt-3">
+              <StatTiles
+                items={[
+                  { icon: SparkleIcon, value: me.rajipo.toLocaleString('en-IN'), label: 'Rajipo', tone: 'brand' },
+                  { icon: StreakIcon, value: `${me.streak}d`, label: 'Day streak', tone: 'genda' },
+                  { icon: FullDayIcon, value: String(me.perfectDaysCount), label: `100% day${me.perfectDaysCount === 1 ? '' : 's'}`, tone: 'teal' },
+                ]}
+              />
+            </div>
             <BadgeStrip rajipo={me.rajipo} stages={config.achievementStages ?? []} />
             <ShareStreakButton />
           </section>
