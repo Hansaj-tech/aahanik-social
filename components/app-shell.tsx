@@ -115,20 +115,25 @@ export function AppShell({ username, children }: ShellProps) {
         </div>
       </nav>
 
-      {/* Stand-in while the bar is tucked away: brings it right back. */}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Show navigation"
-        aria-hidden={open}
-        className={cn(
-          'fixed bottom-4 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-ink text-white shadow-lg transition-[transform,opacity] duration-200 ease-[var(--ease-out)] active:scale-[0.94]',
-          open ? 'pointer-events-none translate-y-20 opacity-0' : 'translate-y-0 opacity-100',
-        )}
-        style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
-      >
-        <MenuIcon aria-hidden className="h-5 w-5" />
-      </button>
+      {/* Stand-in while the bar is tucked away: brings it right back. Inset to the content
+          column's own right edge (matching <main>'s max-w-2xl), not the screen's — on a wide
+          viewport the content sits in a centered column with space on either side, and the
+          button belongs at that column's corner, not off in the empty margin. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 mx-auto flex max-w-2xl justify-end px-4">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Show navigation"
+          aria-hidden={open}
+          className={cn(
+            'pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-ink text-white shadow-lg transition-[transform,opacity] duration-200 ease-[var(--ease-out)] active:scale-[0.94]',
+            open ? 'pointer-events-none translate-y-20 opacity-0' : 'translate-y-0 opacity-100',
+          )}
+          style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+        >
+          <MenuIcon aria-hidden className="h-5 w-5" />
+        </button>
+      </div>
     </div>
   )
 }

@@ -9,6 +9,10 @@ import { sendPush } from '@/lib/push'
 // same run as the monthly-report cron (day-of-month 1 can fall on a Monday),
 // which would otherwise double-push. Any other Monday is at least a few days
 // clear of the 1st, which is just normal weekly cadence, not a pile-up.
+// Gives the per-user send loop below room to finish on a growing user list
+// instead of silently racing the platform's default (much shorter) timeout.
+export const maxDuration = 60
+
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization') ?? ''
   if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
@@ -75,7 +79,9 @@ function recapBody(thisWeek: number, priorWeek: number, streak: number): string 
     return `${line1}\nKeep going — every practice counts`
   }
   const streakPart = streak >= 2 ? `${streak}-day streak` : null
-  const comparePart = priorWeek > 0 ? `up from ${priorWeek} last week` : null
+  // thisWeek >= priorWeek here (the "fell short" case already returned above),
+  // so only say "up" when it actually went up — a tie isn't an increase.
+  const comparePart = priorWeek > 0 && thisWeek > priorWeek ? `up from ${priorWeek} last week` : null
   const tail = [streakPart, comparePart].filter(Boolean).join('  •  ')
   return tail ? `${line1}\n${tail}` : line1
 }

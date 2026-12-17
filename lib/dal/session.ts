@@ -23,7 +23,12 @@ export const getSession = cache(async (): Promise<{ uid: string | null; user: Cu
   try {
     const decoded = await adminAuth().verifySessionCookie(cookie, true)
     uid = decoded.uid
-  } catch {
+  } catch (err) {
+    // A present-but-unverifiable cookie silently bounces the user back to
+    // /sign-in with no trace of why — log it so a systemic cause (bad admin
+    // credentials, a project mismatch) is visible in the server logs instead
+    // of looking identical to an ordinary expired/invalid cookie.
+    console.error('getSession: verifySessionCookie failed', err)
     return { uid: null, user: null }
   }
   const snap = await adminDb().collection(COL.users).doc(uid).get()

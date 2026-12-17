@@ -43,21 +43,7 @@ export default async function ProfilePage({
       <section className="px-4">
         <div className="-mt-11 flex items-end justify-between gap-3">
           <UserAvatar name={profile.displayName} src={profile.avatarUrl} className="h-[88px] w-[88px] text-heading ring-4 ring-white" />
-          {isMe ? (
-            // Icon-only: with text labels these didn't all fit one row on a phone-width
-            // screen, so the overflow wrapped onto a second line sitting half on the band
-            // and half on the plain background below it.
-            <div className="flex shrink-0 items-center gap-1 translate-y-2">
-              {me.role !== 'member' && (
-                <>
-                  <Button color="tertiary" href="/admin" iconLeading={<ShieldCheck data-icon="leading" />} aria-label="Admin" />
-                  <Button color="tertiary" href="/admin/users" iconLeading={<UsersIcon data-icon="leading" />} aria-label="Users" />
-                </>
-              )}
-              <MonthlyReportQuickButton />
-              <Button color="tertiary" className="-mr-3" href="/settings" iconLeading={<Pencil data-icon="leading" />} aria-label="Edit profile" />
-            </div>
-          ) : (
+          {!isMe && (
             <Button className="h-11 translate-y-2 gap-2 rounded-full px-4" href={`/gun/new?to=${profile.username}`} iconLeading={<PenLine data-icon="leading" />}>Write a ગુણ</Button>
           )}
         </div>
@@ -67,6 +53,22 @@ export default async function ProfilePage({
           @{profile.username}, {profile.kshetra}
         </p>
         {profile.bio && <p className="mt-3 max-w-[60ch] whitespace-pre-wrap">{profile.bio}</p>}
+
+        {isMe && (
+          // Its own row, full page width (not squeezed beside the avatar): room to keep
+          // every button's text label and, on a narrow phone, wrap onto a second line that
+          // sits entirely on this plain background instead of splitting across the band above.
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {me.role !== 'member' && (
+              <>
+                <Button color="tertiary" className="px-3" href="/admin" iconLeading={<ShieldCheck data-icon="leading" />}>Admin</Button>
+                <Button color="tertiary" className="px-3" href="/admin/users" iconLeading={<UsersIcon data-icon="leading" />}>Users</Button>
+              </>
+            )}
+            <MonthlyReportQuickButton />
+            <Button color="tertiary" className="px-3" href="/settings" iconLeading={<Pencil data-icon="leading" />}>Edit</Button>
+          </div>
+        )}
 
         <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-body">
           <div className="flex items-center gap-2">

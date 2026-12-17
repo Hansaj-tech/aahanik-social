@@ -52,17 +52,19 @@ All five were verified with `pnpm typecheck` and `pnpm build` passing clean afte
 
 ---
 
-## 4. Open findings (not yet fixed)
+## 4. Open findings — follow-up (2026-12-17, later pass)
 
-| # | Severity | Area | Finding |
-|---|---|---|---|
-| 1 | Important | `app/api/cron/weekly-recap/route.ts` | Per-user work (a Firestore query plus an FCM send) runs unbounded and fully concurrent via `Promise.all`, with no `maxDuration` set on the route. Past a few dozen users this risks exceeding Vercel's default function timeout, aborting the run mid-flight after some notifications have already been sent — meaning a retry would double-send to whoever already got one. |
-| 2 | Important | Same file, and pre-existing in `app/api/cron/monthly-report/route.ts` | A single Firestore write batch accumulates one update per user with stale FCM tokens. Batches cap out at 500 operations; past that, `batch.commit()` throws, and because it's inside the same `Promise.all`, the whole run's bookkeeping (including the `sent` count) is discarded even though the notifications already went out. |
-| 3 | Important | `hooks/use-activities.ts` | A comment justifies raising a realtime-listener document-read cap from 31 to 400 as "free until a streak passes a year" — but the read count is driven by total `activityLogs` document count, not streak length. Any user active more than ~31 days (streak or not) now has this listener read up to 400 docs per reconnect instead of 31, a cost increase reached in weeks, not a year. |
-| — | Nit | `vercel.json` / weekly-recap cron | The new weekly cron does the same full `users` collection scan the monthly one does, but now 4x more often. |
-| — | Nit | `app/api/cron/weekly-recap/route.ts` | A tie in week-over-week points (`thisWeek === priorWeek > 0`) falls into the "up" wording branch, so the push notification can say "up from last week" when nothing changed. |
+Re-checked every item below against the actual code before touching anything, rather than fixing on faith. Two of the three "Important" items, and one of the two nits, turned out not to apply to this codebase as it stands — recorded here so the original review's miss is visible, not just quietly dropped.
 
-None of these are externally exploitable — they're availability/cost/correctness risks under growth, not something an attacker can trigger from outside. No code has been changed for these yet; they're listed here for prioritization.
+| # | Severity | Area | Finding | Outcome |
+|---|---|---|---|---|
+| 1 | Important | `app/api/cron/weekly-recap/route.ts` | No `maxDuration` set on the cron routes; a growing user list risks exceeding the platform's default function timeout mid-run. | **Fixed.** Added `export const maxDuration = 60` to `weekly-recap`, `monthly-report`, and `reminders` (the third wasn't called out in the original review but has the same shape of risk — several sequential Firestore reads per item in a loop with no duration budget). |
+| 2 | Important | Said to affect this file + `monthly-report/route.ts` | Claimed a single Firestore write batch accumulates one update per user and can exceed the 500-operation cap. | **Does not apply.** Re-read `lib/push.ts`: stale-token cleanup is one `ref.update()` per user, call by call — there is no `batch()` anywhere in either cron route or in `lib/push.ts`. Confirmed via a repo-wide grep for `.batch(`. No code to fix. |
+| 3 | Important | `hooks/use-activities.ts` | Said a realtime-listener read cap was raised from 31 to 400 on a flawed justification. | **Does not apply to this repository.** `hooks/use-activities.ts` does not exist here, and this codebase has zero `onSnapshot` usage anywhere — there are no realtime Firestore listeners in aahanik-social at all. That file belongs to the sibling `SpiritualTaskManager` project on the same machine; the original automated review appears to have cross-attributed it. No action needed in this repo. |
+| — | Nit | weekly-recap cron | Said it does the same full `users` collection scan the monthly cron does, 4x more often. | **Does not apply.** `weekly-recap` queries `collectionGroup(activityLogs)` bounded by a date range, then fetches individual user docs only for that week's active users — it never does a full `users` collection scan. (`monthly-report`'s once-a-month full scan is unchanged and was never in question.) |
+| — | Nit | `app/api/cron/weekly-recap/route.ts` | A tie in week-over-week points fell into the "up" wording branch. | **Fixed.** `comparePart` now requires `thisWeek > priorWeek`, not just `priorWeek > 0` — a tie shows no comparison line instead of a false "up from last week". |
+
+None of the original findings were externally exploitable — they were availability/cost/correctness concerns under growth, not attacker-triggerable from outside.
 
 ---
 
@@ -99,6 +101,5 @@ None of these are externally exploitable — they're availability/cost/correctne
 ## 7. Recommended next steps, in order
 
 1. Run `firebase emulators:start` and `pnpm test` locally to get the integration suite executing (currently can't verify this from the environment this report was written in).
-2. Fix the two "Important" cron findings (§4, items 1–2) before the weekly-recap job runs against a real, growing user list.
-3. Decide on the `use-activities.ts` listener cap (§4, item 3) — 400 was a guess; the actual right number depends on expected session length and acceptable Firestore read cost.
-4. A manual click-through of the core flows once the above land, ideally on a real device (PWA install, camera/file inputs, and push notifications don't fully exercise in automated tests).
+2. ~~Fix the two "Important" cron findings~~ — done (§4): `maxDuration` added to all three cron routes; the tie-wording bug fixed. The batch-chunking and listener-cap items turned out not to apply to this repository (§4).
+3. A manual click-through of the core flows, ideally on a real device (PWA install, camera/file inputs, and push notifications don't fully exercise in automated tests).

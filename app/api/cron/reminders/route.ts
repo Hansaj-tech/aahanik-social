@@ -8,6 +8,11 @@ import { sendPush } from '@/lib/push'
 // time; it instead sends every enabled, not-yet-done reminder in this one
 // daily run. Move back to a */15 schedule and the per-time check below once
 // on a plan that allows it.
+// Gives the per-reminder loop below (several sequential Firestore reads each)
+// room to finish on a growing reminder list instead of racing the platform's
+// default (much shorter) timeout.
+export const maxDuration = 60
+
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization') ?? ''
   if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {

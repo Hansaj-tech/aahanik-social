@@ -5,6 +5,10 @@ import { sendPush } from '@/lib/push'
 // Vercel Cron: 1st of each month, 09:00 UTC — see vercel.json.
 // Sends everyone a push pointing at the month that just ended; the PDF
 // itself is generated client-side (see components/settings/monthly-report-button.tsx).
+// Gives the per-user send loop below room to finish on a growing user list
+// instead of silently racing the platform's default (much shorter) timeout.
+export const maxDuration = 60
+
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get('authorization') ?? ''
   if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
