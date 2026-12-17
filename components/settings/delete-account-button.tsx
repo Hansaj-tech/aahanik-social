@@ -41,7 +41,7 @@ export function DeleteAccountButton() {
       <ConfirmDialog
         isOpen={open}
         title="Delete your account?"
-        body="Your profile, name and photo will be removed and your username freed up. Your past ગુણ and activity history stay in place so they don't break for others. This can't be undone."
+        body="Your profile and all your activity history are permanently deleted, and your username is freed up. Any ગુણ you wrote or received stays visible to others, just without your name attached. This can't be undone."
         confirmLabel="Delete account"
         pending={pending}
         onConfirm={confirm}

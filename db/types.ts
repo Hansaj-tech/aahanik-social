@@ -37,12 +37,10 @@ export interface UserDoc {
   lastSubmittedDate: string | null // 'YYYY-MM-DD'
   timezone: string
   sawLogsNotice: boolean
-  sawFirstTimeGuide: boolean
   /** Highest badge tier index (into achievementStages) already celebrated — server-tracked so it survives across devices. -1 = none yet. */
   lastCelebratedBadgeIndex: number
   fcmTokens: string[]
   createdAt: string // ISO datetime
-  deletedAt?: string // ISO datetime — set once, by the soft-delete account action
 }
 
 /** usernames/{usernameLower} — reservation doc, enforces uniqueness */

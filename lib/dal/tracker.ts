@@ -294,11 +294,6 @@ export async function acknowledgeLogsNotice(actor: Actor): Promise<void> {
   await adminDb().collection(COL.users).doc(actor.id).update({ sawLogsNotice: true })
 }
 
-/** Dismiss the one-time explainer for Rajipo, streak, and the gold seal. */
-export async function acknowledgeFirstTimeGuide(actor: Actor): Promise<void> {
-  await adminDb().collection(COL.users).doc(actor.id).update({ sawFirstTimeGuide: true })
-}
-
 /** Marks a badge tier's celebration as shown, so it never pops up again — a ratchet,
  * since a slower tick (e.g. a retried request) could otherwise report an older index. */
 export async function acknowledgeBadgeCelebration(actor: Actor, index: number): Promise<void> {

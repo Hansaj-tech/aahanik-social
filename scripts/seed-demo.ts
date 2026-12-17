@@ -174,7 +174,6 @@ async function add() {
       lastSubmittedDate: loggedDays.at(-1) ?? null,
       timezone: 'Asia/Kolkata',
       sawLogsNotice: true,
-      sawFirstTimeGuide: true,
       lastCelebratedBadgeIndex: -1,
       fcmTokens: [],
       createdAt,

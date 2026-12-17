@@ -65,7 +65,6 @@ async function mkUser(name: string, kshetra: string, role: Actor['role'] = 'memb
     lastSubmittedDate: null,
     timezone: 'Asia/Kolkata',
     sawLogsNotice: true,
-    sawFirstTimeGuide: true,
     lastCelebratedBadgeIndex: -1,
     fcmTokens: [],
     createdAt: new Date().toISOString(),

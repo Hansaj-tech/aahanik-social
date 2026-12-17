@@ -11,7 +11,6 @@ import { Celebration, shouldCelebrate } from '@/components/home/celebration'
 import { BadgeCelebration } from '@/components/home/badge-celebration'
 import { GuruBanner } from '@/components/home/guru-banner'
 import { LogsNotice } from '@/components/home/logs-notice'
-import { FirstTimeGuide } from '@/components/home/first-time-guide'
 import { ticksSettledAction, toggleActivityAction, acknowledgeBadgeCelebrationAction } from '@/app/actions/tracker'
 import { WeekStrip, type WeekDay } from '@/components/home/week-strip'
 import { encouragement } from '@/lib/encouragement'
@@ -33,8 +32,6 @@ interface Props {
   reminders: ReminderPref[]
   /** Show the one-time notice that a Kshetra admin can see this member's daily logs. */
   showLogsNotice: boolean
-  /** Show the one-time explainer for Rajipo, streak, and the gold seal. */
-  showFirstTimeGuide: boolean
   /** Highest badge tier already celebrated, server-tracked — -1 if none yet. */
   lastCelebratedBadgeIndex: number
 }
@@ -43,7 +40,7 @@ const groupOf = (g: string): ActivityGroup => ((ACTIVITY_GROUPS as readonly stri
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', o)
 
 
-export function TodayView({ initial, config, quote, reminders, showLogsNotice, showFirstTimeGuide, lastCelebratedBadgeIndex }: Props) {
+export function TodayView({ initial, config, quote, reminders, showLogsNotice, lastCelebratedBadgeIndex }: Props) {
   const [reminderBy, setReminderBy] = useState(() => new Map(reminders.map((r) => [r.activityId, r])))
   const [day, setDay] = useState<Day>('today')
   const [doneBy, setDoneBy] = useState(() => ({ today: new Set(initial.done), previous: new Set(initial.previous.done) }))
@@ -181,7 +178,6 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, s
   return (
     <div className="pb-6">
       <section className="px-4 pb-5 pt-4">
-        {showFirstTimeGuide && <FirstTimeGuide />}
         {showLogsNotice && <LogsNotice />}
         <GuruBanner images={config.guruImages ?? []} quote={quote} />
         {/* The main card: one metric, as a flat fraction + bar (not a ring). */}

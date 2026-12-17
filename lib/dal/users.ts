@@ -93,7 +93,6 @@ export async function createUserFromOnboarding(input: OnboardingInput): Promise<
       lastSubmittedDate: null,
       timezone: input.timezone,
       sawLogsNotice: false,
-      sawFirstTimeGuide: false,
       lastCelebratedBadgeIndex: -1,
       fcmTokens: [],
       createdAt: nowIso,
@@ -192,33 +191,24 @@ export async function listKshetraMembers(actor: Actor): Promise<PublicUser[]> {
 }
 
 /**
- * Soft delete: scrubs the personal fields a deleted member shouldn't keep showing (name,
- * photo, bio, email), frees their username for reuse, and signs them out everywhere. The uid
- * and every other doc that references it (guns, leaderboard history, audit log) are untouched,
- * so nothing else breaks — a real delete would orphan ગુણ written about or by this person.
+ * Hard delete: permanently removes the user doc, every subcollection under it (activity
+ * logs, bonus completions, perfect days, reminders, etc.), the username reservation, and
+ * the Firebase Auth account itself. Any ગુણ this person wrote or received isn't deleted —
+ * it just renders with a "[deleted]" author/subject (lib/dal/guns.ts's toPerson already
+ * handles a missing user doc), so other members' history doesn't break.
+ *
+ * Firestore cleanup runs before the Auth account is removed: if it fails partway, the
+ * account can still sign in and retry, instead of being locked out with orphaned data.
  */
 export async function deleteAccount(actor: Actor): Promise<void> {
   const userRef = adminDb().collection(COL.users).doc(actor.id)
-  const placeholder = `deleted-${actor.id.slice(0, 8)}`
-  await adminDb().runTransaction(async (tx) => {
-    const snap = await tx.get(userRef)
-    const u = snap.data() as UserDoc
-    tx.delete(adminDb().collection(COL.usernames).doc(u.usernameLower))
-    tx.update(userRef, {
-      username: placeholder,
-      usernameLower: placeholder,
-      displayName: 'Deleted user',
-      displayNameLower: 'deleted user',
-      avatarUrl: null,
-      bio: null,
-      email: null,
-      role: 'member',
-      adminKshetras: [],
-      fcmTokens: [],
-      deletedAt: new Date().toISOString(),
-    })
+  const snap = await userRef.get()
+  const u = snap.data() as UserDoc | undefined
+  if (u) await adminDb().collection(COL.usernames).doc(u.usernameLower).delete()
+  await adminDb().recursiveDelete(userRef)
+  await adminAuth().deleteUser(actor.id).catch(() => {
+    /* Auth account already gone (e.g. a retried delete) — the Firestore cleanup above is what matters. */
   })
-  await adminAuth().revokeRefreshTokens(actor.id)
 }
 
 // ---------- App-admin role management ----------
