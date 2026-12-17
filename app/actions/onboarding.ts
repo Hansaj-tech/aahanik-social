@@ -1,6 +1,7 @@
 'use server'
 
 import { redirect } from 'next/navigation'
+import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { adminAuth } from '@/lib/firebase-admin'
 import { getSession } from '@/lib/dal/session'
@@ -44,5 +45,9 @@ export async function completeOnboardingAction(
     ...parsed.data,
   })
   if (!res.ok) return { error: res.error }
+  // Without this, the client's router cache can still hold the pre-onboarding "redirect to
+  // /onboarding" layout render (cached up to staleTimes.dynamic), bouncing the freshly
+  // onboarded user straight back to a blank form instead of /welcome.
+  revalidatePath('/', 'layout')
   redirect('/welcome')
 }
