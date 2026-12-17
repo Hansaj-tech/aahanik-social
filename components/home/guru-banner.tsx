@@ -33,13 +33,16 @@ export function GuruBanner({ images, quote }: GuruBannerProps) {
   }
 
   return (
-    <div className="mb-3 overflow-hidden rounded-2xl bg-surface">
+    <div className="mb-3 overflow-hidden rounded-2xl bg-surface shadow-card">
       {images.length > 0 && (
-        <Carousel.Root>
-          <Carousel.Content>
+        // A fixed aspect ratio on the carousel itself (not just each slide) gives every
+        // descendant a real height to size against, so the dot indicators can't drift off
+        // the image and overlap the quote below it.
+        <Carousel.Root className="aspect-[1600/435] w-full">
+          <Carousel.Content className="h-full">
             {images.map((src, i) => (
-              <Carousel.Item key={src + i}>
-                <div className="relative aspect-[1600/435] w-full bg-muted">
+              <Carousel.Item key={src + i} className="h-full">
+                <div className="relative h-full w-full bg-muted">
                   <Image src={src} alt="" fill className="object-cover" sizes="100vw" priority={i === 0} />
                 </div>
               </Carousel.Item>
@@ -60,7 +63,12 @@ export function GuruBanner({ images, quote }: GuruBannerProps) {
           )}
         </Carousel.Root>
       )}
-      {quote && <p className="px-4 py-3 text-caption text-brand-700">{quote}</p>}
+      {quote && (
+        <p className="flex items-start gap-2 border-t border-hairline px-4 py-3 text-caption italic text-brand-700">
+          <QuoteIcon aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-600/60" />
+          <span>{quote}</span>
+        </p>
+      )}
     </div>
   )
 }
