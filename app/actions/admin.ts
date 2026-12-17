@@ -6,7 +6,7 @@ import { requireUser, toActor } from '@/lib/dal/session'
 import { createAnnouncement, deleteAnnouncement, updateAnnouncement } from '@/lib/dal/announcements'
 import { setRole } from '@/lib/dal/users'
 import { createActivity, moveActivity, saveConfig, updateActivity } from '@/lib/dal/config'
-import { searchMembers, getMemberBreakdown, getMemberLogs, getKshetraReport, type LogMember, type ActivityStat, type DailyLogDay, type KshetraReportRow } from '@/lib/dal/admin-logs'
+import { getMemberBreakdown, getMemberLogs, getKshetraReport, type LogMember, type ActivityStat, type DailyLogDay, type KshetraReportRow } from '@/lib/dal/admin-logs'
 import { getMemberGuns, type GunView } from '@/lib/dal/guns'
 import { ACTIVITY_GROUPS, KSHETRAS } from '@/lib/constants'
 import { run, UserError, type Result } from '@/lib/dal/result'
@@ -157,14 +157,7 @@ export async function saveConfigAction(input: z.input<typeof configSchema>): Pro
   })
 }
 
-// ---------- Kshetra-admin daily logs ----------
-
-export async function searchMembersAction(q: string): Promise<Result<LogMember[]>> {
-  return run(async () => {
-    const me = await requireUser()
-    return searchMembers(toActor(me), z.string().max(40).parse(q))
-  })
-}
+// ---------- Kshetra-admin member view ----------
 
 export async function getMemberGunsAction(usernameInput: string, tab: 'received' | 'written'): Promise<Result<GunView[]>> {
   return run(async () => {

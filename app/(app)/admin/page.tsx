@@ -53,7 +53,6 @@ export default async function AdminPage() {
         audit={audit}
         digest={digest}
         report={report}
-        meUsername={me.username}
       />
     </div>
   )

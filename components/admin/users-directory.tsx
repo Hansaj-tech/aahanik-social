@@ -79,7 +79,7 @@ export function UsersDirectory({ members }: { members: LogMember[] }) {
           <ul className="divide-y divide-hairline">
             {rows.map((u) => (
               <li key={u.id}>
-                <TapLink href={`/u/${u.username}`} className="flex items-center gap-3 px-4 py-3 active:bg-surface">
+                <TapLink href={`/admin/users/${u.username}`} className="flex items-center gap-3 px-4 py-3 active:bg-surface">
                   <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-9 w-9 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body font-medium">{u.displayName}</span>

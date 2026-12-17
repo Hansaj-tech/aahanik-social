@@ -1,16 +1,13 @@
 'use client'
 
-import { useEffect, useId, useState, useTransition } from 'react'
-import { InputBase, TextField } from '@/components/base/input/input'
-import { Button } from '@/components/base/buttons/button'
+import { useEffect, useState, useTransition } from 'react'
 import { Badge } from '@/components/base/badges/badges'
-import { Search, X } from '@/components/icons'
+import { ChevronDown } from '@/components/icons'
 import { UserAvatar } from '@/components/user-avatar'
 import { Bone } from '@/components/skeletons'
 import { GunCard } from '@/components/gun-card'
-import { getMemberBreakdownAction, getMemberGunsAction, getMemberLogsAction, searchMembersAction } from '@/app/actions/admin'
+import { getMemberBreakdownAction, getMemberGunsAction, getMemberLogsAction } from '@/app/actions/admin'
 import type { ActivityStat, DailyLogDay, LogMember } from '@/lib/dal/admin-logs'
-import { ChevronDown } from '@/components/icons'
 import type { GunView } from '@/lib/dal/guns'
 import type { Role } from '@/db'
 import { toast } from 'sonner'
@@ -218,125 +215,46 @@ function Guns({ username, viewerUsername }: { username: string; viewerUsername: 
   )
 }
 
-export function MemberLogs({ viewerUsername }: { viewerUsername: string }) {
-  const listId = useId()
-  const [query, setQuery] = useState('')
-  const [results, setResults] = useState<LogMember[]>([])
-  const [searched, setSearched] = useState(false)
-  const [member, setMember] = useState<LogMember | null>(null)
-
-  useEffect(() => {
-    if (member || query.trim().length < 1) {
-      setResults([])
-      setSearched(false)
-      return
-    }
-    const t = setTimeout(async () => {
-      const res = await searchMembersAction(query)
-      if (res.ok) setResults(res.data)
-      setSearched(true)
-    }, 250)
-    return () => clearTimeout(t)
-  }, [query, member])
-
+/** Full admin view of one member — stats, activity breakdown, ગુણ, and the last 30 days —
+ * reached from the Users directory (so a Kshetra admin already picked a member by
+ * clicking a row; no in-page search here). */
+export function MemberDetail({ member, viewerUsername }: { member: LogMember; viewerUsername: string }) {
   return (
-    <section className="rounded-[24px] bg-white shadow-card">
-      <header className="flex flex-col gap-1 px-6 pt-6">
-        <h2 className="font-display text-heading">Member activity</h2>
-        <p className="text-body text-muted-foreground">Search a member to see their stats, activity breakdown, and ગુણ.</p>
-      </header>
-      <div className="px-6 py-6 flex flex-col gap-5">
-        {member ? (
-          <div className="flex flex-col gap-4 rounded-2xl border border-border p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <UserAvatar name={member.displayName} src={member.avatarUrl} className="h-11 w-11" />
-                <div className="min-w-0">
-                  <p className="truncate font-medium leading-tight">{member.displayName}</p>
-                  <p className="truncate text-caption text-muted-foreground">@{member.username}</p>
-                  {member.role !== 'member' && (
-                    <Badge size="sm" color={member.role === 'admin' ? 'brand' : 'gray'} className="mt-1">
-                      {ROLE_LABEL[member.role]}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-              <Button color="tertiary" size="sm" onPress={() => setMember(null)}>
-                Change
-              </Button>
-            </div>
-            <div className="grid grid-cols-3 gap-3 border-y border-hairline py-3 text-center">
-              <Stat value={member.rajipo.toLocaleString('en-IN')} label="Rajipo" />
-              <Stat value={`${member.streak}d`} label="Streak" />
-              <Stat value={member.kshetra} label="Kshetra" />
-              <Stat value={String(member.daysLoggedCount)} label="Total days logged" />
-              <Stat value={`${member.longestStreak}d`} label="Longest streak" />
-              <Stat value={String(member.perfectDaysCount)} label="100% days" />
-            </div>
-          </div>
-        ) : (
-          <div className="relative">
-            <TextField aria-label="Search a member" value={query} onChange={setQuery} size="md">
-              <InputBase
-                icon={Search}
-                placeholder="Name or @username"
-                inputClassName="pr-10"
-                role="combobox"
-                aria-expanded={results.length > 0}
-                aria-controls={listId}
-                autoComplete="off"
-              />
-            </TextField>
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery('')}
-                aria-label="Clear search"
-                className="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-            {(results.length > 0 || (searched && query)) && (
-              <ul id={listId} role="listbox" className="absolute z-10 mt-2 w-full overflow-hidden rounded-2xl border border-hairline bg-white shadow-[0_12px_32px_-12px_rgba(28,28,30,0.35)]">
-                {results.length === 0 ? (
-                  <li className="px-4 py-3 text-body text-muted-foreground">No one matches “{query}” in your Kshetras.</li>
-                ) : (
-                  results.map((u) => (
-                    <li key={u.id} role="option" aria-selected={false}>
-                      <button type="button" onClick={() => { setMember(u); setQuery('') }} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted">
-                        <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-9 w-9" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{u.displayName}</span>
-                          <span className="block truncate text-caption text-muted-foreground">@{u.username}, {u.kshetra}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))
-                )}
-              </ul>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-4 rounded-[24px] bg-white p-4 shadow-card">
+        <div className="flex items-center gap-3">
+          <UserAvatar name={member.displayName} src={member.avatarUrl} className="h-11 w-11" />
+          <div className="min-w-0">
+            <p className="truncate font-medium leading-tight">{member.displayName}</p>
+            <p className="truncate text-caption text-muted-foreground">@{member.username}, {member.kshetra}</p>
+            {member.role !== 'member' && (
+              <Badge size="sm" color={member.role === 'admin' ? 'brand' : 'gray'} className="mt-1">
+                {ROLE_LABEL[member.role]}
+              </Badge>
             )}
           </div>
-        )}
-
-        {member && (
-          <div className="border-t border-border pt-4">
-            <Breakdown username={member.username} />
-          </div>
-        )}
-
-        {member && (
-          <div className="border-t border-border pt-4">
-            <Guns username={member.username} viewerUsername={viewerUsername} />
-          </div>
-        )}
-
-        {member && (
-          <div className="border-t border-border pt-4">
-            <DailyLog username={member.username} />
-          </div>
-        )}
+        </div>
+        <div className="grid grid-cols-3 gap-3 border-y border-hairline py-3 text-center">
+          <Stat value={member.rajipo.toLocaleString('en-IN')} label="Rajipo" />
+          <Stat value={`${member.streak}d`} label="Streak" />
+          <Stat value={member.kshetra} label="Kshetra" />
+          <Stat value={String(member.daysLoggedCount)} label="Total days logged" />
+          <Stat value={`${member.longestStreak}d`} label="Longest streak" />
+          <Stat value={String(member.perfectDaysCount)} label="100% days" />
+        </div>
       </div>
-    </section>
+
+      <div className="rounded-[24px] bg-white p-4 shadow-card">
+        <Breakdown username={member.username} />
+      </div>
+
+      <div className="rounded-[24px] bg-white p-4 shadow-card">
+        <Guns username={member.username} viewerUsername={viewerUsername} />
+      </div>
+
+      <div className="rounded-[24px] bg-white p-4 shadow-card">
+        <DailyLog username={member.username} />
+      </div>
+    </div>
   )
 }

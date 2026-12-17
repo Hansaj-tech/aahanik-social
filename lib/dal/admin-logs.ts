@@ -1,6 +1,6 @@
 import 'server-only'
 import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type Role, type UserDoc } from '@/db'
-import { canModerate, moderatedKshetras, escapeLike, activeDateFor, addDays, displayStreak, type Actor } from '@/lib/policy'
+import { canModerate, moderatedKshetras, activeDateFor, addDays, displayStreak, type Actor } from '@/lib/policy'
 import { monthKey } from '@/lib/rajipo-period'
 
 export interface LogMember {
@@ -45,28 +45,6 @@ export async function listMembers(actor: Actor): Promise<LogMember[]> {
   return snap.docs.map((d) => toMember(d.data() as UserDoc)).sort((a, b) => b.rajipo - a.rajipo)
 }
 
-/** Members a Kshetra admin may inspect: their own Kshetras, or everyone for an app admin.
- * Prefix match only (Firestore has no ILIKE substring equivalent — see lib/dal/users.ts's searchUsers). */
-export async function searchMembers(actor: Actor, q: string): Promise<LogMember[]> {
-  const scope = moderatedKshetras(actor)
-  if (scope !== null && scope.length === 0) return []
-  const term = escapeLike(q.trim().replace(/^@/, '').toLowerCase())
-  if (term.length < 1) return []
-  const end = term.slice(0, -1) + String.fromCharCode(term.charCodeAt(term.length - 1) + 1)
-
-  async function run(field: 'usernameLower' | 'displayNameLower') {
-    let query = adminDb().collection(COL.users).where(field, '>=', term).where(field, '<', end) as FirebaseFirestore.Query
-    if (scope) query = query.where('kshetra', 'in', scope.slice(0, 10))
-    return (await query.limit(8).get()).docs
-  }
-  const [byUsername, byName] = await Promise.all([run('usernameLower'), run('displayNameLower')])
-  const seen = new Map<string, LogMember>()
-  for (const d of [...byUsername, ...byName]) {
-    const u = d.data() as UserDoc
-    if (!seen.has(u.uid)) seen.set(u.uid, toMember(u))
-  }
-  return [...seen.values()].slice(0, 8)
-}
 
 export interface KshetraReportRow {
   kshetra: string

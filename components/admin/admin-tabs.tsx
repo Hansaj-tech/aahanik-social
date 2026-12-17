@@ -7,7 +7,6 @@ import { RoleManager } from '@/components/admin/role-manager'
 import { ActivitiesEditor } from '@/components/admin/activities-editor'
 import { ContentEditor } from '@/components/admin/content-editor'
 import { AuditLog } from '@/components/admin/audit-log'
-import { MemberLogs } from '@/components/admin/member-logs'
 import { WeeklyDigest } from '@/components/admin/weekly-digest'
 import { KshetraReport } from '@/components/admin/kshetra-report'
 import type { GunView } from '@/lib/dal/guns'
@@ -38,7 +37,6 @@ export function AdminTabs({
   audit,
   digest,
   report,
-  meUsername,
 }: {
   pending: GunView[]
   scope: string
@@ -50,22 +48,17 @@ export function AdminTabs({
   audit: AuditRow[]
   digest: { kshetra: string; top: DigestRow[] }[]
   report: KshetraReportRow[]
-  meUsername: string
 }) {
   if (!appAdmin) {
     return (
       <Tabs>
         <Tabs.List type="underline" items={[
           { id: 'approvals', label: 'Approvals', badge: pending.length || undefined },
-          { id: 'logs', label: 'Member activity' },
           { id: 'digest', label: 'Digest' },
           { id: 'report', label: 'Report' },
         ]} />
         <Tabs.Panel id="approvals" className="mt-6">
           <ModerationQueue initial={pending} scope={scope} />
-        </Tabs.Panel>
-        <Tabs.Panel id="logs" className="mt-6">
-          <MemberLogs viewerUsername={meUsername} />
         </Tabs.Panel>
         <Tabs.Panel id="digest" className="mt-6">
           <WeeklyDigest groups={digest} />
@@ -81,7 +74,6 @@ export function AdminTabs({
     <Tabs>
       <Tabs.List type="underline" items={[
         { id: 'approvals', label: 'Approvals', badge: pending.length || undefined },
-        { id: 'logs', label: 'Member activity' },
         { id: 'digest', label: 'Digest' },
         { id: 'report', label: 'Report' },
         { id: 'tasks', label: 'Tasks' },
@@ -92,9 +84,6 @@ export function AdminTabs({
       ]} />
       <Tabs.Panel id="approvals" className="mt-6">
         <ModerationQueue initial={pending} scope={scope} />
-      </Tabs.Panel>
-      <Tabs.Panel id="logs" className="mt-6">
-        <MemberLogs viewerUsername={meUsername} />
       </Tabs.Panel>
       <Tabs.Panel id="digest" className="mt-6">
         <WeeklyDigest groups={digest} />
