@@ -17,7 +17,13 @@ export async function toggleActivityAction(
 ): Promise<Result<{ todayPoints: number; rajipo: number; streak: number }>> {
   return run(async () => {
     const me = await requireUser()
-    return setActivity(toActor(me), activityId.parse(id), z.boolean().parse(done), z.enum(['today', 'previous']).parse(day), me.timezone)
+    const result = await setActivity(toActor(me), activityId.parse(id), z.boolean().parse(done), z.enum(['today', 'previous']).parse(day), me.timezone)
+    // Ticking is batched (ticksSettledAction, below) so a rapid burst doesn't revalidate on
+    // every tap. Un-ticking is a deliberate correction, not part of that burst — revalidate
+    // right away so a stale pre-removal snapshot can't resurface it if the page re-renders
+    // from the server before the debounce would otherwise have fired.
+    if (!done) revalidatePath('/', 'layout')
+    return result
   })
 }
 

@@ -91,13 +91,17 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     return [...m.entries()]
   })()
   const prevMain = initial.activities.filter((a) => a.kind === 'main' && prevAvailable.has(a.id))
-  // Today and yesterday follow the ticks on screen; older days come from the server.
+  // Today and yesterday follow the ticks on screen; older days come from the server, where
+  // "full" is the actual recorded 100% day (lib/dal/tracker.ts), not re-derived against
+  // today's current main-task list — a task added or removed since would otherwise make a
+  // past day's mark wrong.
   const week: WeekDay[] = initial.week.map((w) => {
     const isPrev = w.date === initial.previous.date
     const live = isPrev || w.date === initial.date
     const list = isPrev ? prevMain : initial.activities.filter((a) => a.kind === 'main')
     const n = live ? list.filter((a) => doneBy[isPrev ? 'previous' : 'today'].has(a.id)).length : w.done
-    return { date: w.date, mark: n === 0 ? 'none' : n >= list.length ? 'full' : 'some' }
+    const full = live ? list.length > 0 && n >= list.length : w.full
+    return { date: w.date, mark: n === 0 ? 'none' : full ? 'full' : 'some' }
   })
   const prevLeft = prevMain.filter((a) => !doneBy.previous.has(a.id)).length
 

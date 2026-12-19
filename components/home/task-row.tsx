@@ -49,6 +49,17 @@ export function TaskRow({
   const [pop, setPop] = useState(false)
   const action = task.reading ? 'reading' : task.link ? (isVideo(task.link) ? 'video' : 'link') : null
   const pref = reminder ?? BLANK_REMINDER(task.id)
+  // This task's own private streak (not the day streak) as a marigold ring around its
+  // checkbox — grows with how many days running this specific task has been ticked,
+  // same tiers as the profile avatar's streak aura.
+  const aura =
+    streak < 1
+      ? undefined
+      : streak >= 30
+        ? 'shadow-[0_0_0_2px_var(--color-genda),0_0_8px_2px_rgba(245,166,35,0.5)]'
+        : streak >= 7
+          ? 'shadow-[0_0_0_2px_var(--color-genda)]'
+          : 'shadow-[0_0_0_1.5px_var(--color-genda-soft)]'
 
   return (
     <li id={`t-${task.id}`} className="scroll-mt-24">
@@ -69,6 +80,7 @@ export function TaskRow({
               className={cn(
                 'flex h-6 w-6 items-center justify-center rounded-full ring-1 transition-colors duration-150',
                 done ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white ring-zinc-300',
+                aura,
                 pop && done && 'tick-pop',
               )}
             >

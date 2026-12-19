@@ -47,8 +47,9 @@ export interface TrackerState {
   todayPoints: number
   rajipo: number
   longestStreak: number
-  /** The 7 days ending on `date`: how many (currently active) main tasks were done each day. */
-  week: { date: string; done: number }[]
+  /** The 7 days ending on `date`: how many (currently active) main tasks were done each day,
+   * and whether it was an actual recorded 100% day (from perfectDays, not re-derived). */
+  week: { date: string; done: number; full: boolean }[]
   /** The day before, which can still be filled in to save a streak. */
   previous: { date: string; done: string[]; points: number; available: string[] }
 }
@@ -85,13 +86,18 @@ export async function getTracker(actor: Actor, knownTz?: string): Promise<Tracke
     if (dayLog.date === date) todayPoints = dayLog.totalPoints
   }
   const perfectDates = perfectSnap.docs.map((d) => d.id) // doc id is the date key
+  const perfectDateSet = new Set(perfectDates)
   const oneTimeDone = new Set(oneTimeSnap.docs.map((d) => d.id))
   const done = acts.filter((a) => (a.oneTime ? oneTimeDone.has(a.id) : byActivity.get(a.id)?.includes(date))).map((a) => a.id)
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(date, i - 6)
     let n = 0
     for (const id of activeMainIds) if (byActivity.get(id)?.includes(d)) n++
-    return { date: d, done: n }
+    // "full" comes from the actual persisted perfectDays record (set in setActivity against
+    // that day's own active main tasks), not from re-comparing n against today's CURRENT
+    // active-task count — a task added or removed since would otherwise make a genuinely
+    // 100% day look partial, or a genuinely partial one look like a false 100%.
+    return { date: d, done: n, full: perfectDateSet.has(d) }
   })
   const streaks: Record<string, number> = {}
   for (const a of acts) if (!a.oneTime) streaks[a.id] = streakFromDates(byActivity.get(a.id) ?? [], date)
