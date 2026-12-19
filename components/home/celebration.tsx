@@ -57,7 +57,20 @@ export function shouldCelebrate(date: string): boolean {
 }
 
 /** Shown once a day, when the last main task is ticked. */
-export function Celebration({ isOpen, total, streak, onClose }: { isOpen: boolean; total: number; streak: number; onClose: () => void }) {
+export function Celebration({
+  isOpen,
+  total,
+  streak,
+  bonus,
+  onClose,
+}: {
+  isOpen: boolean
+  total: number
+  streak: number
+  /** Extra Rajipo this 100% day earned on top of each task's own points, 0 if none is configured. */
+  bonus: number
+  onClose: () => void
+}) {
   return (
     <ModalOverlay isOpen={isOpen} onOpenChange={(open) => !open && onClose()} isDismissable className="bg-black/40 pb-[calc(16px+env(safe-area-inset-bottom))] backdrop-blur-none">
       <Modal className="max-w-sm rounded-[24px] [background:var(--gradient-joy)] sm:rounded-[24px]">
@@ -73,6 +86,11 @@ export function Celebration({ isOpen, total, streak, onClose }: { isOpen: boolea
               100% Aahanik
             </Heading>
             <p className="mt-1 text-body text-white/90">All {total} done today. Jai Swaminarayan.</p>
+            {bonus > 0 && (
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-body font-medium text-white">
+                +{bonus} bonus Rajipo
+              </p>
+            )}
             <p className="mt-4 inline-flex items-center gap-2 text-body text-white/90">
               <StreakIcon aria-hidden className="h-4 w-4 text-genda" />
               <span>

@@ -279,6 +279,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
         isOpen={celebrate}
         total={main.length}
         streak={totals.streak}
+        bonus={config.perfectDayBonus ?? 0}
         onClose={() => {
           setCelebrate(false)
           if (pendingBadgeTier.current !== null) {
