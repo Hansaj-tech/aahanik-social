@@ -62,7 +62,7 @@ function Row({ r }: { r: LeaderRow }) {
         )}
       >
         <span className="w-6 shrink-0 text-body tabular-nums text-muted-foreground">{r.rank}</span>
-        <UserAvatar name={r.displayName} src={r.avatarUrl} className="h-11 w-11" />
+        <UserAvatar name={r.displayName} src={r.avatarUrl} streak={r.streak} className="h-11 w-11" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-body font-medium">{r.isMe ? `${r.displayName} (you)` : r.displayName}</span>
           <span className="block truncate text-caption text-muted-foreground">@{r.username}</span>

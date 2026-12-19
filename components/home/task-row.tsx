@@ -63,15 +63,29 @@ export function TaskRow({
           aria-pressed={done}
           className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:opacity-50"
         >
-          <span
-            onAnimationEnd={() => setPop(false)}
-            className={cn(
-              'flex h-6 w-6 shrink-0 items-center justify-center rounded-full ring-1 transition-colors duration-150',
-              done ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white ring-zinc-300',
-              pop && done && 'tick-pop',
+          <span className="relative flex h-6 w-6 shrink-0 items-center justify-center">
+            <span
+              onAnimationEnd={() => setPop(false)}
+              className={cn(
+                'flex h-6 w-6 items-center justify-center rounded-full ring-1 transition-colors duration-150',
+                done ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white ring-zinc-300',
+                pop && done && 'tick-pop',
+              )}
+            >
+              <Check aria-hidden weight="bold" className={cn('h-3.5 w-3.5 transition-[opacity,transform] duration-150', done ? 'scale-100 opacity-100' : 'scale-90 opacity-0')} />
+            </span>
+            {pop && done && (
+              <span aria-hidden className="pointer-events-none absolute inset-0">
+                <span className="tick-ring absolute inset-0 rounded-full" style={{ '--spark': bonus ? 'var(--color-genda)' : 'var(--color-brand-600)' } as React.CSSProperties} />
+                {[0, 60, 120, 180, 240, 300].map((deg) => (
+                  <span
+                    key={deg}
+                    className={cn('tick-spark absolute left-1/2 top-1/2 h-1 w-1 -ml-0.5 -mt-0.5 rounded-full', bonus ? 'bg-genda' : 'bg-brand-600')}
+                    style={{ '--a': `${deg}deg` } as React.CSSProperties}
+                  />
+                ))}
+              </span>
             )}
-          >
-            <Check aria-hidden weight="bold" className={cn('h-3.5 w-3.5 transition-[opacity,transform] duration-150', done ? 'scale-100 opacity-100' : 'scale-90 opacity-0')} />
           </span>
           <span className={cn('truncate text-body leading-snug', done ? 'text-muted-foreground line-through' : 'text-ink')}>{task.name}</span>
         </button>

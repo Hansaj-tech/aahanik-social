@@ -19,18 +19,31 @@ export function UserAvatar({
   src,
   className,
   fallbackClassName,
+  streak,
 }: {
   name: string
   src: string | null
   className?: string
   fallbackClassName?: string
+  /** Renders a marigold ring that grows with streak length — a long streak becomes
+   * visible recognition wherever this person's avatar shows up, not just a number on
+   * their own profile. Omit where streak data isn't already being fetched for this view. */
+  streak?: number
 }) {
+  const aura =
+    streak == null || streak < 1
+      ? undefined
+      : streak >= 30
+        ? 'shadow-[0_0_0_2px_var(--color-genda),0_0_14px_3px_rgba(245,166,35,0.55)]'
+        : streak >= 7
+          ? 'shadow-[0_0_0_2px_var(--color-genda)]'
+          : 'shadow-[0_0_0_1.5px_var(--color-genda-soft)]'
   return (
     <Avatar
       src={src}
       alt={name}
       initials={initials(name)}
-      className={cn('h-9 w-9 [&_span]:text-caption [&_span]:font-medium [&_span]:text-ink-soft', className)}
+      className={cn('h-9 w-9 [&_span]:text-caption [&_span]:font-medium [&_span]:text-ink-soft', aura, className)}
       contentClassName={cn('bg-surface', fallbackClassName)}
     />
   )

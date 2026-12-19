@@ -78,7 +78,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
     <article className="rounded-[24px] bg-white px-4 pb-2 pt-4 shadow-card">
       <header className="flex items-center gap-3">
         <TapLink href={`/u/${gun.author.username}`} className="shrink-0">
-          <UserAvatar name={gun.author.displayName} src={gun.author.avatarUrl} className="h-11 w-11" />
+          <UserAvatar name={gun.author.displayName} src={gun.author.avatarUrl} streak={gun.author.streak} className="h-11 w-11" />
         </TapLink>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
