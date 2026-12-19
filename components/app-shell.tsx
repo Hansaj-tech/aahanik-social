@@ -32,15 +32,27 @@ export function AppShell({ username, children }: ShellProps) {
   useEffect(() => {
     lastY.current = window.scrollY
     let frame = 0
-    const evaluate = () => {
-      frame = 0
-      const doc = document.documentElement
+    // Reading scrollHeight forces a layout recalculation — fine once, but doing it on
+    // every scroll-driven animation frame (this listener runs on every page) is the kind
+    // of main-thread work that can delay the next tap's event handling. Cache it and
+    // only recompute when the page's content height or viewport can actually have
+    // changed, not on every frame of an ordinary scroll.
+    let maxScroll = 0
+    const recalc = () => {
       // visualViewport tracks the real visible height on mobile (same source the rest of
       // this app uses for the on-screen keyboard); window.innerHeight alone jumps as the
       // browser's address bar collapses mid-scroll, which read as a false "near the
       // bottom" edge and made the bar flicker.
       const viewportH = window.visualViewport?.height ?? window.innerHeight
-      const maxScroll = Math.max(0, doc.scrollHeight - viewportH)
+      maxScroll = Math.max(0, document.documentElement.scrollHeight - viewportH)
+    }
+    recalc()
+    const ro = new ResizeObserver(recalc)
+    ro.observe(document.body)
+    window.addEventListener('resize', recalc)
+    window.visualViewport?.addEventListener('resize', recalc)
+    const evaluate = () => {
+      frame = 0
       // iOS rubber-bands past both ends on an overscroll — clamp so that bounce is never
       // mistaken for the user scrolling further.
       const y = Math.min(Math.max(window.scrollY, 0), maxScroll)
@@ -63,6 +75,9 @@ export function AppShell({ username, children }: ShellProps) {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', recalc)
+      window.visualViewport?.removeEventListener('resize', recalc)
+      ro.disconnect()
       if (frame) cancelAnimationFrame(frame)
     }
   }, [])

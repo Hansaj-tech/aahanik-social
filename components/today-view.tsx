@@ -122,8 +122,16 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     inFlight.current.add(key)
     const d = day
     const on = !doneBy[d].has(id)
-    const pts = (initial.activities.find((a) => a.id === id)?.points ?? 0) * (on ? 1 : -1)
-    const completesToday = d === 'today' && on && main.some((a) => a.id === id) && count === main.length - 1
+    const basePts = (initial.activities.find((a) => a.id === id)?.points ?? 0) * (on ? 1 : -1)
+    const isMain = main.some((a) => a.id === id)
+    const wasPerfect = isMain && main.length > 0 && count === main.length
+    const willBePerfect = isMain && main.length > 0 && (on ? count + 1 : count - 1) >= main.length
+    // The tick that completes the day (or the untick that breaks it) also moves the
+    // perfect-day bonus server-side (lib/dal/tracker.ts) — predict that here too, or the
+    // Rajipo number shows too little, then visibly jumps once the slower confirmation lands.
+    const bonusDelta = isMain && wasPerfect !== willBePerfect ? (config.perfectDayBonus ?? 0) * (willBePerfect ? 1 : -1) : 0
+    const pts = basePts + bonusDelta
+    const completesToday = d === 'today' && on && isMain && count === main.length - 1
     const apply = (add: boolean, delta: number) => {
       setDoneBy((s) => {
         const n = new Set(s[d])
