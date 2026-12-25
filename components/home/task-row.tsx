@@ -63,7 +63,7 @@ export function TaskRow({
 
   return (
     <li id={`t-${task.id}`} className="scroll-mt-24">
-      <div className="flex items-center gap-3 px-4 py-3">
+      <div className="flex items-center gap-3 px-4 py-3.5">
         <button
           type="button"
           onClick={() => {
@@ -74,12 +74,12 @@ export function TaskRow({
           aria-pressed={done}
           className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:opacity-50"
         >
-          <span className="relative flex h-6 w-6 shrink-0 items-center justify-center">
+          <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
             <span
               onAnimationEnd={() => setPop(false)}
               className={cn(
-                'flex h-6 w-6 items-center justify-center rounded-full ring-1 transition-colors duration-150',
-                done ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white ring-zinc-300',
+                'flex h-5 w-5 items-center justify-center rounded-md border-2 transition-colors duration-150',
+                done ? 'border-brand-700 bg-brand-700 text-white' : 'border-hairline bg-background',
                 aura,
                 pop && done && 'tick-pop',
               )}
@@ -88,21 +88,21 @@ export function TaskRow({
             </span>
             {pop && done && (
               <span aria-hidden className="pointer-events-none absolute inset-0">
-                <span className="tick-ring absolute inset-0 rounded-full" style={{ '--spark': bonus ? 'var(--color-genda)' : 'var(--color-brand-600)' } as React.CSSProperties} />
+                <span className="tick-ring absolute inset-0 rounded-md" style={{ '--spark': bonus ? 'var(--color-genda)' : 'var(--color-brand-700)' } as React.CSSProperties} />
                 {[0, 60, 120, 180, 240, 300].map((deg) => (
                   <span
                     key={deg}
-                    className={cn('tick-spark absolute left-1/2 top-1/2 h-1 w-1 -ml-0.5 -mt-0.5 rounded-full', bonus ? 'bg-genda' : 'bg-brand-600')}
+                    className={cn('tick-spark absolute left-1/2 top-1/2 h-1 w-1 -ml-0.5 -mt-0.5 rounded-full', bonus ? 'bg-genda' : 'bg-brand-700')}
                     style={{ '--a': `${deg}deg` } as React.CSSProperties}
                   />
                 ))}
               </span>
             )}
           </span>
-          <span className={cn('truncate text-body leading-snug', done ? 'text-muted-foreground line-through' : 'text-ink')}>{task.name}</span>
+          <span className={cn('truncate text-body font-medium leading-snug', done ? 'text-muted-foreground line-through' : 'text-ink')}>{task.name}</span>
         </button>
 
-        <span className="flex shrink-0 items-center gap-2">
+        <span className="flex shrink-0 items-center gap-1.5">
           {streak > 1 && (
             <span className="inline-flex items-center gap-1 text-caption tabular-nums text-muted-foreground">
               <StreakIcon className="h-3 w-3 text-genda" />
@@ -115,7 +115,7 @@ export function TaskRow({
               type="button"
               onClick={() => setSheet(true)}
               aria-label={`This week’s reading for ${task.name}`}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50 text-brand-700 transition-colors hover:bg-brand-100"
             >
               <VanchanIcon className="h-4 w-4" />
             </button>
@@ -126,7 +126,7 @@ export function TaskRow({
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Play ${task.name}`}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50 text-brand-700 transition-colors hover:bg-brand-100"
             >
               <Play className="h-4 w-4" />
             </a>
@@ -136,7 +136,7 @@ export function TaskRow({
               type="button"
               onClick={() => setLinkSheet(true)}
               aria-label={`Open link for ${task.name}`}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-surface"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50 text-brand-700 transition-colors hover:bg-brand-100"
             >
               <ExternalLink className="h-4 w-4" />
             </button>
@@ -146,15 +146,18 @@ export function TaskRow({
             type="button"
             onClick={() => setReminderSheet(true)}
             aria-label={pref.enabled ? `Edit reminder for ${task.name}, ${pref.time}` : `Set a reminder for ${task.name}`}
-            className={cn('flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-surface', pref.enabled ? 'text-brand-600' : 'text-ink-soft')}
+            className={cn(
+              'flex h-7 w-7 items-center justify-center rounded-full transition-colors',
+              pref.enabled ? 'bg-brand-50 text-brand-700 hover:bg-brand-100' : 'text-ink-soft hover:bg-surface',
+            )}
           >
             <BellIcon className="h-4 w-4" />
           </button>
 
           <span
             className={cn(
-              'rounded-full px-2 py-1 text-caption font-medium leading-none tabular-nums',
-              bonus ? 'bg-genda-soft text-genda-deep' : done ? 'bg-brand-50 text-brand-700' : 'bg-surface text-muted-foreground',
+              'rounded-md px-2 py-0.5 text-caption font-medium leading-none tabular-nums',
+              bonus ? 'bg-genda-soft text-genda-deep' : 'bg-brand-50 text-brand-800',
             )}
           >
             +{task.points}

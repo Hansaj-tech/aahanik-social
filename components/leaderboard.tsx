@@ -57,7 +57,7 @@ function Row({ r }: { r: LeaderRow }) {
       <TapLink
         href={`/u/${r.username}`}
         className={cn(
-          'flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-[0_1px_2px_rgba(28,28,30,0.04),0_4px_14px_rgba(28,28,30,0.07)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.98]',
+          'flex items-center gap-3 rounded-2xl bg-background px-4 py-3 shadow-[0_1px_2px_rgba(28,28,30,0.04),0_4px_14px_rgba(28,28,30,0.07)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.98]',
           r.isMe && 'ring-2 ring-(--tone-other)',
         )}
       >
@@ -138,7 +138,7 @@ export function Leaderboard({ data, kshetraChoices, month }: { data: Leaderboard
       </section>
 
       {/* Sheet: pulled up over the base of the podium. */}
-      <section aria-label="Rankings" className="relative z-10 -mt-6 flex-1 rounded-t-[28px] bg-white px-4 pb-6 pt-6">
+      <section aria-label="Rankings" className="relative z-10 -mt-6 flex-1 rounded-t-[28px] bg-background px-4 pb-6 pt-6">
         {(rest.length > 0 || view.me) && (
           <ol className="flex flex-col gap-3">
             {rest.map((r) => (

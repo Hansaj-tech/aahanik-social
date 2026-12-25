@@ -30,7 +30,7 @@ export function StoryCardCarousel({ reading, lang, strings }: StoryCardCarouselP
   ]
 
   const arrow =
-    'flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink shadow-card ring-1 ring-hairline transition-opacity disabled:opacity-40'
+    'flex h-11 w-11 items-center justify-center rounded-full bg-background text-ink shadow-card ring-1 ring-hairline transition-opacity disabled:opacity-40'
 
   return (
     <Carousel.Root>

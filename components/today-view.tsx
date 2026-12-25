@@ -190,12 +190,24 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
   return (
     <div className="pb-6">
       <section className="px-4 pb-5 pt-4">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-caption font-medium text-muted-foreground">{fmt(dayDate, { weekday: 'long', month: 'short', day: 'numeric' })}</p>
+            <h1 className="text-display font-display font-bold tracking-tight text-ink">Aahanik</h1>
+          </div>
+          {totals.streak > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand-700/20 bg-brand-50 px-3.5 py-1.5 text-caption font-medium tabular-nums text-brand-800">
+              <StreakIcon className="h-3.5 w-3.5 text-brand-700" />
+              {totals.streak} day streak
+            </span>
+          )}
+        </div>
         {showLogsNotice && <LogsNotice />}
         <GuruBanner images={config.guruImages ?? []} quote={quote} />
         {/* The main card: one metric, as a flat fraction + bar (not a ring). */}
         <section
           aria-label={day === 'today' ? 'Today’s progress' : `Progress on ${fmt(dayDate, { weekday: 'long' })}`}
-          className="rounded-[24px] bg-white p-4 shadow-card"
+          className="rounded-[24px] bg-background p-5 shadow-card"
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
@@ -204,14 +216,14 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
                 {encouragement({ left: main.filter((a) => !done.has(a.id)).map((a) => ({ name: a.name, group: groupOf(a.group) })), total: main.length, hour: initial.hour, day })}
               </h2>
             </div>
-            <span className="shrink-0 text-heading font-display tabular-nums text-brand-600">
+            <span className="shrink-0 font-display text-heading font-bold tabular-nums text-brand-700">
               {count}/{main.length}
             </span>
           </div>
 
-          <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-surface">
+          <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
             <div
-              className="h-full rounded-full bg-brand-600 transition-[width] duration-300 ease-[var(--ease-out)]"
+              className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-700 transition-[width] duration-300 ease-[var(--ease-out)]"
               style={{ width: `${main.length ? (count / main.length) * 100 : 0}%` }}
             />
           </div>

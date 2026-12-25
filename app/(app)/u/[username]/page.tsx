@@ -94,7 +94,7 @@ export default async function ProfilePage({
         </dl>
 
         {isMe && config && (
-          <section aria-label="Only you can see this" className="mt-6 rounded-[24px] bg-white p-6 shadow-card">
+          <section aria-label="Only you can see this" className="mt-6 rounded-[24px] bg-background p-6 shadow-card">
             <p className="flex items-center gap-2 text-caption text-muted-foreground">
               <Lock className="h-3.5 w-3.5" />
               Only you can see this

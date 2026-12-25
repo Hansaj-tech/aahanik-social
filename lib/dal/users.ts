@@ -28,6 +28,19 @@ function toPublic(u: UserDoc): PublicUser {
   }
 }
 
+/** Keeps the stored profile picture pinned to the signed-in Google account's current
+ * photo — called on every sign-in (app/api/auth/session/route.ts) so it can never drift
+ * from Google or get replaced by anything else. A no-op until onboarding creates the
+ * profile doc, and a no-op again once it already matches (most logins). */
+export async function syncGoogleAvatar(uid: string, photoURL: string | null): Promise<void> {
+  if (!photoURL) return
+  const userRef = adminDb().collection(COL.users).doc(uid)
+  const snap = await userRef.get()
+  const current = snap.data() as UserDoc | undefined
+  if (!current || current.avatarUrl === photoURL) return
+  await userRef.update({ avatarUrl: photoURL })
+}
+
 export async function isUsernameAvailable(username: string): Promise<boolean> {
   const snap = await adminDb().collection(COL.usernames).doc(username.toLowerCase()).get()
   return !snap.exists

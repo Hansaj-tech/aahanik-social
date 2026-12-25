@@ -54,23 +54,27 @@ export interface TrackerState {
   previous: { date: string; done: string[]; points: number; available: string[] }
 }
 
-/** Pass `knownTz` when the user doc is already loaded, to save a read. */
-export async function getTracker(actor: Actor, knownTz?: string): Promise<TrackerState> {
+/** Pass `knownTz` and `knownUser` when the user doc is already loaded (every page
+ * render has it from requireUserPage/getSession already) — skips a second,
+ * otherwise-redundant read of the same document on every call. */
+export async function getTracker(actor: Actor, knownTz?: string, knownUser?: Pick<UserDoc, 'rajipo' | 'longestStreak'>): Promise<TrackerState> {
   const userRef = adminDb().collection(COL.users).doc(actor.id)
   const tz = knownTz ?? (await getTimezone(actor))
   const date = activeDateFor(tz)
   const calendarToday = activeDateFor(tz, new Date(Date.now() + 6 * 3600_000)) // local calendar date
-  const acts = await listActivities(date)
   const since = addDays(date, -400)
   const prevDate = addDays(date, -1)
 
-  const [historySnap, oneTimeSnap, perfectSnap, userSnap] = await Promise.all([
+  // listActivities and the user-scoped reads don't depend on each other — run them
+  // together rather than waiting on the activities query before starting the rest.
+  const [acts, historySnap, oneTimeSnap, perfectSnap, userSnap] = await Promise.all([
+    listActivities(date),
     userRef.collection(SUBCOL.activityLogs).where('date', '>=', since).get(),
     userRef.collection(SUBCOL.bonusTaskCompletions).get(),
     userRef.collection(SUBCOL.perfectDays).where('date', '>=', since).get(),
-    userRef.get(),
+    knownUser ? Promise.resolve(null) : userRef.get(),
   ])
-  const me = userSnap.data() as UserDoc | undefined
+  const me = knownUser ?? ((userSnap?.data() as UserDoc | undefined) ?? undefined)
 
   const activeMainIds = new Set(acts.filter((a) => a.kind === 'main').map((a) => a.id))
 
@@ -161,8 +165,10 @@ export async function setActivity(
   const bonusRef = userRef.collection(SUBCOL.bonusTaskCompletions).doc(activityId)
   const nowIso = new Date().toISOString()
 
-  // 1. Apply the tick to the day doc (and the one-time completion marker).
-  const { delta, isNewDay } = await db.runTransaction(async (tx) => {
+  // 1. Apply the tick to the day doc (and the one-time completion marker). The
+  // transaction already computes the day's final activities/totalPoints — returning
+  // them here saves a second, separate read-after-write of the same document below.
+  const { delta, isNewDay, activities: dayActivities, totalPoints: dayTotalPoints } = await db.runTransaction(async (tx) => {
     const [daySnap, bonusSnap] = await Promise.all([tx.get(dayRef), act.oneTime ? tx.get(bonusRef) : Promise.resolve(null)])
     const dayDoc = daySnap.data() as ActivityLogDoc | undefined
     const activities = { ...(dayDoc?.activities ?? {}) }
@@ -177,18 +183,15 @@ export async function setActivity(
       delete activities[activityId]
       if (act.oneTime) tx.delete(bonusRef)
     }
-    if (delta !== 0) {
-      const totalPoints = Object.values(activities).reduce((n, a) => n + a.points, 0)
-      tx.set(dayRef, { date, kshetra: actor.kshetra, activities, totalPoints })
-    }
-    return { delta, isNewDay: !daySnap.exists }
+    const totalPoints = Object.values(activities).reduce((n, a) => n + a.points, 0)
+    if (delta !== 0) tx.set(dayRef, { date, kshetra: actor.kshetra, activities, totalPoints })
+    return { delta, isNewDay: !daySnap.exists, activities, totalPoints }
   })
   // A day only counts once toward the denormalized leaderboard counters (below),
   // the first time anything is ever logged against it — never on later edits.
   const dayCountDelta = delta !== 0 && isNewDay ? 1 : 0
 
-  const daySnapAfter = await dayRef.get()
-  const todayPoints = (daySnapAfter.data() as ActivityLogDoc | undefined)?.totalPoints ?? 0
+  const todayPoints = dayTotalPoints
 
   // 2. Recompute streak/perfect-day (main tasks only) and apply the Rajipo delta.
   let streak: number
@@ -203,7 +206,7 @@ export async function setActivity(
     const activeMainIds = new Set(activeMainSnap.docs.map((d) => d.id))
     const me = userSnap.data() as UserDoc
 
-    const dayActs = (daySnapAfter.data() as ActivityLogDoc | undefined)?.activities ?? {}
+    const dayActs = dayActivities
     const mainDone = Object.keys(dayActs).filter((id) => activeMainIds.has(id)).length
     const perfectRef = userRef.collection(SUBCOL.perfectDays).doc(date)
     const wasPerfect = perfectDocSnap.exists

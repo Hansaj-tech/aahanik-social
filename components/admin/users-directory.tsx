@@ -72,7 +72,7 @@ export function UsersDirectory({ members }: { members: LogMember[] }) {
         <InputBase icon={Search} placeholder="Search by name or @username" />
       </TextField>
 
-      <div className="overflow-hidden rounded-[24px] bg-white shadow-card">
+      <div className="overflow-hidden rounded-[24px] bg-background shadow-card">
         {rows.length === 0 ? (
           <p className="px-4 py-6 text-body text-muted-foreground">No one matches.</p>
         ) : (

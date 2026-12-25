@@ -1,11 +1,11 @@
 /* Untitled UI theme (https://www.untitledui.com/react), tuned to Aahanik:
-   saffron brand, warm neutrals, Wix Madefor Display + Instrument Sans, and the 4-size type scale.
-   Light mode only; the upstream dark-mode block is left out. */
+   Light Luxe / Dark Obsidian Luxe saffron brand, Plus Jakarta Sans, and the 4-size type scale.
+   Dark overrides live in globals.css's .dark block, not here — see its comment. */
 @theme {
     /* FONT FAMILY */
-    --font-body: var(--font-instrument-sans), var(--font-gujarati), system-ui, sans-serif;
-    --font-display: var(--font-wix-madefor), var(--font-gujarati), system-ui, sans-serif;
-    --font-mono: var(--font-spline-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-body: var(--font-plus-jakarta), var(--font-gujarati), system-ui, sans-serif;
+    --font-display: var(--font-plus-jakarta), var(--font-gujarati), system-ui, sans-serif;
+    --font-mono: var(--font-reddit-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
     /* FONT SIZE: Untitled UI's names mapped onto Aahanik's four sizes (caption 13, body 16, heading 22, display 34). */
     --text-xs: 13px;
@@ -95,17 +95,17 @@
     --color-alpha-white: rgb(255 255 255);
     --color-alpha-black: rgb(0 0 0);
 
-    --color-brand-50: #fff7ed;
-    --color-brand-100: #ffedd5;
-    --color-brand-200: #fed7aa;
-    --color-brand-300: #fdba74;
-    --color-brand-400: #fb923c;
-    --color-brand-500: #f97316;
-    --color-brand-600: #ea580c;
-    --color-brand-700: #c2410c;
-    --color-brand-800: #9a3412;
-    --color-brand-900: #7c2d12;
-    --color-brand-950: #431407;
+    --color-brand-50: #fff4e5;
+    --color-brand-100: #ffe7c7;
+    --color-brand-200: #ffd199;
+    --color-brand-300: #ffb66b;
+    --color-brand-400: #f99a42;
+    --color-brand-500: #e86a17;
+    --color-brand-600: #d85c0e;
+    --color-brand-700: #c85000;
+    --color-brand-800: #9a3b00;
+    --color-brand-900: #7a2e00;
+    --color-brand-950: #4a1c00;
 
     /* LIGHT MODE VARIABLES */
 
@@ -262,14 +262,15 @@
     --color-utility-amber-600: var(--color-amber-600);
     --color-utility-amber-700: var(--color-amber-700);
 
-    /* TEXT COLORS */
-    --color-text-primary: var(--color-zinc-900);
+    /* TEXT COLORS. primary/secondary route through --ink so default control text stays
+       legible against the Dark Obsidian palette instead of near-black-on-near-black. */
+    --color-text-primary: var(--ink);
     --color-text-tertiary: var(--color-zinc-600);
     --color-text-error-primary: var(--color-red-600);
     --color-text-warning-primary: var(--color-yellow-600);
     --color-text-success-primary: var(--color-green-600);
-    --color-text-secondary: var(--color-zinc-700);
-    --color-text-secondary_hover: var(--color-zinc-800);
+    --color-text-secondary: var(--ink-soft);
+    --color-text-secondary_hover: var(--ink);
     --color-text-tertiary_hover: var(--color-zinc-700);
     --color-text-brand-secondary: var(--color-brand-800);
     --color-text-placeholder: var(--color-zinc-500);
@@ -287,8 +288,8 @@
     --color-text-brand-secondary_hover: var(--color-brand-900);
 
     /* BORDER COLORS */
-    --color-border-primary: var(--color-zinc-300);
-    --color-border-secondary: var(--color-zinc-200);
+    --color-border-primary: var(--hairline);
+    --color-border-secondary: var(--divider);
     --color-border-secondary_alt: rgb(0 0 0 / 0.1);
     --color-border-tertiary: var(--color-zinc-100);
     --color-border-error: var(--color-red-500);
@@ -302,8 +303,8 @@
     --color-fg-success-primary: var(--color-green-600);
     --color-fg-white: var(--color-white);
     --color-fg-success-secondary: var(--color-green-500);
-    --color-fg-secondary_hover: var(--color-zinc-800);
-    --color-fg-primary: var(--color-zinc-900);
+    --color-fg-secondary_hover: var(--ink);
+    --color-fg-primary: var(--ink);
     --color-fg-brand-secondary: var(--color-brand-500);
     --color-fg-brand-primary: var(--color-brand-700);
     --color-fg-quaternary: var(--color-zinc-400);
@@ -317,9 +318,12 @@
     --color-fg-brand-secondary_alt: var(--color-fg-brand-secondary);
     --color-fg-brand-secondary_hover: var(--color-brand-700);
 
-    /* BACKGROUND COLORS */
-    --color-bg-primary: var(--color-white);
-    --color-bg-tertiary: var(--color-zinc-100);
+    /* BACKGROUND COLORS. primary/secondary/tertiary route through the app's own surface
+       tokens (globals.css), not literal Tailwind greys, so every base/application
+       component (inputs, modals, dropdowns, badges...) follows the Light/Dark Luxe
+       palette instead of staying white-only. */
+    --color-bg-primary: var(--background);
+    --color-bg-tertiary: var(--surface-elevated);
     --color-bg-brand-primary: var(--color-brand-50);
     --color-bg-error-secondary: var(--color-red-100);
     --color-bg-warning-primary: var(--color-yellow-50);
@@ -331,16 +335,16 @@
     --color-bg-error-solid: var(--color-red-600);
     --color-bg-warning-solid: var(--color-yellow-600);
     --color-bg-success-solid: var(--color-green-600);
-    --color-bg-secondary_hover: var(--color-zinc-100);
-    --color-bg-primary_hover: var(--color-zinc-50);
+    --color-bg-secondary_hover: var(--surface-elevated);
+    --color-bg-primary_hover: var(--surface);
     --color-bg-brand-solid_hover: var(--color-brand-800);
     --color-bg-error-primary: var(--color-red-50);
     --color-bg-brand-secondary: var(--color-brand-100);
-    --color-bg-secondary: var(--color-zinc-50);
+    --color-bg-secondary: var(--surface);
     --color-bg-quaternary: var(--color-zinc-200);
-    --color-bg-primary_alt: var(--color-white);
+    --color-bg-primary_alt: var(--background);
     --color-bg-brand-primary_alt: var(--color-brand-50);
-    --color-bg-secondary_alt: var(--color-zinc-50);
+    --color-bg-secondary_alt: var(--surface);
     --color-bg-overlay: var(--color-zinc-950);
     --color-bg-brand-section: var(--color-brand-900);
     --color-bg-brand-section_subtle: var(--color-brand-800);

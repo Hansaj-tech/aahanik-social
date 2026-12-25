@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { adminAuth } from '@/lib/firebase-admin'
+import { syncGoogleAvatar } from '@/lib/dal/users'
 
 const SESSION_COOKIE = 'session'
 const EXPIRES_IN = 14 * 24 * 60 * 60 * 1000 // 14 days, matches Firebase's own cap
@@ -13,7 +14,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Missing idToken' }, { status: 400 })
   }
   try {
-    await adminAuth().verifyIdToken(idToken)
+    const decoded = await adminAuth().verifyIdToken(idToken)
+    void syncGoogleAvatar(decoded.uid, (decoded.picture as string | undefined) ?? null).catch((err) => console.error('syncGoogleAvatar failed', err))
     const sessionCookie = await adminAuth().createSessionCookie(idToken, { expiresIn: EXPIRES_IN })
     const res = NextResponse.json({ ok: true })
     res.cookies.set(SESSION_COOKIE, sessionCookie, {

@@ -8,7 +8,7 @@ import { TodayView } from '@/components/today-view'
 export default async function HomePage() {
   const me = await requireUserPage()
   const actor = toActor(me)
-  const [tracker, config, reminders] = await Promise.all([getTracker(actor, me.timezone), getConfig(), listReminders(actor)])
+  const [tracker, config, reminders] = await Promise.all([getTracker(actor, me.timezone, me), getConfig(), listReminders(actor)])
   // Computed here (not in the client component) so it's stable between server render and hydration.
   const quote = currentMotivation(config)
   return (

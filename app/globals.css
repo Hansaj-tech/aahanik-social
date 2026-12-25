@@ -24,8 +24,8 @@
 }
 
 :root {
-  /* 70-20-10: neutrals (70), saffron tints (20), solid saffron (10). Roles are in design.md.
-     The saffron ramp is --color-brand-* in theme.css. Marigold is for streak and bonus only. */
+  /* Light Luxe (Warm Silk & Saffron) — the owner's Stitch palette. The saffron ramp is
+     --color-brand-* in theme.css; marigold (--genda) stays the streak/bonus accent. */
   --genda: #f5a623;
   --genda-soft: #fdebc8;
   --genda-deep: #8a4b08;
@@ -41,24 +41,67 @@
   --tone-other: #0f766e;
   --tone-other-soft: #e0f7f2;
   /* Gradients, for four places only: the ring, the leaderboard stage, the celebration, the profile band. */
-  --gradient-stage: linear-gradient(170deg, #7c2d12 0%, #c2410c 100%);
-  --gradient-joy: linear-gradient(150deg, #9a3412 0%, #c2410c 45%, #f5a623 100%);
-  --gradient-band: #ea580c;
-  --ink: #3b1d0a;
-  --ink-soft: #6b4321;
-  --surface: #fff3e0;
-  --hairline: #f5dfc6;
+  --gradient-stage: linear-gradient(170deg, #9a3b00 0%, #c85000 100%);
+  --gradient-joy: linear-gradient(150deg, #7a2e00 0%, #c85000 45%, #f5a623 100%);
+  --gradient-band: #c85000;
+  --ink: #1c120b;
+  --ink-soft: #4a3526;
+  --surface: #f8f5f0;
+  --surface-soft: #fcf9f5;
+  --surface-elevated: #f2ebe1;
+  --hairline: #ede6dc;
+  --divider: #f3ede4;
 
+  /* Card surface, matching the Stitch export's "luxe-card" token exactly: pure white
+     against the warm silk page (--surface), not an off-white — confirmed from the
+     exported Stitch code rather than approximated. */
   --background: #ffffff;
   --foreground: var(--ink);
   --muted: var(--surface);
-  --muted-foreground: #7c4a26;
+  --muted-foreground: #786557;
   --destructive: #ba1a1a;
   --border: var(--hairline);
 }
 
+/* Dark Obsidian Luxe — same saffron accent, obsidian neutrals. Overriding these custom
+   properties (not swapping classes everywhere) lets every existing brand, ink and surface
+   utility pick the dark palette up for free, since Tailwind's generated utilities all
+   reference var(--color-...), confirmed by reading the compiled CSS. */
+.dark {
+  color-scheme: dark;
+  /* Brand-700/600 (the saffron itself) stay identical to light — only the tint and the
+     text-on-tint role invert, same as the owner's dark palette. */
+  --color-brand-50: rgba(255, 161, 73, 0.14);
+  --color-brand-800: #ffa149;
+  --genda: #f5a623;
+  --genda-soft: rgba(245, 166, 35, 0.16);
+  --genda-deep: #ffc875;
+  --tone-aarti-soft: rgba(154, 52, 18, 0.22);
+  --tone-mansi-soft: rgba(124, 58, 237, 0.22);
+  --tone-vanchan-soft: rgba(2, 132, 199, 0.22);
+  --tone-pooja-soft: rgba(219, 39, 119, 0.22);
+  --tone-other-soft: rgba(13, 148, 136, 0.22);
+  --gradient-stage: linear-gradient(170deg, #4a1c00 0%, #c85000 100%);
+  --gradient-joy: linear-gradient(150deg, #4a1c00 0%, #c85000 45%, #f5a623 100%);
+  --gradient-band: #c85000;
+  --ink: #f4f1ea;
+  --ink-soft: #c9c3b8;
+  --surface: #0a0b0e;
+  --surface-soft: #161820;
+  --surface-elevated: #1b1e26;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --divider: rgba(255, 255, 255, 0.06);
+
+  --background: #13151b;
+  --muted-foreground: #a1a1aa;
+  --destructive: #ff6b6b;
+}
+
 @theme inline {
-  --font-sans: var(--font-instrument-sans), var(--font-gujarati), system-ui, sans-serif;
+  --font-sans: var(--font-plus-jakarta), var(--font-gujarati), system-ui, sans-serif;
+  --color-surface-soft: var(--surface-soft);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-divider: var(--divider);
 
   /* The 4-size scale is display/heading/body/caption. hero is a graphic numeral (podium) only. */
   --text-hero: 64px;

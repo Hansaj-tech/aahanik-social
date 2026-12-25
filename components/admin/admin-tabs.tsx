@@ -103,7 +103,7 @@ export function AdminTabs({
       <Tabs.Panel id="roles" className="mt-6">
         <RoleManager staff={staff} />
       </Tabs.Panel>
-      <Tabs.Panel id="audit" className="mt-6 overflow-hidden rounded-[24px] bg-white shadow-card">
+      <Tabs.Panel id="audit" className="mt-6 overflow-hidden rounded-[24px] bg-background shadow-card">
         <AuditLog rows={audit} />
       </Tabs.Panel>
     </Tabs>

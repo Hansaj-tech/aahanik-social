@@ -40,7 +40,7 @@ export function FeedbackForm({ day, strings }: FeedbackFormProps) {
   }
 
   return (
-    <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+    <section className="overflow-hidden rounded-[24px] bg-background shadow-card">
       <header className="flex flex-col gap-1 px-6 pt-6">
         <h2 className="font-display text-heading">{strings.feedbackPrompt}</h2>
       </header>

@@ -11,7 +11,7 @@ export default function SignInPage() {
           <p className="mt-1 text-body text-muted-foreground">Daily Aahanik tracker &amp; ગુણ</p>
         </div>
 
-        <div className="mt-8 rounded-[20px] border border-hairline bg-white p-6 shadow-card">
+        <div className="mt-8 rounded-[20px] border border-hairline bg-background p-6 shadow-card">
           <p className="mb-1 text-center text-heading font-display text-ink">Begin your Aahanik</p>
           <p className="mb-6 text-center text-caption text-muted-foreground">Track your daily sadhana and share ગુણ with your Kshetra</p>
 

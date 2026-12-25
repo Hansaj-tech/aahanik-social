@@ -19,13 +19,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
-          backgroundColor: '#fff3e0',
+          backgroundColor: '#f8f5f0',
           padding: 64,
           fontFamily: 'sans-serif',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div style={{ fontSize: 36, color: '#ea580c', fontWeight: 700 }}>Aahanik</div>
+          <div style={{ fontSize: 36, color: '#c85000', fontWeight: 700 }}>Aahanik</div>
         </div>
         <div
           style={{

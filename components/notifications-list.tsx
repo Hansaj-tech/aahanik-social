@@ -25,7 +25,7 @@ export function NotificationsList({ announcements }: { announcements: Announceme
             key={a.id}
             className={cn(
               'flex items-start gap-3 rounded-2xl px-4 py-3 shadow-card',
-              seen ? 'bg-white' : 'bg-genda-soft',
+              seen ? 'bg-background' : 'bg-genda-soft',
             )}
           >
             <NoticeIcon className={cn('mt-1 h-5 w-5 shrink-0', seen ? 'text-muted-foreground' : 'text-genda-deep')} />

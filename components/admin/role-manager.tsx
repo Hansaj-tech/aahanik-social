@@ -64,7 +64,7 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
     })
 
   return (
-    <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+    <section className="overflow-hidden rounded-[24px] bg-background shadow-card">
       <header className="flex flex-col gap-1 px-6 pt-6">
         <h2 className="font-display text-heading">Roles</h2>
         <p className="text-body text-muted-foreground">Kshetra admins approve ગુણ and can see daily logs for their Kshetras.</p>
@@ -105,7 +105,7 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
                 </button>
               )}
               {(results.length > 0 || (searched && query)) && (
-                <ul id={listId} role="listbox" className="absolute z-10 mt-2 w-full overflow-hidden rounded-2xl border border-hairline bg-white shadow-[0_12px_32px_-12px_rgba(28,28,30,0.35)]">
+                <ul id={listId} role="listbox" className="absolute z-10 mt-2 w-full overflow-hidden rounded-2xl border border-hairline bg-background shadow-[0_12px_32px_-12px_rgba(28,28,30,0.35)]">
                   {results.length === 0 ? (
                     <li className="px-4 py-3 text-body text-muted-foreground">No one matches “{query}”.</li>
                   ) : (

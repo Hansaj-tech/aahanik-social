@@ -28,7 +28,7 @@ function Pill<T extends string>({ value, options, onChange }: { value: T; option
           onClick={() => onChange(o.id)}
           className={cn(
             'h-8 rounded-full px-3 text-caption font-medium transition-[background-color,color] duration-150',
-            value === o.id ? 'bg-white text-ink shadow-sm' : 'text-ink-soft',
+            value === o.id ? 'bg-background text-ink shadow-sm' : 'text-ink-soft',
           )}
         >
           {o.label}
@@ -221,7 +221,7 @@ function Guns({ username, viewerUsername }: { username: string; viewerUsername: 
 export function MemberDetail({ member, viewerUsername }: { member: LogMember; viewerUsername: string }) {
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-4 rounded-[24px] bg-white p-4 shadow-card">
+      <div className="flex flex-col gap-4 rounded-[24px] bg-background p-4 shadow-card">
         <div className="flex items-center gap-3">
           <UserAvatar name={member.displayName} src={member.avatarUrl} className="h-11 w-11" />
           <div className="min-w-0">
@@ -244,15 +244,15 @@ export function MemberDetail({ member, viewerUsername }: { member: LogMember; vi
         </div>
       </div>
 
-      <div className="rounded-[24px] bg-white p-4 shadow-card">
+      <div className="rounded-[24px] bg-background p-4 shadow-card">
         <Breakdown username={member.username} />
       </div>
 
-      <div className="rounded-[24px] bg-white p-4 shadow-card">
+      <div className="rounded-[24px] bg-background p-4 shadow-card">
         <Guns username={member.username} viewerUsername={viewerUsername} />
       </div>
 
-      <div className="rounded-[24px] bg-white p-4 shadow-card">
+      <div className="rounded-[24px] bg-background p-4 shadow-card">
         <DailyLog username={member.username} />
       </div>
     </div>

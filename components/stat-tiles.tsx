@@ -22,7 +22,9 @@ export function StatTiles({ items }: { items: StatTile[] }) {
       {items.map((it) => (
         <div key={it.label} className={cn('flex flex-col items-center gap-1 rounded-2xl py-3 text-center', TONE[it.tone])}>
           <it.icon className="h-5 w-5" />
-          <span className="font-display text-heading tabular-nums">{it.value}</span>
+          {/* The display font, not font-mono: Reddit Mono's "0" is slashed to tell it apart
+              from "O" in code, which reads as a glitch on a big, bare numeral like this. */}
+          <span className="font-display text-heading font-bold tabular-nums">{it.value}</span>
           <span className="text-caption text-muted-foreground">{it.label}</span>
         </div>
       ))}

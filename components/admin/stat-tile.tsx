@@ -15,7 +15,7 @@ export function StatTile({
   toneSoft?: string
 }) {
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-3 rounded-[20px] bg-white p-4 shadow-card">
+    <div className="flex min-w-0 flex-1 items-center gap-3 rounded-[20px] bg-background p-4 shadow-card">
       <span
         aria-hidden
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"

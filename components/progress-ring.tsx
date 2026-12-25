@@ -52,7 +52,7 @@ export function ProgressRing({
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
         <defs>
           <linearGradient id={gid} gradientUnits="userSpaceOnUse" x1={size} y1={size / 2} x2={0} y2={size / 2}>
-            <stop stopColor="#c2410c" />
+            <stop stopColor="#c85000" />
             <stop offset="1" stopColor="#f5a623" />
           </linearGradient>
         </defs>

@@ -16,7 +16,7 @@ interface ReadingViewProps {
 
 export function ReadingView({ reading, lang, strings, footer }: ReadingViewProps) {
   return (
-    <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+    <section className="overflow-hidden rounded-[24px] bg-background shadow-card">
       <header className="flex flex-col gap-1 px-4 pt-4">
         <h2 className="font-display text-heading">{pick(reading.unitLabel, lang)}</h2>
         <p className="text-body text-muted-foreground">{strings.day} {reading.day}</p>

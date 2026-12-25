@@ -16,7 +16,7 @@ export function WeekStrip({ days, streak, current }: { days: WeekDay[]; streak: 
     <div className="mt-4 border-t border-hairline pt-3">
       <div className="flex items-center justify-between text-caption text-muted-foreground">
         <p className="flex items-center gap-1.5">
-          <StreakIcon className={cn('h-4 w-4', streak ? 'text-genda' : 'text-zinc-300')} />
+          <StreakIcon className={cn('h-4 w-4', streak ? 'text-genda' : 'text-ink-soft/40')} />
           {streak ? (
             <span>
               <span className="font-medium tabular-nums text-ink">{streak}</span> {streak === 1 ? 'day' : 'days'} in a row
@@ -44,7 +44,7 @@ export function WeekStrip({ days, streak, current }: { days: WeekDay[]; streak: 
                   <Check weight="bold" className="h-3.5 w-3.5" />
                 </span>
               ) : (
-                <span className={cn('h-6 w-6 rounded-full border-2', d.date === current ? 'border-dashed border-zinc-400' : 'border-hairline')} />
+                <span className={cn('h-6 w-6 rounded-full border-2', d.date === current ? 'border-dashed border-ink-soft/50' : 'border-hairline')} />
               )}
             </span>
             <span className="sr-only">

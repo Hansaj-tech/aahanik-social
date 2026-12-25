@@ -71,7 +71,7 @@ export function ChaturmasApp({ config, texts }: { config: ChaturmasSeasonConfig 
         </div>
 
         {!currentDay ? (
-          <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+          <section className="overflow-hidden rounded-[24px] bg-background shadow-card">
             <div className="px-6 py-8 text-center text-muted-foreground">
               {seasonHasNotStarted ? t.notStarted : t.seasonOver}
             </div>
@@ -91,7 +91,7 @@ export function ChaturmasApp({ config, texts }: { config: ChaturmasSeasonConfig 
             </div>
 
             {readingLoading ? (
-              <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+              <section className="overflow-hidden rounded-[24px] bg-background shadow-card">
                 <div className="px-6 py-12 text-center text-muted-foreground">{t.loading}</div>
               </section>
             ) : reading ? (
@@ -113,7 +113,7 @@ export function ChaturmasApp({ config, texts }: { config: ChaturmasSeasonConfig 
                 }
               />
             ) : (
-              <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+              <section className="overflow-hidden rounded-[24px] bg-background shadow-card">
                 <div className="px-6 py-12 text-center text-muted-foreground">{t.comingSoon}</div>
               </section>
             )}

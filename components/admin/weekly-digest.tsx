@@ -16,7 +16,7 @@ export function WeeklyDigest({ groups }: { groups: { kshetra: string; top: Diges
       <p className="mt-1 text-body text-muted-foreground">Top 3 by overall Rajipo, per Kshetra.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {groups.map((g) => (
-          <div key={g.kshetra} className="rounded-2xl bg-white p-4 shadow-card">
+          <div key={g.kshetra} className="rounded-2xl bg-background p-4 shadow-card">
             <p className="font-display text-body">{g.kshetra}</p>
             {g.top.length === 0 ? (
               <p className="mt-2 text-caption text-muted-foreground">No Rajipo yet.</p>

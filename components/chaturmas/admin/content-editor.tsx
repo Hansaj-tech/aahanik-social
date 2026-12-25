@@ -87,7 +87,7 @@ export function ContentEditor({ texts }: { texts: ChaturmasText[] }) {
   }
 
   return (
-    <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+    <section className="overflow-hidden rounded-[24px] bg-background shadow-card">
       <header className="flex flex-col gap-1 px-6 pt-6">
         <h2 className="font-display text-heading">Edit Daily Reading</h2>
         <p className="text-body text-muted-foreground">Choose a text and day, then fill in English and Gujarati content.</p>

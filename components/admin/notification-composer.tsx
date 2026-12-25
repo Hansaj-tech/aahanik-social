@@ -79,7 +79,7 @@ export function NotificationComposer({ announcements }: { announcements: Announc
     })
 
   return (
-    <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+    <section className="overflow-hidden rounded-[24px] bg-background shadow-card">
       <header className="flex flex-col gap-1 px-6 pt-6">
         <h2 className="font-display text-heading">Announcements</h2>
         <p className="text-body text-muted-foreground">Broadcast a message to all users, or to a single Kshetra.</p>

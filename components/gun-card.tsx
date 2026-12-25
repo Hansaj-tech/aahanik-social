@@ -75,7 +75,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
   const press = 'transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.96]'
 
   return (
-    <article className="rounded-[24px] bg-white px-4 pb-2 pt-4 shadow-card">
+    <article className="rounded-[20px] bg-background px-4 pb-2 pt-4 shadow-card">
       <header className="flex items-center gap-3">
         <TapLink href={`/u/${gun.author.username}`} className="shrink-0">
           <UserAvatar name={gun.author.displayName} src={gun.author.avatarUrl} streak={gun.author.streak} className="h-11 w-11" />
@@ -94,7 +94,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
           </div>
           {/* The age can tick over between the server's render and the browser's; that is not an error. */}
           <p suppressHydrationWarning className="text-caption text-muted-foreground">
-            {gun.kshetra} · {formatDistanceToNowStrict(new Date(when), { addSuffix: true })}
+            <span className="font-mono">{gun.kshetra}</span> · {formatDistanceToNowStrict(new Date(when), { addSuffix: true })}
           </p>
         </div>
       </header>

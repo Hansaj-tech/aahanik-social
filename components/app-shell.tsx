@@ -93,7 +93,7 @@ export function AppShell({ username, children }: ShellProps) {
 
   return (
     <div className="min-h-dvh bg-surface pb-[calc(84px+env(safe-area-inset-bottom))]">
-      <main className="mx-auto max-w-2xl pt-[env(safe-area-inset-top)]">
+      <main className="mx-auto max-w-md pt-[env(safe-area-inset-top)]">
         <InstallPrompt />
         {children}
       </main>
@@ -110,7 +110,7 @@ export function AppShell({ username, children }: ShellProps) {
         )}
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
-        <div className="grid grid-cols-4 gap-1 rounded-full bg-ink p-1.5 shadow-lg">
+        <div className="grid grid-cols-4 items-center gap-1 rounded-full border border-hairline bg-background/90 p-1.5 shadow-lg backdrop-blur-xl">
           {tabs.map((t) => (
             <Link
               key={t.href}
@@ -119,8 +119,8 @@ export function AppShell({ username, children }: ShellProps) {
               prefetch={username !== null}
               aria-current={t.active ? 'page' : undefined}
               className={cn(
-                'flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-caption font-medium transition-[color,background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.94]',
-                t.active ? 'bg-brand-700 text-white' : 'text-white/60 hover:text-white/85',
+                'flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-caption font-medium transition-colors duration-150 ease-[var(--ease-out)] active:scale-[0.96]',
+                t.active ? 'bg-brand-700 text-white' : 'text-muted-foreground hover:text-ink',
               )}
             >
               <t.icon aria-hidden weight={t.active ? 'fill' : 'regular'} className="h-5 w-5" />
@@ -131,17 +131,17 @@ export function AppShell({ username, children }: ShellProps) {
       </nav>
 
       {/* Stand-in while the bar is tucked away: brings it right back. Inset to the content
-          column's own right edge (matching <main>'s max-w-2xl), not the screen's — on a wide
-          viewport the content sits in a centered column with space on either side, and the
-          button belongs at that column's corner, not off in the empty margin. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 mx-auto flex max-w-2xl justify-end px-4">
+          column's own right edge (matching <main>'s max-w-md), not the screen's — on a wide
+          viewport the content sits in a centered, phone-width column with space on either
+          side, and the button belongs at that column's corner, not off in the empty margin. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 mx-auto flex max-w-md justify-end px-4">
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Show navigation"
           aria-hidden={open}
           className={cn(
-            'pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-ink text-white shadow-lg transition-[transform,opacity] duration-200 ease-[var(--ease-out)] active:scale-[0.94]',
+            'pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-700 text-white shadow-lg transition-[transform,opacity] duration-200 ease-[var(--ease-out)] active:scale-[0.94]',
             open ? 'pointer-events-none translate-y-20 opacity-0' : 'translate-y-0 opacity-100',
           )}
           style={{ marginBottom: 'env(safe-area-inset-bottom)' }}

@@ -17,12 +17,12 @@ function Frame({ children }: { children: React.ReactNode }) {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        backgroundColor: '#fff3e0',
+        backgroundColor: '#f8f5f0',
         padding: 64,
         fontFamily: 'sans-serif',
       }}
     >
-      <div style={{ fontSize: 36, color: '#ea580c', fontWeight: 700, display: 'flex' }}>Aahanik</div>
+      <div style={{ fontSize: 36, color: '#c85000', fontWeight: 700, display: 'flex' }}>Aahanik</div>
       {children}
       <div style={{ fontSize: 26, color: '#9a9a9e', display: 'flex' }}>aahanik app</div>
     </div>
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
         <Frame>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
             <div style={{ fontSize: 30, color: '#6b6b70', display: 'flex' }}>{me.displayName}’s streak</div>
-            <div style={{ fontSize: 220, fontWeight: 700, color: '#ea580c', display: 'flex' }}>{me.streak}</div>
+            <div style={{ fontSize: 220, fontWeight: 700, color: '#c85000', display: 'flex' }}>{me.streak}</div>
             <div style={{ fontSize: 40, color: '#1c1c1e', display: 'flex' }}>day{me.streak === 1 ? '' : 's'} in a row</div>
             <div style={{ marginTop: 32, fontSize: 32, color: '#6b6b70', display: 'flex' }}>
               {me.rajipo.toLocaleString('en-IN')} Rajipo total

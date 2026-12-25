@@ -30,7 +30,7 @@ export function KshetraReport({ rows }: { rows: KshetraReportRow[] }) {
   }
 
   return (
-    <section className="rounded-[24px] bg-white p-6 shadow-card">
+    <section className="rounded-[24px] bg-background p-6 shadow-card">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-heading">Report</h2>

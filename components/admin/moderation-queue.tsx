@@ -29,7 +29,7 @@ export function ModerationQueue({ initial, scope }: { initial: GunView[]; scope:
     })
 
   return (
-    <section className="overflow-hidden rounded-[24px] bg-white shadow-card">
+    <section className="overflow-hidden rounded-[24px] bg-background shadow-card">
       <header className="flex flex-col gap-1 px-6 pt-6">
         <h2 className="font-display text-heading">ગુણ approvals</h2>
         <p className="text-body text-muted-foreground">Pending ગુણ about people in {scope}. Approve to publish them to the feed.</p>
@@ -41,7 +41,7 @@ export function ModerationQueue({ initial, scope }: { initial: GunView[]; scope:
           items.map((g) => (
             <div
               key={g.id}
-              className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgba(28,28,30,0.04),0_4px_14px_rgba(28,28,30,0.06)] ring-1 ring-hairline transition-shadow hover:shadow-[0_1px_2px_rgba(28,28,30,0.05),0_8px_20px_rgba(28,28,30,0.09)]"
+              className="flex flex-col gap-3 rounded-2xl bg-background p-4 shadow-[0_1px_2px_rgba(28,28,30,0.04),0_4px_14px_rgba(28,28,30,0.06)] ring-1 ring-hairline transition-shadow hover:shadow-[0_1px_2px_rgba(28,28,30,0.05),0_8px_20px_rgba(28,28,30,0.09)]"
             >
               <div className="flex flex-wrap items-center gap-2 text-body">
                 <Link href={`/u/${g.author.username}`} className="flex items-center gap-1.5 font-medium hover:underline">

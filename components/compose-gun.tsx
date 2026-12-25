@@ -215,7 +215,7 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
               </button>
             )}
             {(results.length > 0 || (searched && query)) && (
-              <ul id={listId} role="listbox" className="absolute z-10 mt-2 w-full overflow-hidden rounded-2xl border border-hairline bg-white shadow-[0_12px_32px_-12px_rgba(28,28,30,0.35)]">
+              <ul id={listId} role="listbox" className="absolute z-10 mt-2 w-full overflow-hidden rounded-2xl border border-hairline bg-background shadow-[0_12px_32px_-12px_rgba(28,28,30,0.35)]">
                 {results.length === 0 ? (
                   <li className="px-4 py-3 text-body text-muted-foreground">No one matches “{query}”. Check the spelling, or ask them for their @username.</li>
                 ) : (
@@ -266,7 +266,7 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
           maxLength={GUN_MAX}
           rows={6}
           placeholder={subject ? `What good quality did you notice in ${subject.displayName.split(' ')[0]}?` : 'What good quality did you notice?'}
-          className="w-full resize-none rounded-2xl border border-hairline bg-white px-4 py-3 text-body leading-[1.6] outline-none placeholder:text-muted-foreground/70 focus:border-brand-600"
+          className="w-full resize-none rounded-2xl border border-hairline bg-background px-4 py-3 text-body leading-[1.6] outline-none placeholder:text-muted-foreground/70 focus:border-brand-600"
         />
         <p className="max-w-[56ch] text-body text-muted-foreground">
           A good ગુણ says what they did, when it happened, and what it taught you.
@@ -301,13 +301,14 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
                 {/* eslint-disable-next-line @next/next/no-img-element -- local object URL preview */}
                 <img src={photo.previewUrl} alt="" className="h-28 w-28 rounded-2xl object-cover" />
                 {photo.uploading && (
-                  <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-ink/40 text-caption text-white">Uploading…</div>
+                  // A scrim over the photo itself (not the page) — stays dark regardless of light/dark theme.
+                  <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/40 text-caption text-white">Uploading…</div>
                 )}
                 <button
                   type="button"
                   onClick={removePhoto}
                   aria-label="Remove photo"
-                  className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-ink text-white shadow-card"
+                  className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white shadow-card"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>

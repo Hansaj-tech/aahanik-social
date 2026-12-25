@@ -52,7 +52,7 @@ export function InstallPrompt() {
   }
 
   return (
-    <div className="mx-4 mt-3 flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-card">
+    <div className="mx-4 mt-3 flex items-center gap-3 rounded-2xl bg-background px-4 py-3 shadow-card">
       <Download aria-hidden className="h-5 w-5 shrink-0 text-brand-700" />
       <p className="min-w-0 flex-1 text-body">Install Aahanik for quicker access</p>
       <Button color="secondary" size="sm" onPress={install}>Install</Button>

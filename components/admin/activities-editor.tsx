@@ -59,7 +59,7 @@ function Form({
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }))
   return (
     <form
-      className="flex flex-col gap-3 rounded-2xl border border-hairline bg-white p-4"
+      className="flex flex-col gap-3 rounded-2xl border border-hairline bg-background p-4"
       onSubmit={(e) => {
         e.preventDefault()
         onSave(d)
@@ -211,7 +211,7 @@ export function ActivitiesEditor({ activities, categories }: { activities: Admin
     return (
       <div>
         <h3 className="mb-2 text-heading font-display">{kind === 'main' ? 'Main Aahanik' : 'Bonus Rajipo'}</h3>
-        <ul className="divide-y divide-hairline rounded-[24px] bg-white px-1 shadow-card">
+        <ul className="divide-y divide-hairline rounded-[24px] bg-background px-1 shadow-card">
           {list.map((a, i) =>
             editing === a.id ? (
               <li key={a.id} className="p-2">

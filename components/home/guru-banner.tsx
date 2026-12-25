@@ -22,18 +22,15 @@ export function GuruBanner({ images, quote }: GuruBannerProps) {
 
   if (images.length === 0) {
     return (
-      <div className="mb-3 flex items-start gap-3 rounded-2xl bg-brand-600 px-4 py-3 text-white">
-        <QuoteIcon aria-hidden className="h-5 w-5 shrink-0 text-white/70" />
-        <div className="min-w-0">
-          <p className="text-caption font-medium text-white/70">Daily Inspiration</p>
-          <p className="mt-0.5 text-body">{quote}</p>
-        </div>
+      <div className="mb-3 flex flex-col gap-1 rounded-[24px] bg-brand-700 p-5 text-white shadow-card">
+        <p className="text-caption font-semibold uppercase tracking-widest text-white">Daily Inspiration</p>
+        <p className="font-display text-body font-semibold text-white">{quote}</p>
       </div>
     )
   }
 
   return (
-    <div className="mb-3 overflow-hidden rounded-2xl bg-surface shadow-card">
+    <div className="mb-3 overflow-hidden rounded-[24px] bg-surface shadow-card">
       {images.length > 0 && (
         // A fixed aspect ratio on the carousel itself (not just each slide) gives every
         // descendant a real height to size against, so the dot indicators can't drift off

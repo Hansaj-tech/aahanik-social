@@ -99,7 +99,7 @@ export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMo
       {notice}
 
       {items.length === 0 ? (
-        <div className="rounded-[24px] bg-white px-6 py-12 text-center shadow-card">
+        <div className="rounded-[20px] bg-background px-6 py-12 text-center shadow-card">
           <h2 className="text-heading font-display">No ગુણ{kshetra ? ` in ${kshetra}` : ''} yet</h2>
           <p className="mx-auto mt-2 max-w-[40ch] text-body text-muted-foreground">
             Seen a friend doing seva quietly, or staying patient when it was hard? Write it down so others can see it too.
