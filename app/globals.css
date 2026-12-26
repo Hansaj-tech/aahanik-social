@@ -103,14 +103,17 @@
   --color-surface-elevated: var(--surface-elevated);
   --color-divider: var(--divider);
 
-  /* The 4-size scale is display/heading/body/caption. hero is a graphic numeral (podium) only. */
+  /* The 4-size scale is display/heading/body/caption. hero is a graphic numeral (podium) only.
+     display was 34px — considerably bigger than every real reference (the Stitch export's own
+     page-title H1 is 26px; the original sibling app's equivalent is smaller still, ~20px) —
+     sized down to match what actually ships, not an invented, oversized scale. */
   --text-hero: 64px;
   --text-hero--line-height: 1;
-  --text-display: 34px;
-  --text-display--letter-spacing: -0.02em;
-  --text-display--line-height: 1.1;
-  --text-heading: 22px;
-  --text-heading--line-height: 1.25;
+  --text-display: 26px;
+  --text-display--letter-spacing: -0.01em;
+  --text-display--line-height: 1.2;
+  --text-heading: 20px;
+  --text-heading--line-height: 1.3;
   --text-body: 16px;
   --text-body--line-height: 1.5;
   --text-caption: 13px;
