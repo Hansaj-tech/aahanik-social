@@ -1,10 +1,11 @@
 /* Untitled UI theme (https://www.untitledui.com/react), tuned to Aahanik:
-   Light Luxe / Dark Obsidian Luxe saffron brand, Plus Jakarta Sans, and the 4-size type scale.
+   Light Luxe / Dark Obsidian Luxe saffron brand, the native system font, and the 4-size type scale.
    Dark overrides live in globals.css's .dark block, not here — see its comment. */
 @theme {
-    /* FONT FAMILY */
-    --font-body: var(--font-plus-jakarta), var(--font-gujarati), system-ui, sans-serif;
-    --font-display: var(--font-plus-jakarta), var(--font-gujarati), system-ui, sans-serif;
+    /* FONT FAMILY: the device's own UI font, not a webfont — matches the sibling app and
+       reads as native rather than "designed," confirmed against aahanik.online's own stack. */
+    --font-body: ui-sans-serif, system-ui, -apple-system, var(--font-gujarati), sans-serif;
+    --font-display: ui-sans-serif, system-ui, -apple-system, var(--font-gujarati), sans-serif;
     --font-mono: var(--font-reddit-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
     /* FONT SIZE: Untitled UI's names mapped onto Aahanik's four sizes (caption 13, body 16, heading 22, display 34). */

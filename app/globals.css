@@ -98,7 +98,7 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-plus-jakarta), var(--font-gujarati), system-ui, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, var(--font-gujarati), sans-serif;
   --color-surface-soft: var(--surface-soft);
   --color-surface-elevated: var(--surface-elevated);
   --color-divider: var(--divider);

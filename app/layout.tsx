@@ -1,20 +1,15 @@
 import type { Metadata, Viewport } from 'next'
-import { Noto_Sans_Gujarati, Plus_Jakarta_Sans, Reddit_Mono } from 'next/font/google'
+import { Noto_Sans_Gujarati, Reddit_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { Toaster } from 'sonner'
 import { RouteProvider } from '@/providers/router-provider'
 import { ThemeScript } from '@/components/theme-toggle'
 import './globals.css'
 
-// Plus Jakarta Sans for both headings and body (the Luxe palette's one UI face), Reddit
-// Mono for handles, Kshetra tags and tabular numbers. Neither has Gujarati glyphs, so
-// Noto Sans Gujarati sits behind both in the stack for ગુણ and Chaturmas readings.
-const plusJakarta = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-plus-jakarta',
-})
-
+// The native system UI font for both headings and body — no webfont load, matches how
+// the device's own apps look. Reddit Mono stays for handles, Kshetra tags and tabular
+// numbers. Neither has Gujarati glyphs, so Noto Sans Gujarati sits behind both in the
+// stack for ગુણ and Chaturmas readings.
 const redditMono = Reddit_Mono({
   subsets: ['latin'],
   weight: ['400', '500'],
@@ -62,7 +57,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${plusJakarta.variable} ${redditMono.variable} ${gujarati.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${redditMono.variable} ${gujarati.variable}`} suppressHydrationWarning>
       <head>
         <ThemeScript />
       </head>

@@ -26,16 +26,20 @@ export function AppShell({ username, children }: ShellProps) {
   ]
 
   return (
-    <div className="min-h-dvh bg-surface pb-[calc(84px+env(safe-area-inset-bottom))]">
+    <div className="min-h-dvh bg-surface pb-[calc(72px+env(safe-area-inset-bottom))]">
       <main className="mx-auto max-w-md pt-[env(safe-area-inset-top)]">
         <InstallPrompt />
         {children}
       </main>
 
-      {/* Tab bar: always on screen, fixed to the bottom — no hide-on-scroll, no
-          separate button to bring it back. */}
-      <nav aria-label="Main" className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-md" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-        <div className="grid grid-cols-4 items-center gap-1 rounded-full border border-hairline bg-background/90 p-1.5 shadow-lg backdrop-blur-xl">
+      {/* Tab bar: always on screen, docked flush to the bottom edge of the mobile
+          column — no hide-on-scroll, no floating pill, no separate button to bring it back. */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-40 mx-auto max-w-md border-t border-x border-hairline bg-background shadow-[0_-4px_16px_rgba(0,0,0,0.06)]"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        <div className="grid grid-cols-4">
           {tabs.map((t) => (
             <Link
               key={t.href}
@@ -44,8 +48,8 @@ export function AppShell({ username, children }: ShellProps) {
               prefetch={username !== null}
               aria-current={t.active ? 'page' : undefined}
               className={cn(
-                'flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-caption font-medium transition-colors duration-150 ease-[var(--ease-out)] active:scale-[0.96]',
-                t.active ? 'bg-brand-700 text-white' : 'text-muted-foreground hover:text-ink',
+                'flex flex-col items-center justify-center gap-0.5 py-2.5 text-caption font-medium transition-colors duration-150 ease-[var(--ease-out)]',
+                t.active ? 'text-brand-700' : 'text-muted-foreground hover:text-ink',
               )}
             >
               <t.icon aria-hidden weight={t.active ? 'fill' : 'regular'} className="h-5 w-5" />
