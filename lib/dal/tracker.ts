@@ -198,10 +198,15 @@ export async function setActivity(
   let rajipoAfter: number
   let bonusDelta = 0
   if (act.kind === 'main') {
-    const [activeMainSnap, perfectDocSnap, userSnap] = await Promise.all([
+    // getConfig() used to be fetched separately, later, only on the branches that need a bonus
+    // value — an extra sequential round trip on the single hottest path (the tick that completes
+    // a perfect day). Batched in here instead: one more doc in an already-parallel read costs
+    // nothing, since wall time is bounded by the slowest of the batch, not their sum.
+    const [activeMainSnap, perfectDocSnap, userSnap, cfg] = await Promise.all([
       db.collection(COL.activities).where('kind', '==', 'main').where('active', '==', true).get(),
       userRef.collection(SUBCOL.perfectDays).doc(date).get(),
       userRef.get(),
+      getConfig(),
     ])
     const activeMainIds = new Set(activeMainSnap.docs.map((d) => d.id))
     const me = userSnap.data() as UserDoc
@@ -224,7 +229,7 @@ export async function setActivity(
     } else if (isPerfect && day === 'today') {
       // Common path: the tick that completes today. O(1) off stored fields — no range scan needed,
       // since "yesterday was perfect" plus the existing streak fully determines the new one.
-      const bonus = (await getConfig()).perfectDayBonus ?? 0
+      const bonus = cfg.perfectDayBonus ?? 0
       await perfectRef.set({ date, createdAt: nowIso, bonusPoints: bonus })
       bonusDelta = bonus
       const yesterdayWasPerfect = me.lastSubmittedDate === addDays(date, -1)
@@ -235,7 +240,7 @@ export async function setActivity(
       // Rarer paths that can ripple outside today — editing a past day, or unticking to break a
       // perfect day — fall back to a full recompute over the perfect-days history.
       if (isPerfect) {
-        const bonus = (await getConfig()).perfectDayBonus ?? 0
+        const bonus = cfg.perfectDayBonus ?? 0
         await perfectRef.set({ date, createdAt: nowIso, bonusPoints: bonus })
         bonusDelta = bonus
       } else {
@@ -252,17 +257,20 @@ export async function setActivity(
     }
     const perfectCountDelta = (isPerfect ? 1 : 0) - (wasPerfect ? 1 : 0)
 
-    if (bonusDelta !== 0) await dayRef.update({ totalPoints: FieldValue.increment(bonusDelta) })
-
-    await userRef.update({
-      rajipo: FieldValue.increment(delta + bonusDelta),
-      streak,
-      longestStreak,
-      lastSubmittedDate,
-      daysLoggedCount: FieldValue.increment(dayCountDelta),
-      perfectDaysCount: FieldValue.increment(perfectCountDelta),
-      ...rajipoPeriodPatch(me, date, delta + bonusDelta, dayCountDelta, perfectCountDelta),
-    })
+    // Two independent documents — used to go one after the other, doubling this tail's
+    // round-trip latency on every perfect-day completion. Fire together instead.
+    await Promise.all([
+      bonusDelta !== 0 ? dayRef.update({ totalPoints: FieldValue.increment(bonusDelta) }) : null,
+      userRef.update({
+        rajipo: FieldValue.increment(delta + bonusDelta),
+        streak,
+        longestStreak,
+        lastSubmittedDate,
+        daysLoggedCount: FieldValue.increment(dayCountDelta),
+        perfectDaysCount: FieldValue.increment(perfectCountDelta),
+        ...rajipoPeriodPatch(me, date, delta + bonusDelta, dayCountDelta, perfectCountDelta),
+      }),
+    ])
     rajipoAfter = me.rajipo + delta + bonusDelta
   } else {
     const userSnap = await userRef.get()

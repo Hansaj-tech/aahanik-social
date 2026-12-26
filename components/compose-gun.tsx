@@ -147,19 +147,29 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
     setListening(true)
   }
 
-  // iOS draws the keyboard over the page, so lift the send bar by its height.
+  // iOS draws the keyboard over the page, so lift the send bar by its height. But
+  // `innerHeight - visualViewport.height` also changes whenever the browser's own
+  // address bar hides/shows on ordinary scroll — nothing to do with a keyboard — which
+  // made the bar visibly jump up and down while just scrolling. Only trust that delta
+  // while a text field is actually focused, since that's the only time a keyboard can
+  // be the cause.
   const [keyboard, setKeyboard] = useState(0)
+  const [fieldFocused, setFieldFocused] = useState(false)
   useEffect(() => {
     const vv = window.visualViewport
-    if (!vv) return
+    if (!vv || !fieldFocused) {
+      setKeyboard(0)
+      return
+    }
     const update = () => setKeyboard(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)))
+    update()
     vv.addEventListener('resize', update)
     vv.addEventListener('scroll', update)
     return () => {
       vv.removeEventListener('resize', update)
       vv.removeEventListener('scroll', update)
     }
-  }, [])
+  }, [fieldFocused])
 
   const pick = (u: PublicUser) => {
     setSubject(u)
@@ -238,7 +248,16 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
           </div>
         ) : (
           <div className="relative mt-2">
-            <TextField id="who" aria-label="Search a friend" value={query} onChange={setQuery} autoFocus size="lg">
+            <TextField
+              id="who"
+              aria-label="Search a friend"
+              value={query}
+              onChange={setQuery}
+              onFocus={() => setFieldFocused(true)}
+              onBlur={() => setFieldFocused(false)}
+              autoFocus
+              size="lg"
+            >
               <InputBase
                 icon={Search}
                 placeholder="Name or @username"
@@ -311,6 +330,8 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
               setBody(e.target.value)
               saveDraft(e.target.value, subject)
             }}
+            onFocus={() => setFieldFocused(true)}
+            onBlur={() => setFieldFocused(false)}
             maxLength={GUN_MAX}
             rows={6}
             placeholder={listening ? 'Listening…' : subject ? `What good quality did you notice in ${subject.displayName.split(' ')[0]}?` : 'What good quality did you notice?'}

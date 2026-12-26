@@ -25,7 +25,10 @@ export function StatTile({
       </span>
       <span className="min-w-0">
         <span className="block font-display text-heading leading-none text-ink tabular-nums">{value}</span>
-        <span className="mt-1 block truncate text-caption text-muted-foreground">{label}</span>
+        {/* Wraps instead of truncating: a narrow tile silently truncating down to a single
+            letter (e.g. "Announcements" → "A") reads as meaningless gibberish, not a short
+            label — two lines of real words beats one character of nothing. */}
+        <span className="mt-1 block text-caption leading-tight text-muted-foreground">{label}</span>
       </span>
     </div>
   )
