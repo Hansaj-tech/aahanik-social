@@ -3,7 +3,7 @@ import { Noto_Sans_Gujarati, Reddit_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { Toaster } from 'sonner'
 import { RouteProvider } from '@/providers/router-provider'
-import { ThemeScript } from '@/components/theme-toggle'
+import { ThemeScript, ThemeSync } from '@/components/theme-toggle'
 import './globals.css'
 
 // The native system UI font for both headings and body — no webfont load, matches how
@@ -62,6 +62,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ThemeScript />
       </head>
       <body className="font-sans antialiased">
+        <ThemeSync />
         <RouteProvider>{children}</RouteProvider>
         <Toaster position="top-center" toastOptions={{ className: 'font-sans text-body' }} />
         {process.env.NODE_ENV === 'production' && <Analytics />}

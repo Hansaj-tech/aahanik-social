@@ -100,7 +100,17 @@ export const Avatar = ({
 
     const renderMainContent = () => {
         if (canShowImage) {
-            return <img data-avatar-img className="size-full object-cover" src={src} alt={alt} onError={() => setIsFailed(true)} />;
+            return (
+                <img
+                    data-avatar-img
+                    className="size-full object-cover"
+                    src={src}
+                    alt={alt}
+                    loading="lazy"
+                    decoding="async"
+                    onError={() => setIsFailed(true)}
+                />
+            );
         }
 
         if (initials) {

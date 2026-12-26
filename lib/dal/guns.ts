@@ -48,12 +48,15 @@ function toPerson(u: UserDoc | undefined): GunPerson {
   return { username: u.username, displayName: u.displayName, avatarUrl: u.avatarUrl, streak: displayStreak(u.streak, u.lastSubmittedDate) }
 }
 
-/** Batch-hydrates raw gun docs into GunViews: live author/subject profile data, and whether `actor` praised each one. */
+/** Batch-hydrates raw gun docs into GunViews: live author/subject profile data, and whether `actor` praised each one.
+ * One `getAll` per batch, not N parallel `.get()` calls — same reads, a single round trip each. */
 async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
   const userIds = [...new Set(docs.flatMap((g) => [g.authorId, g.subjectId]))]
+  const userRefs = userIds.map((id) => adminDb().collection(COL.users).doc(id))
+  const praiseRefs = docs.map((g) => adminDb().collection(COL.guns).doc(g.id).collection(SUBCOL.praises).doc(actor.id))
   const [userDocs, praiseSnaps] = await Promise.all([
-    Promise.all(userIds.map((id) => adminDb().collection(COL.users).doc(id).get())),
-    Promise.all(docs.map((g) => adminDb().collection(COL.guns).doc(g.id).collection(SUBCOL.praises).doc(actor.id).get())),
+    userRefs.length ? adminDb().getAll(...userRefs) : Promise.resolve([]),
+    praiseRefs.length ? adminDb().getAll(...praiseRefs) : Promise.resolve([]),
   ])
   const userById = new Map(userDocs.map((d) => [d.id, d.data() as UserDoc | undefined]))
   return docs.map((g, i) => ({

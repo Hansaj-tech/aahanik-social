@@ -32,6 +32,18 @@ export function useThemePref() {
   return [pref, choose] as const
 }
 
+/** Mounted once, globally (app/layout.tsx). ThemeScript is the only thing that applies the
+ * saved theme before paint, so if it never ran — e.g. a browser/host that strips inline
+ * <head> scripts — the page would be stuck on light forever, with no page visit ever
+ * correcting it, since useThemePref() only mounts on Settings/onboarding. This re-applies
+ * the saved preference as soon as React mounts, on every page, closing that gap. */
+export function ThemeSync() {
+  useEffect(() => {
+    apply((localStorage.getItem(KEY) as ThemePref | null) ?? 'system')
+  }, [])
+  return null
+}
+
 /** Applies the saved preference before paint, so there's never a flash of the wrong theme. */
 export function ThemeScript() {
   return (
