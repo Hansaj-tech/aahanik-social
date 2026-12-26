@@ -40,12 +40,15 @@ const getTabStyles = ({ isFocusVisible, isSelected, isHovered }: AriaTabRenderPr
     ),
     underline: cx(
         "rounded-none border-b-2 border-transparent outline-focus-ring *:data-icon:text-fg-quaternary",
-        isFocusVisible && "outline-2 -outline-offset-2",
+        // Selecting a tab (tap or click) already shows via the underline below — a focus box on
+        // top of that reads as two different "active" styles for the same tab. Only draw the
+        // box for a tab that's keyboard-focused but not (yet) selected.
+        isFocusVisible && !isSelected && "outline-2 -outline-offset-2",
         (isSelected || isHovered) && "border-fg-brand-primary_alt text-brand-secondary *:data-icon:text-fg-brand-secondary_hover",
     ),
     line: cx(
         "rounded-none border-l-2 border-transparent outline-focus-ring *:data-icon:text-fg-quaternary",
-        isFocusVisible && "outline-2 -outline-offset-2",
+        isFocusVisible && !isSelected && "outline-2 -outline-offset-2",
         (isSelected || isHovered) && "border-fg-brand-primary_alt text-brand-secondary *:data-icon:text-fg-brand-secondary_hover",
     ),
 });

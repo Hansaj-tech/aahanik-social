@@ -94,6 +94,11 @@ export async function reviewGunAction(input: z.input<typeof reviewSchema>): Prom
     await reviewGun(toActor(me), id, approve, approve ? null : reason || null)
     revalidatePath('/admin')
     revalidatePath('/feed')
+    // The author lands on this exact page right after submitting ("Sent for approval" →
+    // /gun/{id}) and may well still be on it, or come back to it, before this clears on its
+    // own (staleTimes caches it for 3 minutes) — without this it can look like the review
+    // never happened.
+    revalidatePath(`/gun/${id}`)
     return undefined
   })
 }

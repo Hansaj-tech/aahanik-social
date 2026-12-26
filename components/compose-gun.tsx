@@ -393,8 +393,13 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
         )}
       </section>
 
+      {/* position: sticky only pins once there's scrollable content below it to stick against —
+          on a short, mostly-empty form there isn't any, so it rendered in normal flow instead of
+          anchored to the screen's bottom. fixed (matching the nav pill's own positioning) keeps
+          it pinned regardless of how much content is above it. */}
+      <div className="h-[72px]" aria-hidden />
       <section
-        className="sticky z-20 mt-6 flex items-center gap-3 border-t border-hairline bg-surface px-4 py-3"
+        className="fixed inset-x-0 z-20 mx-auto flex max-w-md items-center gap-3 border-t border-hairline bg-surface px-4 py-3"
         style={{ bottom: keyboard > 80 ? keyboard : 'calc(64px + env(safe-area-inset-bottom))' }}
       >
         <p className={cn('flex-1 text-body', subject && tooShort ? 'text-brand-700' : 'text-muted-foreground')}>

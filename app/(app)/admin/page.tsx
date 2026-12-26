@@ -36,11 +36,14 @@ export default async function AdminPage() {
         <h1 className="text-display font-display">Admin</h1>
         <p className="mt-1 text-muted-foreground">{appAdmin ? 'App administrator' : `Kshetra admin · ${me.adminKshetras.join(', ')}`}</p>
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatTile icon={Heart} value={pending.length} label="Pending ગુણ" tone="var(--tone-pooja)" toneSoft="var(--tone-pooja-soft)" />
+      {/* 4-across needs real width for icon + number + a multi-word label — sm (640px) still
+          cramped it down to single-letter truncated labels on phones. Only flatten to one row
+          once there's genuinely desktop-class width. */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile icon={Heart} value={pending.length} label="Pending" tone="var(--tone-pooja)" toneSoft="var(--tone-pooja-soft)" />
         {appAdmin && <StatTile icon={ShieldCheck} value={staff.length} label="Staff" tone="var(--tone-vanchan)" toneSoft="var(--tone-vanchan-soft)" />}
-        {appAdmin && <StatTile icon={NoticeIcon} value={announcements.length} label="Announcements" tone="var(--tone-aarti)" toneSoft="var(--tone-aarti-soft)" />}
-        {appAdmin && <StatTile icon={AuditIcon} value={audit.length} label="Audit entries" tone="var(--tone-mansi)" toneSoft="var(--tone-mansi-soft)" />}
+        {appAdmin && <StatTile icon={NoticeIcon} value={announcements.length} label="Notices" tone="var(--tone-aarti)" toneSoft="var(--tone-aarti-soft)" />}
+        {appAdmin && <StatTile icon={AuditIcon} value={audit.length} label="Audit log" tone="var(--tone-mansi)" toneSoft="var(--tone-mansi-soft)" />}
       </div>
       <AdminTabs
         pending={pending}
