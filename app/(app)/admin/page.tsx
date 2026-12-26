@@ -36,10 +36,11 @@ export default async function AdminPage() {
         <h1 className="text-display font-display">Admin</h1>
         <p className="mt-1 text-muted-foreground">{appAdmin ? 'App administrator' : `Kshetra admin · ${me.adminKshetras.join(', ')}`}</p>
       </div>
-      {/* 4-across needs real width for icon + number + a multi-word label — sm (640px) still
-          cramped it down to single-letter truncated labels on phones. Only flatten to one row
-          once there's genuinely desktop-class width. */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* Always 2-across. This app is mobile-only in practice — flattening to one row at any
+          breakpoint kept getting exercised on devices/emulators that report desktop-class
+          widths while still rendering each tile too narrow for its label. Fixed 2-up removes
+          the breakpoint guesswork entirely: every tile always gets about half the screen. */}
+      <div className="grid grid-cols-2 gap-3">
         <StatTile icon={Heart} value={pending.length} label="Pending" tone="var(--tone-pooja)" toneSoft="var(--tone-pooja-soft)" />
         {appAdmin && <StatTile icon={ShieldCheck} value={staff.length} label="Staff" tone="var(--tone-vanchan)" toneSoft="var(--tone-vanchan-soft)" />}
         {appAdmin && <StatTile icon={NoticeIcon} value={announcements.length} label="Notices" tone="var(--tone-aarti)" toneSoft="var(--tone-aarti-soft)" />}
