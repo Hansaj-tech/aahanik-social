@@ -7,6 +7,7 @@ import { Dialog, Modal, ModalOverlay } from '@/components/application/modals/mod
 import { Button } from '@/components/base/buttons/button'
 import { ReminderEditor, BLANK_REMINDER } from '@/components/reminders/reminder-editor'
 import { LinkPreviewSheet } from '@/components/home/link-preview-sheet'
+import { VideoSheet } from '@/components/home/video-sheet'
 import type { ReminderPref } from '@/lib/dal/push'
 import { cn } from '@/lib/utils'
 
@@ -45,6 +46,7 @@ export function TaskRow({
 }) {
   const [sheet, setSheet] = useState(false)
   const [linkSheet, setLinkSheet] = useState(false)
+  const [videoSheet, setVideoSheet] = useState(false)
   const [reminderSheet, setReminderSheet] = useState(false)
   const [pop, setPop] = useState(false)
   const action = task.reading ? 'reading' : task.link ? (isVideo(task.link) ? 'video' : 'link') : null
@@ -121,15 +123,14 @@ export function TaskRow({
             </button>
           )}
           {action === 'video' && (
-            <a
-              href={task.link!}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={() => setVideoSheet(true)}
               aria-label={`Play ${task.name}`}
               className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50 text-brand-700 transition-colors hover:bg-brand-100"
             >
               <Play className="h-4 w-4" />
-            </a>
+            </button>
           )}
           {action === 'link' && (
             <button
@@ -202,6 +203,7 @@ export function TaskRow({
       )}
 
       {action === 'link' && <LinkPreviewSheet taskName={task.name} url={task.link!} isOpen={linkSheet} onOpenChange={setLinkSheet} />}
+      {action === 'video' && <VideoSheet taskName={task.name} url={task.link!} isOpen={videoSheet} onOpenChange={setVideoSheet} />}
 
       <ModalOverlay isOpen={reminderSheet} onOpenChange={setReminderSheet} isDismissable className="px-0 pb-0 [--modal-pb:0px] sm:px-8 sm:pb-(--modal-pb) sm:[--modal-pb:32px]">
         <Modal className={(s) => cn('rounded-b-none rounded-t-[28px] sm:max-w-lg sm:rounded-[28px]', s.isEntering && 'max-sm:slide-in-from-bottom', s.isExiting && 'max-sm:slide-out-to-bottom')}>

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { CameraIcon, GalleryIcon, Search, X } from '@/components/icons'
+import { CameraIcon, GalleryIcon, MicIcon, Search, X } from '@/components/icons'
 import { toast } from 'sonner'
 import { InputBase, TextField } from '@/components/base/input/input'
 import { Button } from '@/components/base/buttons/button'
@@ -99,6 +99,52 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
     } catch {
       /* storage blocked */
     }
+  }
+
+  // Voice input: the browser's own speech-to-text (Web Speech API), no server round trip.
+  // Not every browser has it (notably Firefox) — the mic button only shows where it exists.
+  const [listening, setListening] = useState(false)
+  const recognitionRef = useRef<SpeechRecognition | null>(null)
+  const dictatedBase = useRef('')
+  const SpeechRecognitionCtor = typeof window !== 'undefined' ? (window.SpeechRecognition ?? window.webkitSpeechRecognition) : undefined
+
+  useEffect(() => () => recognitionRef.current?.stop(), [])
+
+  const toggleListening = () => {
+    if (listening) {
+      recognitionRef.current?.stop()
+      return
+    }
+    if (!SpeechRecognitionCtor) {
+      toast.error('Voice input isn’t supported in this browser')
+      return
+    }
+    const recognition = new SpeechRecognitionCtor()
+    recognition.lang = navigator.language || 'en-IN'
+    recognition.continuous = true
+    recognition.interimResults = true
+    dictatedBase.current = body
+    recognition.onresult = (e) => {
+      let finalText = ''
+      let interim = ''
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const transcript = e.results[i][0].transcript
+        if (e.results[i].isFinal) finalText += transcript
+        else interim += transcript
+      }
+      if (finalText) dictatedBase.current = `${dictatedBase.current} ${finalText}`.trim()
+      setBody(`${dictatedBase.current} ${interim}`.trim().slice(0, GUN_MAX))
+    }
+    recognition.onerror = (e) => {
+      if (e.error !== 'no-speech' && e.error !== 'aborted') toast.error('Couldn’t hear you — check microphone permission')
+    }
+    recognition.onend = () => {
+      setListening(false)
+      saveDraft(dictatedBase.current, subject)
+    }
+    recognitionRef.current = recognition
+    recognition.start()
+    setListening(true)
   }
 
   // iOS draws the keyboard over the page, so lift the send bar by its height.
@@ -256,18 +302,38 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
         <label htmlFor="body" className="sr-only">
           The prasang
         </label>
-        <textarea
-          id="body"
-          value={body}
-          onChange={(e) => {
-            setBody(e.target.value)
-            saveDraft(e.target.value, subject)
-          }}
-          maxLength={GUN_MAX}
-          rows={6}
-          placeholder={subject ? `What good quality did you notice in ${subject.displayName.split(' ')[0]}?` : 'What good quality did you notice?'}
-          className="w-full resize-none rounded-2xl border border-hairline bg-background px-4 py-3 text-body leading-[1.6] outline-none placeholder:text-muted-foreground/70 focus:border-brand-600"
-        />
+        <div className="relative">
+          <textarea
+            id="body"
+            value={body}
+            readOnly={listening}
+            onChange={(e) => {
+              setBody(e.target.value)
+              saveDraft(e.target.value, subject)
+            }}
+            maxLength={GUN_MAX}
+            rows={6}
+            placeholder={listening ? 'Listening…' : subject ? `What good quality did you notice in ${subject.displayName.split(' ')[0]}?` : 'What good quality did you notice?'}
+            className={cn(
+              'w-full resize-none rounded-2xl border border-hairline bg-background py-3 pl-4 pr-12 text-body leading-[1.6] outline-none placeholder:text-muted-foreground/70 focus:border-brand-600',
+              listening && 'text-muted-foreground',
+            )}
+          />
+          {SpeechRecognitionCtor && (
+            <button
+              type="button"
+              onClick={toggleListening}
+              aria-label={listening ? 'Stop voice input' : 'Write by speaking'}
+              aria-pressed={listening}
+              className={cn(
+                'absolute bottom-3 right-3 flex h-8 w-8 items-center justify-center rounded-full transition-colors',
+                listening ? 'animate-pulse bg-brand-700 text-white' : 'text-muted-foreground hover:bg-muted',
+              )}
+            >
+              <MicIcon weight={listening ? 'fill' : 'regular'} className="h-4.5 w-4.5" />
+            </button>
+          )}
+        </div>
         <p className="max-w-[56ch] text-body text-muted-foreground">
           A good ગુણ says what they did, when it happened, and what it taught you.
         </p>

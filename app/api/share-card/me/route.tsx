@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og'
 import { NextRequest } from 'next/server'
 import { requireUser } from '@/lib/dal/session'
 import { getConfig } from '@/lib/dal/config'
-import { tierIndex } from '@/lib/policy'
+import { displayStreak, tierIndex } from '@/lib/policy'
 import { BADGE_TIERS } from '@/lib/constants'
 
 const WIDTH = 1080
@@ -34,6 +34,11 @@ export async function GET(req: NextRequest) {
   if (!me) return new Response('Unauthorized', { status: 401 })
 
   const variant = req.nextUrl.searchParams.get('variant') === 'badge' ? 'badge' : 'week'
+  // The stored streak field is only recomputed when the person ticks a task again — it
+  // goes stale the moment a streak actually breaks, same gap displayStreak() guards against
+  // everywhere else (leaderboard, profile, gun cards). Apply it here too, or a share card
+  // generated after going inactive shows a streak number that's no longer true.
+  const streak = displayStreak(me.streak, me.lastSubmittedDate)
 
   if (variant === 'week') {
     return new ImageResponse(
@@ -41,8 +46,8 @@ export async function GET(req: NextRequest) {
         <Frame>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
             <div style={{ fontSize: 30, color: '#6b6b70', display: 'flex' }}>{me.displayName}’s streak</div>
-            <div style={{ fontSize: 220, fontWeight: 700, color: '#c85000', display: 'flex' }}>{me.streak}</div>
-            <div style={{ fontSize: 40, color: '#1c1c1e', display: 'flex' }}>day{me.streak === 1 ? '' : 's'} in a row</div>
+            <div style={{ fontSize: 220, fontWeight: 700, color: '#c85000', display: 'flex' }}>{streak}</div>
+            <div style={{ fontSize: 40, color: '#1c1c1e', display: 'flex' }}>day{streak === 1 ? '' : 's'} in a row</div>
             <div style={{ marginTop: 32, fontSize: 32, color: '#6b6b70', display: 'flex' }}>
               {me.rajipo.toLocaleString('en-IN')} Rajipo total
             </div>

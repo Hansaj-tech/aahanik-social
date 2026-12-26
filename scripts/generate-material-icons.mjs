@@ -72,6 +72,7 @@ const FILLABLE = {
   LeaderboardTab: 'trophy',
   FeedTab: 'groups',
   ProfileTab: 'account_circle',
+  MicIcon: 'mic',
 }
 
 const simpleEntries = Object.entries(ICONS).map(([name, file]) => [name, { outline: pathDataOf(file) }])
