@@ -1,7 +1,7 @@
 import 'server-only'
 import { FieldValue } from 'firebase-admin/firestore'
 import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type BonusCompletionDoc, type PerfectDayDoc, type UserDoc } from '@/db'
-import { activeDateFor, addDays, isWithinWindow, streakFromDates, type Actor } from '@/lib/policy'
+import { activeDateFor, addDays, isWithinWindow, localDateFor, streakFromDates, type Actor } from '@/lib/policy'
 import { monthKey, weekKey } from '@/lib/rajipo-period'
 import { getConfig } from '@/lib/dal/config'
 
@@ -61,7 +61,10 @@ export async function getTracker(actor: Actor, knownTz?: string, knownUser?: Pic
   const userRef = adminDb().collection(COL.users).doc(actor.id)
   const tz = knownTz ?? (await getTimezone(actor))
   const date = activeDateFor(tz)
-  const calendarToday = activeDateFor(tz, new Date(Date.now() + 6 * 3600_000)) // local calendar date
+  // The literal local calendar date, with no DAY_START_HOUR grace — so "isYesterday"
+  // below means "the active day is still the grace-period's previous day", never a
+  // false positive from `now` sitting late at night (close to tomorrow in UTC math).
+  const calendarToday = localDateFor(tz)
   const since = addDays(date, -400)
   const prevDate = addDays(date, -1)
 

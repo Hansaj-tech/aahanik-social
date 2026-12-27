@@ -69,20 +69,29 @@ export function isValidTimeZone(tz: string): boolean {
   }
 }
 
-/**
- * The day a user is filling in: their local date, except before DAY_START_HOUR
- * (3 AM) it is still the previous day. Computed on the server from the user's
- * saved timezone, so clients never choose the date.
- */
-export function activeDateFor(tz: string, now: Date = new Date()): string {
+function localParts(tz: string, now: Date): { local: string; hour: number } {
   const zone = isValidTimeZone(tz) ? tz : 'Asia/Kolkata'
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
       .formatToParts(now)
       .map((p) => [p.type, p.value]),
   )
-  const local = `${parts.year}-${parts.month}-${parts.day}`
-  return Number(parts.hour) < DAY_START_HOUR ? addDays(local, -1) : local
+  return { local: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) }
+}
+
+/** The user's plain local calendar date, right now — no DAY_START_HOUR grace applied. */
+export function localDateFor(tz: string, now: Date = new Date()): string {
+  return localParts(tz, now).local
+}
+
+/**
+ * The day a user is filling in: their local date, except before DAY_START_HOUR
+ * (3 AM) it is still the previous day. Computed on the server from the user's
+ * saved timezone, so clients never choose the date.
+ */
+export function activeDateFor(tz: string, now: Date = new Date()): string {
+  const { local, hour } = localParts(tz, now)
+  return hour < DAY_START_HOUR ? addDays(local, -1) : local
 }
 
 /**
