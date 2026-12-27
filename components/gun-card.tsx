@@ -113,7 +113,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
       {/* Who this is about — a single restrained mention line, not a boxed banner.
           The sentence still reads naturally even without it. */}
       <p className="mt-1 text-caption text-orange-400 dark:text-muted-foreground">
-        ગુણ for{' '}
+        took ગુણ of{' '}
         <TapLink href={`/u/${gun.subject.username}`} className="font-semibold text-orange-600 dark:text-genda">
           {gun.subject.displayName}
         </TapLink>
