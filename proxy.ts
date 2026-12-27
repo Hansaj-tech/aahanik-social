@@ -19,7 +19,7 @@ export default function proxy(req: NextRequest) {
     img-src 'self' data: blob: https:;
     font-src 'self';
     object-src 'none';
-    frame-src 'self' https://aahanik-social.firebaseapp.com;
+    frame-src 'self' https://aahanik-social.firebaseapp.com https://www.youtube.com https://www.youtube-nocookie.com;
     base-uri 'self';
     form-action 'self';
     frame-ancestors 'none';
