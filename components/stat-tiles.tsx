@@ -8,7 +8,7 @@ export interface StatTile {
   label: string
   tone: 'brand' | 'genda' | 'teal' | 'amber' | 'emerald' | 'orange'
   /** The sibling app's StatItem shows a raw emoji, not an icon glyph — used only when
-   * variant="new" (components/design-pref.tsx), so classic keeps the icon untouched. */
+   * variant="emoji" (the Home page). variant="icon" (the profile page) keeps the icon. */
   emoji?: string
   suffix?: string
 }
@@ -18,7 +18,7 @@ const TONE: Record<StatTile['tone'], string> = {
   genda: 'bg-genda-soft text-genda-deep',
   teal: 'bg-(--tone-other-soft) text-(--tone-other)',
   // True amber, not the burnt-orange brand-700 — matches the sibling app's Rajipo tile
-  // (bg-amber-50 text-amber-600), used by the "new" layout toggle (design-pref.tsx).
+  // (bg-amber-50 text-amber-600).
   amber: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400',
   // Matches the sibling app's "Today" tile (bg-emerald-50 text-emerald-600) literally —
   // distinct from 'teal' (--tone-other), which stays for the profile page's 100%-days tile.
@@ -29,12 +29,12 @@ const TONE: Record<StatTile['tone'], string> = {
 }
 
 /** A row of colored stat tiles — Rajipo, streak, and the like, at a glance. */
-export function StatTiles({ items, variant = 'classic' }: { items: StatTile[]; variant?: 'classic' | 'new' }) {
-  const isNew = variant === 'new'
+export function StatTiles({ items, variant = 'icon' }: { items: StatTile[]; variant?: 'icon' | 'emoji' }) {
+  const isEmoji = variant === 'emoji'
   return (
-    <div className={cn('grid grid-cols-3', isNew ? 'gap-1' : 'gap-3')}>
+    <div className={cn('grid grid-cols-3', isEmoji ? 'gap-1' : 'gap-3')}>
       {items.map((it) =>
-        isNew ? (
+        isEmoji ? (
           <div key={it.label} className={cn('flex flex-col items-center rounded-2xl px-2 py-3 text-center', TONE[it.tone])}>
             <span className="mb-0.5 text-lg leading-none">{it.emoji}</span>
             <div className="flex items-baseline gap-0.5">

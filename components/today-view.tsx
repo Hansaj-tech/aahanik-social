@@ -9,7 +9,6 @@ import { StarIcon, SparkleIcon, StreakIcon } from '@/components/icons'
 import { StatTiles } from '@/components/stat-tiles'
 import { Celebration, shouldCelebrate } from '@/components/home/celebration'
 import { BadgeCelebration } from '@/components/home/badge-celebration'
-import { GuruBanner } from '@/components/home/guru-banner'
 import { GuruStrip } from '@/components/home/guru-strip'
 import { DailyQuoteCard } from '@/components/home/daily-quote-card'
 import { LogsNotice } from '@/components/home/logs-notice'
@@ -23,7 +22,6 @@ import type { TrackerState } from '@/lib/dal/tracker'
 import type { ReminderPref } from '@/lib/dal/push'
 import type { AppConfigData } from '@/db'
 import { cn } from '@/lib/utils'
-import { useDesignPref } from '@/components/design-pref'
 
 type Day = 'today' | 'previous'
 
@@ -56,7 +54,6 @@ const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:0
 
 
 export function TodayView({ initial, config, quote, reminders, showLogsNotice, lastCelebratedBadgeIndex, firstName, username }: Props) {
-  const [designPref] = useDesignPref()
   const [reminderBy, setReminderBy] = useState(() => new Map(reminders.map((r) => [r.activityId, r])))
   const [day, setDay] = useState<Day>('today')
   const [doneBy, setDoneBy] = useState(() => ({ today: new Set(initial.done), previous: new Set(initial.previous.done) }))
@@ -189,18 +186,16 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
   const todayLabel = initial.isYesterday ? 'Yesterday' : 'Today'
   const prevLabel = initial.isYesterday ? fmt(initial.previous.date, { weekday: 'short', day: 'numeric' }) : 'Yesterday'
 
-  const rows = (list: typeof main, bonus: boolean) =>
+  const rows = (list: typeof main) =>
     list.map((a) => (
       <TaskRow
         key={a.id}
         task={tasks.get(a.id)!}
         done={done.has(a.id)}
-        bonus={bonus}
         streak={day === 'today' ? (initial.streaks[a.id] ?? 0) : 0}
         onToggle={() => toggle(a.id)}
         reminder={reminderBy.get(a.id)}
         onReminderSaved={(pref) => setReminderBy((m) => new Map(m).set(a.id, pref))}
-        variant={designPref}
       />
     ))
 
@@ -225,29 +220,23 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     </button>
   )
   const mainCard = (
-    <TaskListCard
-      title={day === 'today' ? 'Today’s Aahanik' : `Aahanik on ${fmt(dayDate, { weekday: 'long' })}`}
-      done={count}
-      total={main.length}
-      tone={designPref === 'new' ? 'plain-new' : 'plain'}
-    >
-      {rows(main, false)}
+    <TaskListCard title={day === 'today' ? 'Today’s Aahanik' : `Aahanik on ${fmt(dayDate, { weekday: 'long' })}`} done={count} total={main.length}>
+      {rows(main)}
     </TaskListCard>
   )
-  const bonusCards = (tone: 'brand' | 'brand-legacy') =>
-    bonusGroups.map(([title, list]) => (
-      <TaskListCard
-        key={title}
-        title={title}
-        description={title === 'Bonus Rajipo' ? 'Extra seva and smaran. Adds Rajipo, not part of your streak.' : 'Adds Rajipo, not part of your streak.'}
-        icon={StarIcon}
-        done={list.filter((a) => done.has(a.id)).length}
-        total={list.length}
-        tone={tone}
-      >
-        {rows(list, true)}
-      </TaskListCard>
-    ))
+  const bonusCards = bonusGroups.map(([title, list]) => (
+    <TaskListCard
+      key={title}
+      title={title}
+      description={title === 'Bonus Rajipo' ? 'Extra seva and smaran. Adds Rajipo, not part of your streak.' : 'Adds Rajipo, not part of your streak.'}
+      icon={StarIcon}
+      done={list.filter((a) => done.has(a.id)).length}
+      total={list.length}
+      tone="brand"
+    >
+      {rows(list)}
+    </TaskListCard>
+  ))
   const celebrationModals = (
     <>
       <Celebration
@@ -266,76 +255,6 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
       <BadgeCelebration tierIndex={badgeCelebrate} rajipo={totals.rajipo} isOpen={badgeCelebrate !== null} onClose={() => setBadgeCelebrate(null)} />
     </>
   )
-
-  if (designPref === 'classic') {
-    return (
-      <div className="pb-6">
-        <section className="px-4 pb-5 pt-4">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-caption font-medium text-muted-foreground">{fmt(dayDate, { weekday: 'long', month: 'short', day: 'numeric' })}</p>
-              <h1 className="text-display font-display font-bold tracking-tight text-ink">Aahanik</h1>
-            </div>
-            {totals.streak > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-brand-700/20 bg-brand-50 px-3.5 py-1.5 text-caption font-medium tabular-nums text-brand-800">
-                <StreakIcon className="h-3.5 w-3.5 text-brand-700" />
-                {totals.streak} day streak
-              </span>
-            )}
-          </div>
-          {showLogsNotice && <LogsNotice />}
-          <GuruBanner images={config.guruImages ?? []} quote={quote} />
-          <section
-            aria-label={day === 'today' ? 'Today’s progress' : `Progress on ${fmt(dayDate, { weekday: 'long' })}`}
-            className="rounded-[24px] bg-background p-5 shadow-card"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <p className="text-caption text-muted-foreground">{day === 'today' ? 'Today’s' : `${fmt(dayDate, { weekday: 'long' })}’s`} Progress</p>
-                <h2 aria-live="polite" className="mt-1 text-balance text-heading text-ink">
-                  {encouragement({ left: main.filter((a) => !done.has(a.id)).map((a) => ({ name: a.name, group: groupOf(a.group) })), total: main.length, hour: initial.hour, day })}
-                </h2>
-              </div>
-              <span className="shrink-0 font-display text-heading font-bold tabular-nums text-brand-700">
-                {count}/{main.length}
-              </span>
-            </div>
-
-            <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-elevated">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-700 transition-[width] duration-300 ease-[var(--ease-out)]"
-                style={{ width: `${main.length ? (count / main.length) * 100 : 0}%` }}
-              />
-            </div>
-            <p className="sr-only" aria-live="polite">
-              {count} of {main.length} Aahanik done. {bonusCount} of {bonus.length} bonus done. <span key={pointsBy[day]}>{pointsBy[day]} Rajipo {day === 'today' ? 'today' : 'that day'}.</span>
-            </p>
-
-            <WeekStrip days={week} streak={totals.streak} current={dayDate} />
-          </section>
-
-          <div className="mt-4">
-            <StatTiles
-              items={[
-                { icon: SparkleIcon, value: totals.rajipo.toLocaleString('en-IN'), label: 'Rajipo', tone: 'brand' },
-                { icon: StreakIcon, value: `${totals.streak}d`, label: 'Day streak', tone: 'genda' },
-                { icon: StarIcon, value: `${pointsBy[day]}pts`, label: day === 'today' ? 'Today' : 'That day', tone: 'teal' },
-              ]}
-            />
-          </div>
-        </section>
-
-        <div className="flex flex-col gap-3 px-4">
-          {prevDayNotice}
-          {mainCard}
-          {fillInLink}
-          {bonusCards('brand-legacy')}
-        </div>
-
-        {celebrationModals}
-      </div>
-    )
-  }
 
   return (
     <div className="pb-6">
@@ -361,7 +280,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
           <GuruStrip images={config.guruImages ?? []} />
           <div className="px-3 py-4">
             <StatTiles
-              variant="new"
+              variant="emoji"
               items={[
                 { icon: SparkleIcon, emoji: '✨', value: totals.rajipo.toLocaleString('en-IN'), label: 'Rajipo', tone: 'amber' },
                 { icon: StreakIcon, emoji: '🔥', value: `${totals.streak}`, suffix: 'd', label: 'Day streak', tone: 'orange' },
@@ -429,7 +348,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
         {prevDayNotice}
         {mainCard}
         {fillInLink}
-        {bonusCards('brand')}
+        {bonusCards}
       </div>
 
       {celebrationModals}

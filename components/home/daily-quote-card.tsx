@@ -1,7 +1,7 @@
 /** Ported from the sibling app's components/dashboard/daily-quote.tsx — same classes
  * (literal orange-500→amber-500, not our genda token, and the sibling's literal sizes),
  * just the already-resolved `quote` string instead of its client-side motivation rotation
- * (today-view.tsx resolves that server-side the same way it already did for GuruBanner). */
+ * (today-view.tsx resolves that server-side, same as the guru carousel's images). */
 export function DailyQuoteCard({ quote }: { quote: string | null }) {
   if (!quote) return null
   return (

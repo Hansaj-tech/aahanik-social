@@ -8,7 +8,6 @@ import { trackPath } from '@/lib/nav-stack'
 import { cn } from '@/lib/utils'
 import { InstallPrompt } from '@/components/install-prompt'
 import { AppHeader } from '@/components/app-header'
-import { useDesignPref, DesignToggle } from '@/components/design-pref'
 
 interface ShellProps {
   /** null while the signed-in person is still loading. */
@@ -22,8 +21,7 @@ interface ShellProps {
 export function AppShell({ username, me, children }: ShellProps) {
   const pathname = usePathname()
   useEffect(() => trackPath(pathname), [pathname])
-  const [designPref] = useDesignPref()
-  const showHeader = username !== null && me !== null && designPref === 'new'
+  const showHeader = username !== null && me !== null
 
   const tabs = [
     { href: '/', label: 'Aahanik', icon: AahanikTab, active: pathname === '/' },
@@ -33,10 +31,9 @@ export function AppShell({ username, me, children }: ShellProps) {
   ]
 
   return (
-    // The sibling app's page background is a warm tinted orange-50/70, not the plainer
-    // --surface cream — visible in every gap between cards, so a flat recolor here (not a
-    // one-off card fix) is what actually closes that "background colour" gap.
-    <div className={cn('min-h-dvh pb-[calc(88px+env(safe-area-inset-bottom))]', designPref === 'new' ? 'bg-orange-50/70 dark:bg-surface' : 'bg-surface')}>
+    // The sibling app's page background is a warm tinted orange-50/70, not a plain
+    // cream/white — visible in every gap between cards.
+    <div className="min-h-dvh bg-orange-50/70 pb-[calc(88px+env(safe-area-inset-bottom))] dark:bg-surface">
       {showHeader && me && (
         <AppHeader
           username={username!}
@@ -47,15 +44,12 @@ export function AppShell({ username, me, children }: ShellProps) {
           needsAttention={me.needsAttention}
         />
       )}
-      {/* max-w-lg (512px), not max-w-md (448px), when "New" — matches the sibling app's own
-          container width (its main is max-w-lg mx-auto). Classic keeps the live max-w-md. */}
-      <main className={cn('mx-auto', designPref === 'new' ? 'max-w-lg' : 'max-w-md', !showHeader && 'pt-[env(safe-area-inset-top)]')}>
+      {/* max-w-lg (512px) — matches the sibling app's own container width (its main is
+          max-w-lg mx-auto). */}
+      <main className={cn('mx-auto max-w-lg', !showHeader && 'pt-[env(safe-area-inset-top)]')}>
         <InstallPrompt />
         {children}
       </main>
-
-      {/* Temporary comparison switch — Home is the only page with two layouts right now. */}
-      {pathname === '/' && <DesignToggle />}
 
       {/* Tab bar: a single minimal floating pill, icons only, no label text, no
           separate button beside it — always on screen, no hide-on-scroll. */}
