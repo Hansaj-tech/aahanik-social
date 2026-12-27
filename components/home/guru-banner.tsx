@@ -9,6 +9,10 @@ interface GuruBannerProps {
   images: string[]
   /** The quote or rotating motivation to show as a caption. Omit to show the images alone. */
   quote: string | null
+  /** Skip this banner's own card/border/margin — for stacking inside a parent card
+   * (today-view.tsx puts this above the stat tiles in one shared card, matching the
+   * sibling app's single StatsCard). Default renders its own standalone card. */
+  bare?: boolean
 }
 
 /**
@@ -17,12 +21,12 @@ interface GuruBannerProps {
  * just an image strip (swipe to see more) and a caption, or just the caption
  * alone when there are no images. Renders nothing when neither is set.
  */
-export function GuruBanner({ images, quote }: GuruBannerProps) {
+export function GuruBanner({ images, quote, bare = false }: GuruBannerProps) {
   if (images.length === 0 && !quote) return null
 
   if (images.length === 0) {
     return (
-      <div className="mb-3 flex flex-col gap-1 rounded-[24px] bg-brand-700 p-5 text-white shadow-card">
+      <div className={cn('flex flex-col gap-1 bg-brand-700 p-5 text-white', bare ? 'rounded-t-[24px]' : 'mb-3 rounded-[24px] border border-transparent shadow-card')}>
         <p className="text-caption font-semibold uppercase tracking-widest text-white">Daily Inspiration</p>
         <p className="font-display text-body font-semibold text-white">{quote}</p>
       </div>
@@ -30,7 +34,7 @@ export function GuruBanner({ images, quote }: GuruBannerProps) {
   }
 
   return (
-    <div className="mb-3 overflow-hidden rounded-[24px] bg-surface shadow-card">
+    <div className={cn('overflow-hidden bg-background', bare ? 'rounded-t-[24px]' : 'mb-3 rounded-[24px] border border-hairline shadow-card')}>
       {images.length > 0 && (
         // A fixed aspect ratio on the carousel itself (not just each slide) gives every
         // descendant a real height to size against, so the dot indicators can't drift off

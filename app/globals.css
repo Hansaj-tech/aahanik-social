@@ -86,15 +86,23 @@
   --gradient-band: #c85000;
   --ink: #f4f1ea;
   --ink-soft: #c9c3b8;
-  --surface: #0a0b0e;
-  --surface-soft: #161820;
-  --surface-elevated: #1b1e26;
-  --hairline: rgba(255, 255, 255, 0.08);
-  --divider: rgba(255, 255, 255, 0.06);
+  /* Page vs. card used to sit only one step apart (#0a0b0e vs #13151b) — too close to read
+     as "a card on a page" at all, so every card looked like it was floating on nothing.
+     Widened the gap and added a lightened --surface-elevated for popovers/modals, so there
+     are three visibly distinct steps instead of two nearly-identical ones. */
+  --surface: #0b0d11;
+  --surface-soft: #15171c;
+  --surface-elevated: #262a33;
+  --hairline: rgba(255, 255, 255, 0.12);
+  --divider: rgba(255, 255, 255, 0.08);
 
-  --background: #13151b;
-  --muted-foreground: #a1a1aa;
+  --background: #1c1f26;
+  --muted-foreground: #a8a6ab;
   --destructive: #ff6b6b;
+  /* box-shadow alone is invisible on a near-black page — a dark shadow on a dark background
+     shows nothing. A faint inset top highlight plus a real (not near-zero) drop shadow is
+     what actually reads as "this card sits above the page" in a dark theme. */
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 
 @theme inline {

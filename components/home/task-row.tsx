@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { VanchanIcon, Check, ExternalLink, StreakIcon, Play, BellIcon } from '@/components/icons'
+import { ChevronDown, ChevronUp, PlayCircle, Bell, BellOff } from 'lucide-react'
 import { Heading } from 'react-aria-components'
 import { Dialog, Modal, ModalOverlay } from '@/components/application/modals/modal'
 import { Button } from '@/components/base/buttons/button'
@@ -33,6 +34,7 @@ export function TaskRow({
   onToggle,
   reminder,
   onReminderSaved,
+  variant = 'classic',
 }: {
   task: TaskData
   done: boolean
@@ -43,12 +45,20 @@ export function TaskRow({
   /** This task's saved reminder, if any — lets the bell show whether one's on. */
   reminder?: ReminderPref
   onReminderSaved?: (pref: ReminderPref) => void
+  /** 'new' mirrors the sibling app's ActivityRow (checkbox size/color, text size, pill
+   * action buttons, inline streak text) pixel-for-pixel. 'classic' keeps this app's
+   * pre-redesign look, for the design-pref toggle (components/design-pref.tsx). */
+  variant?: 'classic' | 'new'
 }) {
   const [sheet, setSheet] = useState(false)
   const [linkSheet, setLinkSheet] = useState(false)
   const [videoSheet, setVideoSheet] = useState(false)
   const [reminderSheet, setReminderSheet] = useState(false)
   const [pop, setPop] = useState(false)
+  // 'new' expands the reading inline below the row (the sibling's ActivityRow panel),
+  // instead of opening a bottom sheet — 'classic' keeps the sheet (`sheet` above).
+  const [expanded, setExpanded] = useState(false)
+  const isNew = variant === 'new'
   const action = task.reading ? 'reading' : task.link ? (isVideo(task.link) ? 'video' : 'link') : null
   const pref = reminder ?? BLANK_REMINDER(task.id)
   // This task's own private streak (not the day streak) as a marigold ring around its
@@ -65,7 +75,7 @@ export function TaskRow({
 
   return (
     <li id={`t-${task.id}`} className="scroll-mt-24">
-      <div className="flex items-center gap-3 px-4 py-3.5">
+      <div className={cn('flex items-center gap-3 px-4 py-3.5', isNew && done && 'bg-orange-50/60 dark:bg-surface-elevated/60')}>
         <button
           type="button"
           onClick={() => {
@@ -76,12 +86,19 @@ export function TaskRow({
           aria-pressed={done}
           className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:opacity-50"
         >
-          <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
+          <span className={cn('relative flex shrink-0 items-center justify-center', isNew ? 'h-6 w-6' : 'h-5 w-5')}>
             <span
               onAnimationEnd={() => setPop(false)}
               className={cn(
-                'flex h-5 w-5 items-center justify-center rounded-md border-2 transition-colors duration-150',
-                done ? 'border-brand-700 bg-brand-700 text-white' : 'border-hairline bg-background',
+                'flex items-center justify-center border-2 transition-all duration-150',
+                isNew ? 'h-6 w-6 rounded-lg active:scale-95' : 'h-5 w-5 rounded-md',
+                done
+                  ? isNew
+                    ? 'border-orange-500 bg-orange-500 text-white dark:border-genda dark:bg-genda'
+                    : 'border-brand-700 bg-brand-700 text-white'
+                  : isNew
+                    ? 'border-orange-200 bg-white hover:border-orange-400 dark:border-hairline dark:bg-background dark:hover:border-genda'
+                    : 'border-hairline bg-background',
                 aura,
                 pop && done && 'tick-pop',
               )}
@@ -90,54 +107,95 @@ export function TaskRow({
             </span>
             {pop && done && (
               <span aria-hidden className="pointer-events-none absolute inset-0">
-                <span className="tick-ring absolute inset-0 rounded-md" style={{ '--spark': bonus ? 'var(--color-genda)' : 'var(--color-brand-700)' } as React.CSSProperties} />
+                <span className="tick-ring absolute inset-0 rounded-md" style={{ '--spark': bonus || isNew ? 'var(--color-genda)' : 'var(--color-brand-700)' } as React.CSSProperties} />
                 {[0, 60, 120, 180, 240, 300].map((deg) => (
                   <span
                     key={deg}
-                    className={cn('tick-spark absolute left-1/2 top-1/2 h-1 w-1 -ml-0.5 -mt-0.5 rounded-full', bonus ? 'bg-genda' : 'bg-brand-700')}
+                    className={cn('tick-spark absolute left-1/2 top-1/2 h-1 w-1 -ml-0.5 -mt-0.5 rounded-full', bonus || isNew ? 'bg-genda' : 'bg-brand-700')}
                     style={{ '--a': `${deg}deg` } as React.CSSProperties}
                   />
                 ))}
               </span>
             )}
           </span>
-          <span className={cn('truncate text-body font-medium leading-snug', done ? 'text-muted-foreground line-through' : 'text-ink')}>{task.name}</span>
+          {isNew ? (
+            <span className="min-w-0 flex-1">
+              <span
+                className={cn(
+                  'block truncate text-sm font-medium leading-snug',
+                  done ? 'text-orange-300 line-through dark:text-muted-foreground' : 'text-orange-900 dark:text-ink',
+                )}
+              >
+                {task.name}
+              </span>
+              {streak > 0 && <span className="text-xs font-medium text-orange-500 dark:text-genda">🔥 {streak} day streak</span>}
+            </span>
+          ) : (
+            <span className={cn('truncate text-body font-medium leading-snug', done ? 'text-muted-foreground line-through' : 'text-ink')}>{task.name}</span>
+          )}
         </button>
 
         <span className="flex shrink-0 items-center gap-1.5">
-          {streak > 1 && (
+          {!isNew && streak > 1 && (
             <span className="inline-flex items-center gap-1 text-caption tabular-nums text-muted-foreground">
               <StreakIcon className="h-3 w-3 text-genda" />
               {streak}
             </span>
           )}
 
-          {action === 'reading' && (
-            <button
-              type="button"
-              onClick={() => setSheet(true)}
-              aria-label={`This week’s reading for ${task.name}`}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50 text-brand-700 transition-colors hover:bg-brand-100"
-            >
-              <VanchanIcon className="h-4 w-4" />
-            </button>
-          )}
-          {action === 'video' && (
-            <button
-              type="button"
-              onClick={() => setVideoSheet(true)}
-              aria-label={`Play ${task.name}`}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50 text-brand-700 transition-colors hover:bg-brand-100"
-            >
-              <Play className="h-4 w-4" />
-            </button>
-          )}
+          {action === 'reading' &&
+            (isNew ? (
+              <button
+                type="button"
+                onClick={() => setExpanded((v) => !v)}
+                aria-label={`This week’s reading for ${task.name}`}
+                className={cn(
+                  'flex flex-shrink-0 items-center gap-0.5 rounded-xl px-2 py-1.5 transition-all active:scale-95',
+                  expanded ? 'bg-orange-500 text-white dark:bg-genda' : 'bg-orange-100 text-orange-700 hover:bg-orange-200 dark:bg-brand-50 dark:text-brand-700',
+                )}
+              >
+                <VanchanIcon className="h-3.5 w-3.5" />
+                {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSheet(true)}
+                aria-label={`This week’s reading for ${task.name}`}
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50 text-brand-700 transition-colors hover:bg-brand-100"
+              >
+                <VanchanIcon className="h-4 w-4" />
+              </button>
+            ))}
+          {action === 'video' &&
+            (isNew ? (
+              <button
+                type="button"
+                onClick={() => setVideoSheet(true)}
+                aria-label={`Play ${task.name}`}
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-orange-100 text-orange-700 transition-all hover:bg-orange-200 active:scale-95 dark:bg-brand-50 dark:text-brand-700"
+              >
+                <PlayCircle className="h-4 w-4" strokeWidth={2} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setVideoSheet(true)}
+                aria-label={`Play ${task.name}`}
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50 text-brand-700 transition-colors hover:bg-brand-100"
+              >
+                <Play className="h-4 w-4" />
+              </button>
+            ))}
           {action === 'link' && (
             <button
               type="button"
               onClick={() => setLinkSheet(true)}
               aria-label={`Open link for ${task.name}`}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-50 text-brand-700 transition-colors hover:bg-brand-100"
+              className={cn(
+                'flex h-7 w-7 items-center justify-center rounded-full transition-all',
+                isNew ? 'bg-orange-100 text-orange-700 hover:bg-orange-200 active:scale-95 dark:bg-brand-50 dark:text-brand-700' : 'bg-brand-50 text-brand-700 hover:bg-brand-100',
+              )}
             >
               <ExternalLink className="h-4 w-4" />
             </button>
@@ -148,17 +206,40 @@ export function TaskRow({
             onClick={() => setReminderSheet(true)}
             aria-label={pref.enabled ? `Edit reminder for ${task.name}, ${pref.time}` : `Set a reminder for ${task.name}`}
             className={cn(
-              'flex h-7 w-7 items-center justify-center rounded-full transition-colors',
-              pref.enabled ? 'bg-brand-50 text-brand-700 hover:bg-brand-100' : 'text-ink-soft hover:bg-surface',
+              'flex shrink-0 items-center transition-all',
+              isNew ? 'gap-1 rounded-xl px-2 py-1.5 text-xs font-medium active:scale-95' : 'h-7 w-7 justify-center rounded-full',
+              pref.enabled
+                ? isNew
+                  ? 'bg-orange-100 text-orange-700 hover:bg-orange-200 dark:bg-brand-50 dark:text-brand-700'
+                  : 'bg-brand-50 text-brand-700 hover:bg-brand-100'
+                : isNew
+                  ? 'text-orange-400 hover:bg-orange-50 hover:text-orange-600 dark:text-ink-soft dark:hover:bg-surface'
+                  : 'text-ink-soft hover:bg-surface',
             )}
           >
-            <BellIcon className="h-4 w-4" />
+            {isNew ? (
+              pref.enabled ? (
+                <Bell className="h-3 w-3 fill-orange-500 text-orange-500 dark:fill-brand-700 dark:text-brand-700" strokeWidth={2} />
+              ) : (
+                <BellOff className="h-3.5 w-3.5" strokeWidth={2} />
+              )
+            ) : (
+              <BellIcon className="h-4 w-4" />
+            )}
+            {isNew && pref.enabled && pref.time}
           </button>
 
           <span
             className={cn(
-              'rounded-md px-2 py-0.5 text-caption font-medium leading-none tabular-nums',
-              bonus ? 'bg-genda-soft text-genda-deep' : 'bg-brand-50 text-brand-800',
+              'font-medium leading-none tabular-nums',
+              isNew ? 'rounded-lg px-2 py-1 text-xs font-bold' : 'rounded-md px-2 py-0.5 text-caption',
+              isNew
+                ? done
+                  ? 'bg-orange-100 text-orange-400 dark:bg-surface-elevated dark:text-muted-foreground'
+                  : 'bg-orange-50 text-orange-500 dark:bg-genda-soft dark:text-genda-deep'
+                : bonus
+                  ? 'bg-genda-soft text-genda-deep'
+                  : 'bg-brand-50 text-brand-800',
             )}
           >
             +{task.points}
@@ -166,7 +247,30 @@ export function TaskRow({
         </span>
       </div>
 
-      {task.reading && (
+      {isNew && task.reading && expanded && (
+        <div className="px-4 pb-4">
+          <div className="rounded-2xl border border-orange-100 bg-orange-50 p-3.5 dark:border-divider dark:bg-surface-elevated">
+            <div className="mb-2 flex items-center gap-1.5">
+              <VanchanIcon className="h-3.5 w-3.5 text-orange-500 dark:text-genda" />
+              <span className="text-xs font-semibold uppercase tracking-wide text-orange-600 dark:text-genda-deep">This Week&apos;s Vanchan</span>
+            </div>
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-orange-900 dark:text-ink">{task.reading}</p>
+            {task.link && (
+              <a
+                href={task.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white transition-all hover:bg-orange-600 active:scale-95 dark:bg-genda"
+              >
+                <ExternalLink className="h-3 w-3" />
+                Read
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!isNew && task.reading && (
         <ModalOverlay isOpen={sheet} onOpenChange={setSheet} isDismissable className="px-0 pb-0 [--modal-pb:0px] sm:px-8 sm:pb-(--modal-pb) sm:[--modal-pb:32px]">
           <Modal className={(s) => cn('rounded-b-none rounded-t-[28px] sm:max-w-lg sm:rounded-[28px]', s.isEntering && 'max-sm:slide-in-from-bottom', s.isExiting && 'max-sm:slide-out-to-bottom')}>
             <Dialog aria-label={`${task.name}: this week’s reading`} className="pb-[env(safe-area-inset-bottom)]">

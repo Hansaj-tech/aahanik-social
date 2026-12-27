@@ -19,6 +19,8 @@ export default async function HomePage() {
       reminders={reminders}
       showLogsNotice={!me.sawLogsNotice}
       lastCelebratedBadgeIndex={me.lastCelebratedBadgeIndex ?? -1}
+      firstName={me.displayName.split(' ')[0]}
+      username={me.username}
     />
   )
 }

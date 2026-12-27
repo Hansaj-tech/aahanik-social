@@ -7,16 +7,23 @@ import { AahanikTab, FeedTab, LeaderboardTab, ProfileTab } from '@/components/ic
 import { trackPath } from '@/lib/nav-stack'
 import { cn } from '@/lib/utils'
 import { InstallPrompt } from '@/components/install-prompt'
+import { AppHeader } from '@/components/app-header'
+import { useDesignPref, DesignToggle } from '@/components/design-pref'
 
 interface ShellProps {
   /** null while the signed-in person is still loading. */
   username: string | null
+  /** The rest of the header's data — also null while loading. Kept as one bundle
+   * rather than separate optional props, since they only ever arrive together. */
+  me: { displayName: string; avatarUrl: string | null; kshetra: string; isAdmin: boolean; needsAttention: boolean } | null
   children: React.ReactNode
 }
 
-export function AppShell({ username, children }: ShellProps) {
+export function AppShell({ username, me, children }: ShellProps) {
   const pathname = usePathname()
   useEffect(() => trackPath(pathname), [pathname])
+  const [designPref] = useDesignPref()
+  const showHeader = username !== null && me !== null && designPref === 'new'
 
   const tabs = [
     { href: '/', label: 'Aahanik', icon: AahanikTab, active: pathname === '/' },
@@ -26,11 +33,29 @@ export function AppShell({ username, children }: ShellProps) {
   ]
 
   return (
-    <div className="min-h-dvh bg-surface pb-[calc(88px+env(safe-area-inset-bottom))]">
-      <main className="mx-auto max-w-md pt-[env(safe-area-inset-top)]">
+    // The sibling app's page background is a warm tinted orange-50/70, not the plainer
+    // --surface cream — visible in every gap between cards, so a flat recolor here (not a
+    // one-off card fix) is what actually closes that "background colour" gap.
+    <div className={cn('min-h-dvh pb-[calc(88px+env(safe-area-inset-bottom))]', designPref === 'new' ? 'bg-orange-50/70 dark:bg-surface' : 'bg-surface')}>
+      {showHeader && me && (
+        <AppHeader
+          username={username!}
+          displayName={me.displayName}
+          avatarUrl={me.avatarUrl}
+          kshetra={me.kshetra}
+          isAdmin={me.isAdmin}
+          needsAttention={me.needsAttention}
+        />
+      )}
+      {/* max-w-lg (512px), not max-w-md (448px), when "New" — matches the sibling app's own
+          container width (its main is max-w-lg mx-auto). Classic keeps the live max-w-md. */}
+      <main className={cn('mx-auto', designPref === 'new' ? 'max-w-lg' : 'max-w-md', !showHeader && 'pt-[env(safe-area-inset-top)]')}>
         <InstallPrompt />
         {children}
       </main>
+
+      {/* Temporary comparison switch — Home is the only page with two layouts right now. */}
+      {pathname === '/' && <DesignToggle />}
 
       {/* Tab bar: a single minimal floating pill, icons only, no label text, no
           separate button beside it — always on screen, no hide-on-scroll. */}

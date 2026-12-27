@@ -75,12 +75,24 @@ const FILLABLE = {
   MicIcon: 'mic',
 }
 
+// Pairs of genuinely different icons (not an icon + its own "-fill" variant) that still
+// want to switch on the same `weight="fill"` prop — e.g. a theme toggle showing a sun in
+// light mode and a moon in dark mode as one component.
+const PAIRED = {
+  // outline = light_mode (sun), fill = dark_mode (moon)
+  DarkModeIcon: ['light_mode', 'dark_mode'],
+}
+
 const simpleEntries = Object.entries(ICONS).map(([name, file]) => [name, { outline: pathDataOf(file) }])
 const fillableEntries = Object.entries(FILLABLE).map(([name, file]) => [
   name,
   { outline: pathDataOf(file), fill: pathDataOf(`${file}-fill`) },
 ])
-const all = Object.fromEntries([...simpleEntries, ...fillableEntries])
+const pairedEntries = Object.entries(PAIRED).map(([name, [outlineFile, fillFile]]) => [
+  name,
+  { outline: pathDataOf(outlineFile), fill: pathDataOf(fillFile) },
+])
+const all = Object.fromEntries([...simpleEntries, ...fillableEntries, ...pairedEntries])
 
 function esc(s) {
   return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
@@ -91,7 +103,7 @@ lines.push(`/**`)
 lines.push(` * Every icon in the app, by meaning. Material Symbols (outlined), as static SVG`)
 lines.push(` * path data baked in at build time — no font/ligature, no runtime dependency.`)
 lines.push(` * Regenerate with \`node scripts/generate-material-icons.mjs\` after editing the`)
-lines.push(` * ICONS/FILLABLE maps there. A filled ('weight="fill"') variant only exists for`)
+lines.push(` * ICONS/FILLABLE/PAIRED maps there. A filled ('weight="fill"') variant only exists for`)
 lines.push(` * icons that actually need to switch at runtime (tabs, crown, streak, full day).`)
 lines.push(` */`)
 lines.push(`import type { SVGProps } from 'react'`)

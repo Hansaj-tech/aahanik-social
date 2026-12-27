@@ -20,6 +20,7 @@ export function UserAvatar({
   className,
   fallbackClassName,
   streak,
+  rounded,
 }: {
   name: string
   src: string | null
@@ -29,6 +30,8 @@ export function UserAvatar({
    * visible recognition wherever this person's avatar shows up, not just a number on
    * their own profile. Omit where streak data isn't already being fetched for this view. */
   streak?: number
+  /** False gives the sibling app's squarish navbar-avatar tile (rounded-[7px]) instead of a circle. */
+  rounded?: boolean
 }) {
   const aura =
     streak == null || streak < 1
@@ -43,6 +46,7 @@ export function UserAvatar({
       src={src}
       alt={name}
       initials={initials(name)}
+      rounded={rounded}
       className={cn('h-9 w-9 [&_span]:text-caption [&_span]:font-medium [&_span]:text-ink-soft', aura, className)}
       contentClassName={cn('bg-surface', fallbackClassName)}
     />
