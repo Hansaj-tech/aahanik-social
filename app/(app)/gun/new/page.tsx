@@ -13,7 +13,7 @@ export default async function NewGunPage({ searchParams }: { searchParams: Promi
     <>
       <BackLink fallback="/feed" />
       <header className="px-4 pb-2 pt-1">
-        <h1 className="text-display">Write a ગુણ</h1>
+        <h1 className="text-display text-orange-900 dark:text-ink">Write a ગુણ</h1>
         <p className="mt-1 max-w-[52ch] text-muted-foreground">Share a good quality or a prasang you saw in a friend. It shows on their profile and in the feed.</p>
       </header>
       <ComposeGun preselected={pre} draftKey={`gun-draft-${me.uid}`} />

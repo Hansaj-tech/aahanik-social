@@ -4,11 +4,11 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { checkBotId } from 'botid/server'
 import { requireUser, toActor } from '@/lib/dal/session'
-import { createGun, getFeed, reviewGun, setHidden, togglePraise, type GunView } from '@/lib/dal/guns'
+import { addComment, createGun, deleteComment, getComments, getFeed, reviewGun, setHidden, togglePraise, type GunComment, type GunView } from '@/lib/dal/guns'
 import { searchUsers, listKshetraMembers, type PublicUser } from '@/lib/dal/users'
 import { uploadGunPhoto } from '@/lib/dal/uploads'
 import { run, UserError, type Result } from '@/lib/dal/result'
-import { feedQuery, gunBody, username, docId } from './schemas'
+import { feedQuery, gunBody, gunCommentBody, username, docId } from './schemas'
 
 async function assertHuman() {
   const verification = await checkBotId()
@@ -77,6 +77,35 @@ export async function hideGunAction(id: string, hidden: boolean): Promise<Result
     await setHidden(toActor(me), docId.parse(id), z.boolean().parse(hidden))
     revalidatePath(`/u/${me.username}`)
     revalidatePath(`/gun/${id}`)
+    return undefined
+  })
+}
+
+export async function getCommentsAction(id: string): Promise<Result<GunComment[]>> {
+  return run(async () => {
+    const me = await requireUser()
+    return getComments(toActor(me), docId.parse(id))
+  })
+}
+
+const commentSchema = z.object({ id: docId, body: gunCommentBody })
+
+export async function addCommentAction(input: z.input<typeof commentSchema>): Promise<Result<GunComment>> {
+  return run(async () => {
+    await assertHuman()
+    const me = await requireUser()
+    const { id, body } = commentSchema.parse(input)
+    const res = await addComment(toActor(me), id, body)
+    revalidatePath(`/gun/${id}`)
+    return res
+  })
+}
+
+export async function deleteCommentAction(gunId: string, commentId: string): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    await deleteComment(toActor(me), docId.parse(gunId), docId.parse(commentId))
+    revalidatePath(`/gun/${gunId}`)
     return undefined
   })
 }

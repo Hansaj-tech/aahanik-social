@@ -67,16 +67,17 @@ export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMo
   return (
     <section aria-label="Posts" className="flex flex-col gap-3">
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-display">Feed</h1>
+        <h1 className="text-display text-orange-900 dark:text-ink">Feed</h1>
         <div className="flex items-center gap-1">
           <Link
             href="/notifications"
             aria-label={unseenCount > 0 ? `Notifications, ${unseenCount} unread` : 'Notifications'}
-            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-muted"
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-orange-900 hover:bg-orange-50 dark:text-ink dark:hover:bg-muted"
           >
             <BellIcon className="h-5 w-5" />
             {unseenCount > 0 && (
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand-600" aria-hidden />
+              // Attention red, not the brand accent — same role as the header avatar's dot.
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full border-2 border-white bg-red-500 dark:border-background" aria-hidden />
             )}
           </Link>
           <FilterMenu
@@ -99,12 +100,12 @@ export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMo
       {notice}
 
       {items.length === 0 ? (
-        <div className="rounded-[20px] bg-background px-6 py-12 text-center shadow-card">
-          <h2 className="text-heading font-display">No ગુણ{kshetra ? ` in ${kshetra}` : ''} yet</h2>
+        <div className="rounded-3xl border border-orange-100 bg-white px-6 py-12 text-center shadow-card dark:border-hairline dark:bg-background">
+          <h2 className="text-heading font-display text-orange-900 dark:text-ink">No ગુણ{kshetra ? ` in ${kshetra}` : ''} yet</h2>
           <p className="mx-auto mt-2 max-w-[40ch] text-body text-muted-foreground">
             Seen a friend doing seva quietly, or staying patient when it was hard? Write it down so others can see it too.
           </p>
-          <Link href="/gun/new" className="mt-6 inline-flex h-11 items-center rounded-full bg-surface px-6 text-body font-medium text-ink">
+          <Link href="/gun/new" className="mt-6 inline-flex h-11 items-center rounded-full bg-orange-500 px-6 text-body font-medium text-white dark:bg-genda">
             Write the first ગુણ
           </Link>
         </div>

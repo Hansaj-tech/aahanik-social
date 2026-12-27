@@ -1,6 +1,6 @@
 import 'server-only'
 import { FieldValue } from 'firebase-admin/firestore'
-import { adminDb, COL, SUBCOL, type GunDoc, type UserDoc } from '@/db'
+import { adminDb, COL, SUBCOL, type GunCommentDoc, type GunDoc, type UserDoc } from '@/db'
 import {
   canHideGun,
   canModerate,
@@ -35,6 +35,7 @@ export interface GunView {
   kshetra: string
   status: GunStatus
   praiseCount: number
+  commentCount: number
   praisedByMe: boolean
   createdAt: string
   approvedAt: string | null
@@ -66,6 +67,7 @@ async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
     kshetra: g.kshetra,
     status: g.status,
     praiseCount: g.praiseCount,
+    commentCount: g.commentCount ?? 0,
     praisedByMe: praiseSnaps[i].exists,
     createdAt: g.createdAt,
     approvedAt: g.approvedAt,
@@ -235,6 +237,56 @@ export async function togglePraise(actor: Actor, id: string, praise: boolean): P
     if (delta !== 0) tx.update(gunRef, { praiseCount: FieldValue.increment(delta) })
     return { praiseCount: g.praiseCount + delta, praised: praise }
   })
+}
+
+// ---------- Comments ----------
+
+export interface GunComment {
+  id: string
+  body: string
+  createdAt: string
+  author: GunPerson
+}
+
+const COMMENT_PAGE_SIZE = 200
+
+export async function getComments(actor: Actor, id: string): Promise<GunComment[]> {
+  const gunSnap = await adminDb().collection(COL.guns).doc(id).get()
+  const g = gunSnap.data() as GunDoc | undefined
+  if (!g || !canViewGun(actor, g)) throw new GunError('ગુણ not found')
+  const snap = await adminDb().collection(COL.guns).doc(id).collection(SUBCOL.comments).orderBy('createdAt', 'asc').limit(COMMENT_PAGE_SIZE).get()
+  const docs = snap.docs.map((d) => d.data() as GunCommentDoc)
+  const userIds = [...new Set(docs.map((c) => c.authorId))]
+  const userRefs = userIds.map((uid) => adminDb().collection(COL.users).doc(uid))
+  const userDocs = userRefs.length ? await adminDb().getAll(...userRefs) : []
+  const userById = new Map(userDocs.map((d) => [d.id, d.data() as UserDoc | undefined]))
+  return docs.map((c) => ({ id: c.id, body: c.body, createdAt: c.createdAt, author: toPerson(userById.get(c.authorId)) }))
+}
+
+/** Only on an approved ગુણ — same gate as praising it. */
+export async function addComment(actor: Actor, id: string, body: string): Promise<GunComment> {
+  const gunRef = adminDb().collection(COL.guns).doc(id)
+  const [gunSnap, authorSnap] = await Promise.all([gunRef.get(), adminDb().collection(COL.users).doc(actor.id).get()])
+  const g = gunSnap.data() as GunDoc | undefined
+  if (!g || g.status !== 'approved') throw new GunError('This ગુણ is not available')
+  const ref = gunRef.collection(SUBCOL.comments).doc()
+  const doc: GunCommentDoc = { id: ref.id, authorId: actor.id, body, createdAt: new Date().toISOString() }
+  await Promise.all([ref.set(doc), gunRef.update({ commentCount: FieldValue.increment(1) })])
+  return { id: doc.id, body: doc.body, createdAt: doc.createdAt, author: toPerson(authorSnap.data() as UserDoc | undefined) }
+}
+
+/** A Kshetra admin (or app admin) can remove any comment on a ગુણ in their Kshetra —
+ * same authority as reviewing the ગુણ itself. */
+export async function deleteComment(actor: Actor, gunId: string, commentId: string): Promise<void> {
+  const gunRef = adminDb().collection(COL.guns).doc(gunId)
+  const gunSnap = await gunRef.get()
+  const g = gunSnap.data() as GunDoc | undefined
+  if (!g) throw new GunError('ગુણ not found')
+  if (!canModerate(actor, g.kshetra)) throw new GunError('Not authorized')
+  const commentRef = gunRef.collection(SUBCOL.comments).doc(commentId)
+  const commentSnap = await commentRef.get()
+  if (!commentSnap.exists) return
+  await Promise.all([commentRef.delete(), gunRef.update({ commentCount: FieldValue.increment(-1) })])
 }
 
 /** All of a member's ગુણ, any status — a Kshetra admin's context when reviewing someone, not just what's public. */

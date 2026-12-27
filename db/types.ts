@@ -137,6 +137,7 @@ export interface GunDoc {
   kshetra: string
   status: GunStatus
   praiseCount: number
+  commentCount?: number
   aiAssisted: boolean
   photoUrl?: string | null
   createdAt: string
@@ -147,6 +148,14 @@ export interface GunDoc {
 
 /** guns/{id}/praises/{uid} — doc existence = already praised */
 export interface GunPraiseDoc {
+  createdAt: string
+}
+
+/** guns/{id}/comments/{id} */
+export interface GunCommentDoc {
+  id: string
+  authorId: string
+  body: string
   createdAt: string
 }
 

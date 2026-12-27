@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { Eye, EyeOff, StreakIcon, Share } from '@/components/icons'
+import { CommentIcon, Eye, EyeOff, Heart, StreakIcon, Share } from '@/components/icons'
 import { toast } from 'sonner'
 import { PraiseHeart } from '@/components/praise-heart'
 import { TapLink } from '@/components/tap-link'
@@ -23,6 +23,9 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
   const [praised, setPraised] = useState(gun.praisedByMe)
   // Plays only for the tap that praises, never on load.
   const [burst, setBurst] = useState(false)
+  // The big double-tap heart overlay — its own flag, since its animation runs longer
+  // than the footer heart's pop (see heart-burst in globals.css).
+  const [tapBurst, setTapBurst] = useState(false)
   const [count, setCount] = useState(gun.praiseCount)
   const [status, setStatus] = useState(gun.status)
   const [pending, startTransition] = useTransition()
@@ -43,6 +46,13 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
         toast.error(res.error)
       }
     })
+  }
+
+  // Double-tap always praises (never un-praises) and always plays the burst, same as a
+  // photo app's double-tap-to-like — the footer button is still there for the toggle.
+  const onDoubleTapPraise = () => {
+    if (!praised) onPraise()
+    setTapBurst(true)
   }
 
   const onHide = () => {
@@ -75,57 +85,85 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
   const press = 'transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.96]'
 
   return (
-    <article className="rounded-[20px] bg-background px-4 pb-2 pt-4 shadow-card">
+    <article className="rounded-3xl border border-orange-100 bg-white px-4 pb-3 pt-4 shadow-card dark:border-hairline dark:bg-background">
+      {/* Author — the one who posted, same as any ordinary post. */}
       <header className="flex items-center gap-3">
         <TapLink href={`/u/${gun.author.username}`} className="shrink-0">
           <UserAvatar name={gun.author.displayName} src={gun.author.avatarUrl} streak={gun.author.streak} className="h-11 w-11" />
         </TapLink>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <TapLink href={`/u/${gun.author.username}`} className="truncate font-display text-body leading-tight">
+            <TapLink href={`/u/${gun.author.username}`} className="truncate font-display text-body leading-tight text-orange-900 dark:text-ink">
               {gun.author.displayName}
             </TapLink>
             {gun.author.streak > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium tabular-nums text-ink-soft" title={`${gun.author.streak}-day streak`}>
-                <StreakIcon className="h-3.5 w-3.5 text-genda" />
+              <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium tabular-nums text-orange-500 dark:text-genda" title={`${gun.author.streak}-day streak`}>
+                <StreakIcon className="h-3.5 w-3.5" />
                 {gun.author.streak}
               </span>
             )}
           </div>
           {/* The age can tick over between the server's render and the browser's; that is not an error. */}
-          <p suppressHydrationWarning className="text-caption text-muted-foreground">
+          <p suppressHydrationWarning className="text-caption text-orange-400 dark:text-muted-foreground">
             <span className="font-mono">{gun.kshetra}</span> · {formatDistanceToNowStrict(new Date(when), { addSuffix: true })}
           </p>
         </div>
       </header>
 
-      <TapLink href={`/gun/${gun.id}`} className="mt-3 block">
-        <p className="whitespace-pre-wrap break-words text-body leading-[1.6]">{gun.body}</p>
-        {gun.photoUrl && (
-          // eslint-disable-next-line @next/next/no-img-element -- Firebase Storage URL, not worth an allowlist
-          <img src={gun.photoUrl} alt="" className="mt-3 max-h-80 w-full rounded-2xl object-cover" loading="lazy" />
+      {/* Who this is about — a single restrained mention line, not a boxed banner.
+          The sentence still reads naturally even without it. */}
+      <p className="mt-1 text-caption text-orange-400 dark:text-muted-foreground">
+        praised{' '}
+        <TapLink href={`/u/${gun.subject.username}`} className="font-semibold text-orange-600 dark:text-genda">
+          {gun.subject.displayName}
+        </TapLink>
+        {gun.subject.streak > 0 && (
+          <span className="ml-1.5 inline-flex items-center gap-0.5 tabular-nums">
+            <StreakIcon className="inline h-3 w-3 -translate-y-px" />
+            {gun.subject.streak}
+          </span>
         )}
-      </TapLink>
+      </p>
+
+      {/* Double-tap the text to praise, same as a photo app — the explicit button
+          below still works too, for anyone who didn't know that gesture. */}
+      <div onDoubleClick={status === 'approved' ? onDoubleTapPraise : undefined} className="relative mt-2">
+        <TapLink href={`/gun/${gun.id}`} className="block">
+          <p className="whitespace-pre-wrap break-words text-body leading-[1.6] text-ink">
+            <span aria-hidden className="mr-0.5 font-serif text-[1.4em] font-bold leading-[0] text-orange-200 dark:text-genda-soft">&ldquo;</span>
+            {gun.body}
+          </p>
+          {gun.photoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element -- Firebase Storage URL, not worth an allowlist
+            <img src={gun.photoUrl} alt="" className="mt-3 max-h-80 w-full rounded-2xl object-cover" loading="lazy" />
+          )}
+        </TapLink>
+        {tapBurst && (
+          <span
+            aria-hidden
+            onAnimationEnd={() => setTapBurst(false)}
+            className="heart-burst pointer-events-none absolute left-1/2 top-1/2 text-rose-600"
+          >
+            <Heart weight="fill" className="h-16 w-16 drop-shadow-lg" />
+          </span>
+        )}
+      </div>
 
       {STATUS_NOTE[status] && (
-        <p className="mt-3 rounded-2xl bg-surface px-3 py-2 text-body">
+        <p className="mt-3 rounded-2xl bg-orange-50 px-3 py-2 text-body dark:bg-surface-elevated">
           {STATUS_NOTE[status]}
           {status === 'rejected' && gun.rejectReason ? ` Reason: ${gun.rejectReason}` : ''}
         </p>
       )}
 
       <footer className="mt-2 flex items-center gap-1">
-        <TapLink href={`/u/${gun.subject.username}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-caption leading-tight text-muted-foreground">
-          Noticed for
-          <span className="break-words font-medium text-ink">{gun.subject.displayName}</span>
-        </TapLink>
         {isSubject && (status === 'approved' || status === 'hidden') && (
           <button
             type="button"
             onClick={onHide}
             disabled={pending}
             aria-label={status === 'approved' ? 'Hide from my profile' : 'Show on my profile again'}
-            className={cn('flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground active:bg-surface', press)}
+            className={cn('flex h-11 w-11 items-center justify-center rounded-full text-orange-400 active:bg-orange-50 dark:text-muted-foreground dark:active:bg-surface', press)}
           >
             {status === 'approved' ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
           </button>
@@ -135,10 +173,21 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
             type="button"
             onClick={onCopy}
             aria-label="Share"
-            className={cn('flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground active:bg-surface', press)}
+            className={cn('flex h-11 w-11 items-center justify-center rounded-full text-orange-400 active:bg-orange-50 dark:text-muted-foreground dark:active:bg-surface', press)}
           >
             <Share className="h-[18px] w-[18px]" />
           </button>
+        )}
+        <span className="flex-1" />
+        {status === 'approved' && (
+          <TapLink
+            href={`/gun/${gun.id}#comments`}
+            aria-label={`${gun.commentCount} comment${gun.commentCount === 1 ? '' : 's'}`}
+            className={cn('inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-body font-medium tabular-nums text-orange-400 dark:text-muted-foreground', press)}
+          >
+            <CommentIcon className="h-[18px] w-[18px]" />
+            {gun.commentCount > 0 && gun.commentCount}
+          </TapLink>
         )}
         <button
           type="button"
@@ -149,7 +198,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
           className={cn(
             'inline-flex h-11 items-center -mr-3 gap-1.5 rounded-full px-3 text-body font-medium tabular-nums',
             press,
-            praised ? 'text-rose-600' : 'text-muted-foreground',
+            praised ? 'text-rose-600' : 'text-orange-400 dark:text-muted-foreground',
           )}
         >
           <PraiseHeart on={praised} burst={burst} onDone={() => setBurst(false)} />

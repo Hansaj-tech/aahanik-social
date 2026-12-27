@@ -23,6 +23,7 @@ export const SUBCOL = {
   reminders: 'reminders',
   chaturmasProgress: 'chaturmasProgress',
   praises: 'praises',
+  comments: 'comments',
   readings: 'readings',
   seenAnnouncements: 'seenAnnouncements',
 } as const

@@ -22,11 +22,11 @@ export function WriteButton() {
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-[calc(96px+env(safe-area-inset-bottom))] z-30">
-      <div className="mx-auto flex max-w-md justify-end px-4">
+      <div className="mx-auto flex max-w-lg justify-end px-4">
         <Link
           href="/gun/new"
           aria-label="Write a ગુણ"
-          className="pointer-events-auto inline-flex h-14 items-center rounded-full bg-brand-700 px-[18px] text-body font-medium text-white shadow-[0_12px_24px_-8px_rgba(69,10,10,0.45)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97]"
+          className="pointer-events-auto inline-flex h-14 items-center rounded-full bg-orange-500 px-[18px] text-body font-medium text-white shadow-[0_12px_24px_-8px_rgba(245,166,35,0.5)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.97] dark:bg-genda"
         >
           <PenLine className="h-5 w-5 shrink-0" />
           <span

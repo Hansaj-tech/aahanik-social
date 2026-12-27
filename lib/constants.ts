@@ -63,6 +63,7 @@ export const DAY_START_HOUR = 3
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/
 export const GUN_MIN = 10
 export const GUN_MAX = 1000
+export const GUN_COMMENT_MAX = 500
 
 export const FEED_SORTS = ['hot', 'new', 'top'] as const
 export type FeedSort = (typeof FEED_SORTS)[number]

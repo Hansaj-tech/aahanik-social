@@ -228,16 +228,18 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
   }
 
   return (
-    <div className="flex flex-col">
-      <section className="border-b border-hairline px-4 py-4">
-        <label htmlFor="who" className="text-body font-medium text-muted-foreground">
+    <div className="flex flex-col gap-3 p-4 pb-[100px]">
+      <section className="rounded-3xl border border-orange-100 bg-white p-4 shadow-card dark:border-hairline dark:bg-background">
+        <label htmlFor="who" className="text-body font-medium text-orange-400 dark:text-muted-foreground">
           About
         </label>
         {subject ? (
-          <div className="mt-2 flex items-center gap-3">
-            <UserAvatar name={subject.displayName} src={subject.avatarUrl} className="h-12 w-12" />
+          // A plain chip, not a banner — the post itself is where the "ગુણ for" moment
+          // belongs; here it's just confirming who's picked.
+          <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-orange-100 bg-orange-50/60 px-3 py-2.5 dark:border-hairline dark:bg-surface-elevated">
+            <UserAvatar name={subject.displayName} src={subject.avatarUrl} className="h-10 w-10 shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-display text-heading leading-tight">{subject.displayName}</p>
+              <p className="truncate font-display text-heading leading-tight text-orange-900 dark:text-ink">{subject.displayName}</p>
               <p className="truncate text-caption text-muted-foreground">
                 @{subject.username}, {subject.kshetra}
               </p>
@@ -274,22 +276,22 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+                className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-orange-400 hover:bg-orange-50 dark:text-muted-foreground dark:hover:bg-muted"
               >
                 <X className="h-4 w-4" />
               </button>
             )}
             {(results.length > 0 || (searched && query)) && (
-              <ul id={listId} role="listbox" className="absolute z-10 mt-2 w-full overflow-hidden rounded-2xl border border-hairline bg-background shadow-[0_12px_32px_-12px_rgba(28,28,30,0.35)]">
+              <ul id={listId} role="listbox" className="absolute z-10 mt-2 w-full overflow-hidden rounded-2xl border border-orange-100 bg-white shadow-[0_12px_32px_-12px_rgba(28,28,30,0.35)] dark:border-hairline dark:bg-background">
                 {results.length === 0 ? (
                   <li className="px-4 py-3 text-body text-muted-foreground">No one matches “{query}”. Check the spelling, or ask them for their @username.</li>
                 ) : (
                   results.map((u) => (
                     <li key={u.id} role="option" aria-selected={false}>
-                      <button type="button" onClick={() => pick(u)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted">
+                      <button type="button" onClick={() => pick(u)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-orange-50 dark:hover:bg-muted">
                         <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-9 w-9" />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{u.displayName}</span>
+                          <span className="block truncate font-medium text-orange-900 dark:text-ink">{u.displayName}</span>
                           <span className="block truncate text-caption text-muted-foreground">
                             @{u.username}, {u.kshetra}
                           </span>
@@ -302,7 +304,7 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
             )}
             {!query && kshetraMembers.length > 0 && (
               <div className="mt-3">
-                <p className="text-caption text-muted-foreground">Your Kshetra</p>
+                <p className="text-caption text-orange-400 dark:text-muted-foreground">Your Kshetra</p>
                 <div className="mt-2 flex gap-3 overflow-x-auto pb-1">
                   {kshetraMembers.map((u) => (
                     <button key={u.id} type="button" onClick={() => pick(u)} className="flex w-16 shrink-0 flex-col items-center gap-1 text-center">
@@ -317,11 +319,14 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
         )}
       </section>
 
-      <section className="px-4 pt-4">
+      <section className="rounded-3xl border border-orange-100 bg-white p-4 shadow-card dark:border-hairline dark:bg-background">
         <label htmlFor="body" className="sr-only">
           The prasang
         </label>
         <div className="relative">
+          <span aria-hidden className="pointer-events-none absolute left-3 top-1 font-serif text-3xl font-bold text-orange-200 dark:text-genda-soft">
+            &ldquo;
+          </span>
           <textarea
             id="body"
             value={body}
@@ -336,7 +341,7 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
             rows={6}
             placeholder={listening ? 'Listening…' : subject ? `What good quality did you notice in ${subject.displayName.split(' ')[0]}?` : 'What good quality did you notice?'}
             className={cn(
-              'w-full resize-none rounded-2xl border border-hairline bg-background py-3 pl-4 pr-12 text-body leading-[1.6] outline-none placeholder:text-muted-foreground/70 focus:border-brand-600',
+              'w-full resize-none rounded-2xl border border-orange-100 bg-white py-3 pl-7 pr-12 text-body leading-[1.6] outline-none placeholder:text-muted-foreground/70 focus:border-orange-400 dark:border-hairline dark:bg-background dark:focus:border-genda',
               listening && 'text-muted-foreground',
             )}
           />
@@ -348,7 +353,7 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
               aria-pressed={listening}
               className={cn(
                 'absolute bottom-3 right-3 flex h-8 w-8 items-center justify-center rounded-full transition-colors',
-                listening ? 'animate-pulse bg-brand-700 text-white' : 'text-muted-foreground hover:bg-muted',
+                listening ? 'animate-pulse bg-orange-500 text-white dark:bg-genda' : 'text-orange-400 hover:bg-orange-50 dark:text-muted-foreground dark:hover:bg-muted',
               )}
             >
               <MicIcon weight={listening ? 'fill' : 'regular'} className="h-4.5 w-4.5" />
@@ -417,13 +422,13 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
       {/* position: sticky only pins once there's scrollable content below it to stick against —
           on a short, mostly-empty form there isn't any, so it rendered in normal flow instead of
           anchored to the screen's bottom. fixed (matching the nav pill's own positioning) keeps
-          it pinned regardless of how much content is above it. */}
-      <div className="h-[72px]" aria-hidden />
+          it pinned regardless of how much content is above it; the outer container's own
+          pb-[100px] reserves the room for it instead of a separate spacer div. */}
       <section
-        className="fixed inset-x-0 z-20 mx-auto flex max-w-md items-center gap-3 border-t border-hairline bg-surface px-4 py-3"
+        className="fixed inset-x-0 z-20 mx-auto flex max-w-lg items-center gap-3 border-t border-orange-100 bg-white px-4 py-3 dark:border-hairline dark:bg-surface"
         style={{ bottom: keyboard > 80 ? keyboard : 'calc(64px + env(safe-area-inset-bottom))' }}
       >
-        <p className={cn('flex-1 text-body', subject && tooShort ? 'text-brand-700' : 'text-muted-foreground')}>
+        <p className={cn('flex-1 text-body', subject && tooShort ? 'text-orange-600 dark:text-genda' : 'text-muted-foreground')}>
           {!subject
             ? 'Choose who this is about to send it.'
             : tooShort
