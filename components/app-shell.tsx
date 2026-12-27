@@ -59,8 +59,16 @@ export function AppShell({ username, me, children }: ShellProps) {
             <Link
               key={t.href}
               href={t.href}
-              // Load the other tabs in full ahead of time, so switching is instant.
-              prefetch={username !== null}
+              // `prefetch={true}` (the old value here) fetches each OTHER tab's full
+              // page data in the background the moment this bar is on screen — since
+              // it's fixed/always visible, that's 3 extra full session-checks (incl.
+              // the checkRevoked round trip in lib/dal/session.ts) and Firestore reads
+              // competing with whatever the user is actually doing, repeated every
+              // time the 3-minute staleTimes.dynamic window (next.config.mjs) lapses
+              // while the app sits open. Falling back to the default ("auto") only
+              // prefetches down to each tab's own loading.tsx boundary — instant
+              // tap feedback via its skeleton, without the background data fetch.
+              prefetch={username !== null ? undefined : false}
               aria-current={t.active ? 'page' : undefined}
               className={cn(
                 'flex h-11 min-w-11 items-center justify-center rounded-full px-4 transition-colors duration-150 ease-[var(--ease-out)] active:scale-[0.96]',

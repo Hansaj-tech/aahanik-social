@@ -203,7 +203,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
         key={a.id}
         task={tasks.get(a.id)!}
         done={done.has(a.id)}
-        streak={day === 'today' ? (initial.streaks[a.id] ?? 0) : 0}
+        streak={day === 'today' ? (streaksBy[a.id] ?? 0) : 0}
         onToggle={() => toggle(a.id)}
         reminder={reminderBy.get(a.id)}
         onReminderSaved={(pref) => setReminderBy((m) => new Map(m).set(a.id, pref))}
