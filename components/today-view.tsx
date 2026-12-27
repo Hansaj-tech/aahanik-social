@@ -15,7 +15,7 @@ import { LogsNotice } from '@/components/home/logs-notice'
 import { BadgeRow } from '@/components/home/badge-row'
 import { ticksSettledAction, toggleActivityAction, acknowledgeBadgeCelebrationAction } from '@/app/actions/tracker'
 import { WeekStrip, type WeekDay } from '@/components/home/week-strip'
-import { encouragement } from '@/lib/encouragement'
+import { encouragement, nextTaskLabel } from '@/lib/encouragement'
 import { ACTIVITY_GROUPS, type ActivityGroup } from '@/lib/constants'
 import { tierIndex } from '@/lib/policy'
 import type { TrackerState } from '@/lib/dal/tracker'
@@ -328,7 +328,20 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
                     {day === 'today' ? 'Today’s' : `${fmt(dayDate, { weekday: 'long' })}’s`} Progress
                   </p>
                   <h2 aria-live="polite" className={cn('mt-1 text-balance text-heading', allDone ? 'text-white' : 'text-ink')}>
-                    {encouragement({ left: main.filter((a) => !done.has(a.id)).map((a) => ({ name: a.name, group: groupOf(a.group) })), total: main.length, hour: initial.hour, day })}
+                    {(() => {
+                      const left = main.filter((a) => !done.has(a.id)).map((a) => ({ name: a.name, group: groupOf(a.group) }))
+                      const text = encouragement({ left, total: main.length, hour: initial.hour, day })
+                      const highlight = nextTaskLabel(left)
+                      const at = highlight ? text.indexOf(highlight) : -1
+                      if (at < 0) return text
+                      return (
+                        <>
+                          {text.slice(0, at)}
+                          <em className={cn('italic', allDone ? 'text-white' : 'text-orange-600 dark:text-genda')}>{highlight}</em>
+                          {text.slice(at + highlight!.length)}
+                        </>
+                      )
+                    })()}
                   </h2>
                 </div>
                 <span className={cn('shrink-0 font-display text-heading font-bold tabular-nums', allDone ? 'text-white' : 'text-orange-600 dark:text-genda-deep')}>
