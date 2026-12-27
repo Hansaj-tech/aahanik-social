@@ -59,6 +59,9 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
   const [doneBy, setDoneBy] = useState(() => ({ today: new Set(initial.done), previous: new Set(initial.previous.done) }))
   const [pointsBy, setPointsBy] = useState({ today: initial.todayPoints, previous: initial.previous.points })
   const [totals, setTotals] = useState({ rajipo: initial.rajipo, streak: initial.streak })
+  // Per-task streaks, kept client-side so ticking bumps a row's own "N day streak" text
+  // immediately instead of waiting on the next full page load — see the +1/-1 math in toggle().
+  const [streaksBy, setStreaksBy] = useState(() => ({ ...initial.streaks }))
   const [celebrate, setCelebrate] = useState(false)
   const [badgeCelebrate, setBadgeCelebrate] = useState<number | null>(null)
   const ackedBadgeIndex = useRef(lastCelebratedBadgeIndex)
@@ -74,6 +77,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     setDoneBy({ today: new Set(initial.done), previous: new Set(initial.previous.done) })
     setPointsBy({ today: initial.todayPoints, previous: initial.previous.points })
     setTotals({ rajipo: initial.rajipo, streak: initial.streak })
+    setStreaksBy({ ...initial.streaks })
   }
   useEffect(() => {
     return () => {
@@ -145,7 +149,13 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     const bonusDelta = isMain && wasPerfect !== willBePerfect ? (config.perfectDayBonus ?? 0) * (willBePerfect ? 1 : -1) : 0
     const pts = basePts + bonusDelta
     const completesToday = d === 'today' && on && isMain && count === main.length - 1
-    const apply = (add: boolean, delta: number) => {
+    // Both predicted the same way the Rajipo delta above is: a day-level streak and a
+    // per-task streak are exactly +1 once today's own tick lands, −1 if it's undone — see
+    // lib/policy.ts's streakFromDates — so there's no need to wait on the server's slower
+    // confirmation before the number on screen moves.
+    const dayStreakDelta = isMain && wasPerfect !== willBePerfect ? (willBePerfect ? 1 : -1) : 0
+    const taskStreakDelta = d === 'today' && !tasks.get(id)?.oneTime ? (on ? 1 : -1) : 0
+    const apply = (add: boolean, delta: number, dayStreakD: number, taskStreakD: number) => {
       setDoneBy((s) => {
         const n = new Set(s[d])
         if (add) n.add(id)
@@ -153,14 +163,15 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
         return { ...s, [d]: n }
       })
       setPointsBy((p) => ({ ...p, [d]: p[d] + delta }))
-      setTotals((t) => ({ ...t, rajipo: t.rajipo + delta }))
+      setTotals((t) => ({ rajipo: t.rajipo + delta, streak: Math.max(0, t.streak + dayStreakD) }))
+      if (taskStreakD !== 0) setStreaksBy((s) => ({ ...s, [id]: Math.max(0, (s[id] ?? 0) + taskStreakD) }))
     }
-    apply(on, pts)
+    apply(on, pts, dayStreakDelta, taskStreakDelta)
     const res = await toggleActivityAction(id, on, d)
     inFlight.current.delete(key)
     if (res.ok) {
       setPointsBy((p) => ({ ...p, [d]: res.data.todayPoints }))
-      setTotals({ rajipo: res.data.rajipo, streak: res.data.streak })
+      setTotals((t) => ({ ...t, rajipo: res.data.rajipo, streak: res.data.streak }))
       const dayCelebrates = completesToday && shouldCelebrate(initial.date)
       if (dayCelebrates) setCelebrate(true)
       const newTier = stages.length ? tierIndex(res.data.rajipo, stages) : -1
@@ -177,7 +188,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
         void ticksSettledAction()
       }, 2500)
     } else {
-      apply(!on, -pts)
+      apply(!on, -pts, -dayStreakDelta, -taskStreakDelta)
       toast.error(res.error)
     }
   }

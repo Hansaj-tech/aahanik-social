@@ -78,7 +78,7 @@ export function TaskRow({
             <span
               onAnimationEnd={() => setPop(false)}
               className={cn(
-                'flex h-6 w-6 items-center justify-center rounded-lg border-2 transition-all duration-150 active:scale-95',
+                'flex h-6 w-6 items-center justify-center rounded-lg border-2 transition-[border-color,background-color,box-shadow,transform] duration-100 active:scale-90',
                 done
                   ? 'border-orange-500 bg-orange-500 text-white dark:border-genda dark:bg-genda'
                   : 'border-orange-200 bg-white hover:border-orange-400 dark:border-hairline dark:bg-background dark:hover:border-genda',
@@ -86,7 +86,7 @@ export function TaskRow({
                 pop && done && 'tick-pop',
               )}
             >
-              <Check aria-hidden weight="bold" className={cn('h-3.5 w-3.5 transition-[opacity,transform] duration-150', done ? 'scale-100 opacity-100' : 'scale-90 opacity-0')} />
+              <Check aria-hidden weight="bold" className={cn('h-3.5 w-3.5 transition-[opacity,transform] duration-100', done ? 'scale-100 opacity-100' : 'scale-90 opacity-0')} />
             </span>
             {pop && done && (
               <span aria-hidden className="pointer-events-none absolute inset-0">
@@ -110,7 +110,10 @@ export function TaskRow({
             >
               {task.name}
             </span>
-            {streak > 0 && <span className="text-xs font-medium text-orange-500 dark:text-genda">🔥 {streak} day streak</span>}
+            {/* Only once today's own tick is actually done — streak > 0 alone can be true
+                before that too, since a run that ended yesterday is still "alive" until
+                today ends unticked (lib/policy.ts's streakFromDates). */}
+            {done && streak > 0 && <span className="text-xs font-medium text-orange-500 dark:text-genda">🔥 {streak} day streak</span>}
           </span>
         </button>
 
