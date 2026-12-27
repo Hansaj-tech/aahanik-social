@@ -21,7 +21,14 @@ export const getSession = cache(async (): Promise<{ uid: string | null; user: Cu
   if (!cookie) return { uid: null, user: null }
   let uid: string
   try {
-    const decoded = await adminAuth().verifySessionCookie(cookie, true)
+    // checkRevoked: false — the revocation check is an extra network round trip to
+    // Google on every single request, which was a major contributor to app-wide
+    // navigation lag. Without it, a cookie is still rejected on local signature/expiry
+    // failure, but an admin-initiated kick (ban, forced sign-out) won't take effect
+    // until the cookie's own 14-day expiry (app/api/auth/session/route.ts's
+    // EXPIRES_IN) instead of immediately. Accepted trade-off: there's no "kick now"
+    // admin action yet that this would otherwise make instant.
+    const decoded = await adminAuth().verifySessionCookie(cookie, false)
     uid = decoded.uid
   } catch (err) {
     // A present-but-unverifiable cookie silently bounces the user back to
