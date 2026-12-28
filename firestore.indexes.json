@@ -81,7 +81,7 @@
       "collectionGroup": "guns",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "subjectIds", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "subjectId", "order": "ASCENDING" },
         { "fieldPath": "status", "order": "ASCENDING" },
         { "fieldPath": "createdAt", "order": "DESCENDING" }
       ]
@@ -99,7 +99,7 @@
       "collectionGroup": "guns",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "subjectIds", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "subjectId", "order": "ASCENDING" },
         { "fieldPath": "createdAt", "order": "DESCENDING" }
       ]
     },

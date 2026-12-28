@@ -3,7 +3,7 @@
 // the DAL functions that read/write these shapes (lib/dal/*.ts), same as
 // authorization already does.
 
-export type Role = 'member' | 'kshetra_admin' | 'admin' | 'superadmin'
+export type Role = 'member' | 'kshetra_admin' | 'admin'
 export type GunStatus = 'pending' | 'approved' | 'rejected' | 'hidden'
 export type ActivityKind = 'main' | 'bonus'
 
@@ -132,7 +132,7 @@ export interface AppConfigDoc {
 export interface GunDoc {
   id: string
   authorId: string
-  subjectIds: string[]
+  subjectId: string
   body: string
   kshetra: string
   status: GunStatus

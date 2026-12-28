@@ -8,7 +8,6 @@ import { addComment, createGun, deleteComment, getComments, getFeed, reviewGun, 
 import { searchUsers, listKshetraMembers, type PublicUser } from '@/lib/dal/users'
 import { uploadGunPhoto } from '@/lib/dal/uploads'
 import { run, UserError, type Result } from '@/lib/dal/result'
-import { GUN_MAX_SUBJECTS } from '@/lib/constants'
 import { feedQuery, gunBody, gunCommentBody, username, docId } from './schemas'
 
 async function assertHuman() {
@@ -16,11 +15,7 @@ async function assertHuman() {
   if (verification.isBot) throw new UserError('Request blocked')
 }
 
-const createSchema = z.object({
-  subjectUsernames: z.array(username).min(1, 'Pick at least one person').max(GUN_MAX_SUBJECTS, `You can tag up to ${GUN_MAX_SUBJECTS} people`),
-  body: gunBody,
-  photoUrl: z.string().url().nullable().optional(),
-})
+const createSchema = z.object({ subjectUsername: username, body: gunBody, photoUrl: z.string().url().nullable().optional() })
 
 export async function createGunAction(input: z.input<typeof createSchema>): Promise<Result<{ id: string }>> {
   return run(async () => {

@@ -15,7 +15,7 @@ import { searchUsersAction } from '@/app/actions/guns'
 import { KSHETRAS, type Kshetra } from '@/lib/constants'
 import type { PublicUser } from '@/lib/dal/users'
 
-type Role = 'member' | 'kshetra_admin' | 'admin' | 'superadmin'
+type Role = 'member' | 'kshetra_admin' | 'admin'
 interface Staff {
   username: string
   displayName: string
@@ -24,14 +24,9 @@ interface Staff {
   adminKshetras: string[]
 }
 
-const ROLE_LABEL: Record<Role, string> = { member: 'Member', kshetra_admin: 'Kshetra admin', admin: 'App admin', superadmin: 'Superadmin' }
-const ADMIN_TIER: Role[] = ['admin', 'superadmin']
+const ROLE_LABEL: Record<Role, string> = { member: 'Member', kshetra_admin: 'Kshetra admin', admin: 'App admin' }
 
-/** `canManageAdmins` is true only for the superadmin themself — everyone else (app
- * admins included) can manage member/kshetra_admin roles but not the admin tier;
- * the server enforces this too (lib/dal/users.ts's setRole), this just keeps the
- * UI from offering an action that would only come back as an error. */
-export function RoleManager({ staff, canManageAdmins }: { staff: Staff[]; canManageAdmins: boolean }) {
+export function RoleManager({ staff }: { staff: Staff[] }) {
   const router = useRouter()
   const listId = useId()
   const [person, setPerson] = useState<PublicUser | null>(null)
@@ -146,9 +141,7 @@ export function RoleManager({ staff, canManageAdmins }: { staff: Staff[]; canMan
               const v = String(key)
               setRole(v as Role)
             }}
-            items={(Object.keys(ROLE_LABEL) as Role[])
-              .filter((r) => canManageAdmins || !ADMIN_TIER.includes(r))
-              .map((r) => ({ id: r, label: ROLE_LABEL[r] }))}
+            items={[...(Object.keys(ROLE_LABEL) as Role[]).map((r) => ({ id: r, label: ROLE_LABEL[r] }))]}
           >
             {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
           </Select>
@@ -182,12 +175,10 @@ export function RoleManager({ staff, canManageAdmins }: { staff: Staff[]; canMan
                 <p className="truncate font-medium">{s.displayName}</p>
                 <p className="truncate text-caption text-muted-foreground">@{s.username}</p>
               </div>
-              <Badge size="sm" color={s.role === 'superadmin' ? 'warning' : s.role === 'admin' ? 'brand' : 'gray'}>{ROLE_LABEL[s.role]}</Badge>
+              <Badge size="sm" color={s.role === 'admin' ? 'brand' : 'gray'}>{ROLE_LABEL[s.role]}</Badge>
               {s.role === 'kshetra_admin' && <span className="text-caption text-muted-foreground">{s.adminKshetras.join(', ')}</span>}
-              {(canManageAdmins || !ADMIN_TIER.includes(s.role)) && (
-                <Button color="tertiary" size="sm" isDisabled={pending} onPress={() => save(s.username, 'member', [])}>
-                  Remove</Button>
-              )}
+              <Button color="tertiary" size="sm" isDisabled={pending} onPress={() => save(s.username, 'member', [])}>
+                Remove</Button>
             </div>
           ))}
         </div>

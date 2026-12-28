@@ -10,7 +10,7 @@ import { UserAvatar } from '@/components/user-avatar'
 import { hideGunAction, praiseAction } from '@/app/actions/guns'
 import { shareImage } from '@/lib/share-image'
 import type { GunView } from '@/lib/dal/guns'
-import { cn, joinNames } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 
 const STATUS_NOTE: Record<GunView['status'], string | null> = {
   approved: null,
@@ -29,7 +29,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
   const [count, setCount] = useState(gun.praiseCount)
   const [status, setStatus] = useState(gun.status)
   const [pending, startTransition] = useTransition()
-  const isSubject = gun.subjects.some((s) => s.username === viewerUsername)
+  const isSubject = viewerUsername === gun.subject.username
   const when = gun.approvedAt ?? gun.createdAt
 
   const onPraise = () => {
@@ -67,13 +67,12 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
   }
 
   const onCopy = async () => {
-    const title = `A ગુણ about ${joinNames(gun.subjects.map((s) => s.displayName))}`
-    const shared = await shareImage(`/api/share-card/gun/${gun.id}`, 'aahanik-gun.png', title)
+    const shared = await shareImage(`/api/share-card/gun/${gun.id}`, 'aahanik-gun.png', `A ગુણ about ${gun.subject.displayName}`)
     if (shared) return
     // The image share failed outright (not just a dismissed share sheet) — fall back to a plain link.
     const url = `${window.location.origin}/gun/${gun.id}`
     try {
-      if (navigator.share) await navigator.share({ title, url })
+      if (navigator.share) await navigator.share({ title: `A ગુણ about ${gun.subject.displayName}`, url })
       else {
         await navigator.clipboard.writeText(url)
         toast.success('Link copied')
@@ -115,20 +114,15 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
           The sentence still reads naturally even without it. */}
       <p className="mt-1 text-caption text-orange-400 dark:text-muted-foreground">
         took ગુણ of{' '}
-        {gun.subjects.map((s, i) => (
-          <span key={s.username}>
-            {i > 0 && (i === gun.subjects.length - 1 ? ' and ' : ', ')}
-            <TapLink href={`/u/${s.username}`} className="font-semibold text-orange-600 dark:text-genda">
-              {s.displayName}
-            </TapLink>
-            {s.streak > 0 && (
-              <span className="ml-1 inline-flex items-center gap-0.5 tabular-nums">
-                <StreakIcon className="inline h-3 w-3 -translate-y-px" />
-                {s.streak}
-              </span>
-            )}
+        <TapLink href={`/u/${gun.subject.username}`} className="font-semibold text-orange-600 dark:text-genda">
+          {gun.subject.displayName}
+        </TapLink>
+        {gun.subject.streak > 0 && (
+          <span className="ml-1.5 inline-flex items-center gap-0.5 tabular-nums">
+            <StreakIcon className="inline h-3 w-3 -translate-y-px" />
+            {gun.subject.streak}
           </span>
-        ))}
+        )}
       </p>
 
       {/* Double-tap the text to praise, same as a photo app — the explicit button

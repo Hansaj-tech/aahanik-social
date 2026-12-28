@@ -11,7 +11,7 @@ import {
   type Actor,
   type GunStatus,
 } from '@/lib/policy'
-import { GUN_MAX_SUBJECTS, type FeedRange, type FeedSort } from '@/lib/constants'
+import type { FeedRange, FeedSort } from '@/lib/constants'
 
 export const PAGE_SIZE = 20
 const DAILY_GUN_LIMIT = 20
@@ -41,7 +41,7 @@ export interface GunView {
   approvedAt: string | null
   rejectReason: string | null
   author: GunPerson
-  subjects: GunPerson[]
+  subject: GunPerson
 }
 
 function toPerson(u: UserDoc | undefined): GunPerson {
@@ -52,7 +52,7 @@ function toPerson(u: UserDoc | undefined): GunPerson {
 /** Batch-hydrates raw gun docs into GunViews: live author/subject profile data, and whether `actor` praised each one.
  * One `getAll` per batch, not N parallel `.get()` calls — same reads, a single round trip each. */
 async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
-  const userIds = [...new Set(docs.flatMap((g) => [g.authorId, ...g.subjectIds]))]
+  const userIds = [...new Set(docs.flatMap((g) => [g.authorId, g.subjectId]))]
   const userRefs = userIds.map((id) => adminDb().collection(COL.users).doc(id))
   const praiseRefs = docs.map((g) => adminDb().collection(COL.guns).doc(g.id).collection(SUBCOL.praises).doc(actor.id))
   const [userDocs, praiseSnaps] = await Promise.all([
@@ -71,9 +71,9 @@ async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
     praisedByMe: praiseSnaps[i].exists,
     createdAt: g.createdAt,
     approvedAt: g.approvedAt,
-    rejectReason: actor.id === g.authorId || g.subjectIds.includes(actor.id) || canModerate(actor, g.kshetra) ? g.rejectReason : null,
+    rejectReason: actor.id === g.authorId || actor.id === g.subjectId || canModerate(actor, g.kshetra) ? g.rejectReason : null,
     author: toPerson(userById.get(g.authorId)),
-    subjects: g.subjectIds.map((id) => toPerson(userById.get(id))),
+    subject: toPerson(userById.get(g.subjectId)),
   }))
 }
 
@@ -81,23 +81,12 @@ async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
 
 export async function createGun(
   actor: Actor,
-  input: { subjectUsernames: string[]; body: string; photoUrl?: string | null; aiAssisted?: boolean },
+  input: { subjectUsername: string; body: string; photoUrl?: string | null; aiAssisted?: boolean },
 ): Promise<{ id: string }> {
-  const usernames = [...new Set(input.subjectUsernames.map((u) => u.toLowerCase()))]
-  if (usernames.length === 0) throw new GunError('Pick at least one person')
-  if (usernames.length > GUN_MAX_SUBJECTS) throw new GunError(`You can tag up to ${GUN_MAX_SUBJECTS} people`)
-
-  const targetSnaps = await Promise.all(
-    usernames.map((u) => adminDb().collection(COL.users).where('usernameLower', '==', u).limit(1).get()),
-  )
-  const targets = targetSnaps.map((s) => s.docs[0]?.data() as UserDoc | undefined)
-  if (targets.some((t) => !t)) throw new GunError('Could not find that person')
-  const people = targets as UserDoc[]
-  if (people.some((t) => t.uid === actor.id)) throw new GunError('A ગુણ is about someone else — pick a friend')
-  // One Kshetra per gun (used to route it to the right moderator) — everyone tagged
-  // must share it, same as a single subject always did.
-  const kshetra = people[0].kshetra
-  if (people.some((t) => t.kshetra !== kshetra)) throw new GunError('Everyone tagged must be in the same Kshetra')
+  const targetSnap = await adminDb().collection(COL.users).where('usernameLower', '==', input.subjectUsername.toLowerCase()).limit(1).get()
+  const target = targetSnap.docs[0]?.data() as UserDoc | undefined
+  if (!target) throw new GunError('Could not find that person')
+  if (target.uid === actor.id) throw new GunError('A ગુણ is about someone else — pick a friend')
 
   const since = new Date(Date.now() - 86_400_000).toISOString()
   const countSnap = await adminDb().collection(COL.guns).where('authorId', '==', actor.id).where('createdAt', '>=', since).count().get()
@@ -107,10 +96,10 @@ export async function createGun(
   const doc: GunDoc = {
     id: ref.id,
     authorId: actor.id,
-    subjectIds: people.map((t) => t.uid),
+    subjectId: target.uid,
     body: input.body,
     photoUrl: input.photoUrl ?? null,
-    kshetra,
+    kshetra: target.kshetra,
     status: 'pending',
     praiseCount: 0,
     aiAssisted: !!input.aiAssisted,
@@ -179,11 +168,9 @@ export async function getFeed(
 
 /** Guns on a profile. Public sees approved only; the profile owner also sees their pending/hidden/rejected. */
 export async function getProfileGuns(actor: Actor, profileUserId: string, tab: 'received' | 'written'): Promise<GunView[]> {
+  const field = tab === 'received' ? 'subjectId' : 'authorId'
   const isOwner = actor.id === profileUserId
-  let q =
-    tab === 'received'
-      ? (adminDb().collection(COL.guns).where('subjectIds', 'array-contains', profileUserId) as FirebaseFirestore.Query)
-      : (adminDb().collection(COL.guns).where('authorId', '==', profileUserId) as FirebaseFirestore.Query)
+  let q = adminDb().collection(COL.guns).where(field, '==', profileUserId) as FirebaseFirestore.Query
   if (!isOwner) q = q.where('status', '==', 'approved')
   const snap = await q.orderBy('createdAt', 'desc').limit(100).get()
   return hydrate(actor, snap.docs.map((d) => d.data() as GunDoc))
@@ -207,7 +194,7 @@ export async function reviewGun(actor: Actor, id: string, approve: boolean, reas
     const g = snap.data() as GunDoc | undefined
     if (!g) throw new GunError('ગુણ not found')
     if (!canModerate(actor, g.kshetra)) throw new GunError('Not authorized')
-    if (actor.id === g.authorId || g.subjectIds.includes(actor.id)) throw new GunError('You cannot review a ગુણ you wrote or that is about you')
+    if (actor.id === g.authorId || actor.id === g.subjectId) throw new GunError('You cannot review a ગુણ you wrote or that is about you')
     if (g.status !== 'pending') throw new GunError('This ગુણ was already reviewed')
     tx.update(
       ref,
@@ -308,18 +295,15 @@ export async function getMemberGuns(actor: Actor, username: string, tab: 'receiv
   const u = memberSnap.docs[0]?.data() as UserDoc | undefined
   if (!u) return []
   if (!canModerate(actor, u.kshetra)) throw new GunError('Not authorized')
-  let q: FirebaseFirestore.Query =
-    tab === 'received'
-      ? adminDb().collection(COL.guns).where('subjectIds', 'array-contains', u.uid)
-      : adminDb().collection(COL.guns).where('authorId', '==', u.uid)
-  const snap = await q.orderBy('createdAt', 'desc').limit(50).get()
+  const field = tab === 'received' ? 'subjectId' : 'authorId'
+  const snap = await adminDb().collection(COL.guns).where(field, '==', u.uid).orderBy('createdAt', 'desc').limit(50).get()
   return hydrate(actor, snap.docs.map((d) => d.data() as GunDoc))
 }
 
 export interface ShareableGun {
   body: string
   author: { displayName: string; avatarUrl: string | null }
-  subjects: { displayName: string; avatarUrl: string | null }[]
+  subject: { displayName: string; avatarUrl: string | null }
 }
 
 /** Unauthenticated read for the share-card image route — only ever an already-public
@@ -328,25 +312,23 @@ export async function getApprovedGunForShare(id: string): Promise<ShareableGun |
   const snap = await adminDb().collection(COL.guns).doc(id).get()
   const g = snap.data() as GunDoc | undefined
   if (!g || g.status !== 'approved') return null
-  const [authorSnap, subjectSnaps] = await Promise.all([
+  const [authorSnap, subjectSnap] = await Promise.all([
     adminDb().collection(COL.users).doc(g.authorId).get(),
-    adminDb().getAll(...g.subjectIds.map((id) => adminDb().collection(COL.users).doc(id))),
+    adminDb().collection(COL.users).doc(g.subjectId).get(),
   ])
   const author = authorSnap.data() as UserDoc | undefined
+  const subject = subjectSnap.data() as UserDoc | undefined
   return {
     body: g.body,
     author: { displayName: author?.displayName ?? '[deleted]', avatarUrl: author?.avatarUrl ?? null },
-    subjects: subjectSnaps.map((s) => {
-      const subject = s.data() as UserDoc | undefined
-      return { displayName: subject?.displayName ?? '[deleted]', avatarUrl: subject?.avatarUrl ?? null }
-    }),
+    subject: { displayName: subject?.displayName ?? '[deleted]', avatarUrl: subject?.avatarUrl ?? null },
   }
 }
 
 /** Public counts for a profile header (approved Guns only). */
 export async function getProfileCounts(profileUserId: string): Promise<{ received: number; praise: number; written: number }> {
   const [receivedSnap, writtenSnap] = await Promise.all([
-    adminDb().collection(COL.guns).where('status', '==', 'approved').where('subjectIds', 'array-contains', profileUserId).get(),
+    adminDb().collection(COL.guns).where('status', '==', 'approved').where('subjectId', '==', profileUserId).get(),
     adminDb().collection(COL.guns).where('status', '==', 'approved').where('authorId', '==', profileUserId).count().get(),
   ])
   const praise = receivedSnap.docs.reduce((n, d) => n + (d.data() as GunDoc).praiseCount, 0)

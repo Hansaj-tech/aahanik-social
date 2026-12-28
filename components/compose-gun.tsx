@@ -8,9 +8,9 @@ import { InputBase, TextField } from '@/components/base/input/input'
 import { Button } from '@/components/base/buttons/button'
 import { UserAvatar } from '@/components/user-avatar'
 import { createGunAction, listKshetraMembersAction, searchUsersAction, uploadGunPhotoAction } from '@/app/actions/guns'
-import { GUN_MAX, GUN_MAX_SUBJECTS, GUN_MIN } from '@/lib/constants'
+import { GUN_MAX, GUN_MIN } from '@/lib/constants'
 import type { PublicUser } from '@/lib/dal/users'
-import { cn, joinNames } from '@/lib/utils'
+import { cn } from '@/lib/utils'
 
 // Hidden for now: photo storage has no working backend (Firebase Storage needs the paid
 // Blaze plan). Flip back on once a free storage backend (e.g. Vercel Blob) is wired up.
@@ -45,7 +45,7 @@ async function downscalePhoto(file: File): Promise<File> {
 export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser | null; draftKey: string }) {
   const router = useRouter()
   const listId = useId()
-  const [subjects, setSubjects] = useState<PublicUser[]>(preselected ? [preselected] : [])
+  const [subject, setSubject] = useState<PublicUser | null>(preselected)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<PublicUser[]>([])
   const [searched, setSearched] = useState(false)
@@ -55,50 +55,46 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
   const galleryRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const [sending, startSending] = useTransition()
-  const atLimit = subjects.length >= GUN_MAX_SUBJECTS
 
   useEffect(() => {
-    if (atLimit || query.trim().length < 1) {
+    if (subject || query.trim().length < 1) {
       setResults([])
       setSearched(false)
       return
     }
     const t = setTimeout(async () => {
       const res = await searchUsersAction(query)
-      if (res.ok) setResults(res.data.filter((u) => !subjects.some((s) => s.id === u.id)))
+      if (res.ok) setResults(res.data)
       setSearched(true)
     }, 250)
     return () => clearTimeout(t)
-  }, [query, atLimit, subjects])
+  }, [query, subject])
 
   // A quick pick-list of your own Kshetra's karyakars, alongside search.
   useEffect(() => {
-    if (atLimit) return
+    if (subject) return
     listKshetraMembersAction().then((res) => {
       if (res.ok) setKshetraMembers(res.data)
     })
-  }, [atLimit])
+  }, [subject])
 
-  // Keep an unfinished ગુણ. It is only restored for the people it was about.
+  // Keep an unfinished ગુણ. It is only restored for the person it was about.
   const restored = useRef(false)
   useEffect(() => {
     if (restored.current) return
     restored.current = true
     try {
-      const d = JSON.parse(window.localStorage.getItem(draftKey) ?? 'null') as { body: string; subjects?: PublicUser[] } | null
-      if (typeof d?.body !== 'string') return
-      if (preselected && d.subjects?.length && !d.subjects.some((s) => s.id === preselected.id)) return
+      const d = JSON.parse(window.localStorage.getItem(draftKey) ?? 'null') as { body: string; subject: PublicUser | null } | null
+      if (typeof d?.body !== 'string' || (preselected && d.subject && d.subject.id !== preselected.id)) return
       setBody(d.body)
-      if (!preselected && Array.isArray(d.subjects)) {
-        setSubjects(d.subjects.filter((s) => s?.username && s?.displayName).slice(0, GUN_MAX_SUBJECTS))
-      }
+      if (!preselected && d.subject?.username && d.subject.displayName) setSubject(d.subject)
     } catch {
       /* no usable draft */
     }
   }, [draftKey, preselected])
-  const saveDraft = (nextBody: string, nextSubjects: PublicUser[]) => {
+  const saveDraft = (nextBody: string, nextSubject: PublicUser | null) => {
     try {
-      if (nextBody.trim()) window.localStorage.setItem(draftKey, JSON.stringify({ body: nextBody, subjects: nextSubjects }))
+      if (nextBody.trim()) window.localStorage.setItem(draftKey, JSON.stringify({ body: nextBody, subject: nextSubject }))
       else window.localStorage.removeItem(draftKey)
     } catch {
       /* storage blocked */
@@ -144,7 +140,7 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
     }
     recognition.onend = () => {
       setListening(false)
-      saveDraft(dictatedBase.current, subjects)
+      saveDraft(dictatedBase.current, subject)
     }
     recognitionRef.current = recognition
     recognition.start()
@@ -176,16 +172,9 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
   }, [fieldFocused])
 
   const pick = (u: PublicUser) => {
-    if (atLimit || subjects.some((s) => s.id === u.id)) return
-    const next = [...subjects, u]
-    setSubjects(next)
-    saveDraft(body, next)
+    setSubject(u)
+    saveDraft(body, u)
     setQuery('')
-  }
-  const removeSubject = (id: string) => {
-    const next = subjects.filter((s) => s.id !== id)
-    setSubjects(next)
-    saveDraft(body, next)
   }
 
   const MAX_PHOTO_BYTES = 8 * 1024 * 1024
@@ -223,18 +212,16 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
   const length = body.trim().length
   const tooShort = length > 0 && length < GUN_MIN
   const photoReady = !photo || (!!photo.url && !photo.uploading)
-  const canSend = subjects.length > 0 && length >= GUN_MIN && length <= GUN_MAX && !sending && photoReady
+  const canSend = !!subject && length >= GUN_MIN && length <= GUN_MAX && !sending && photoReady
 
   const submit = () => {
-    if (subjects.length === 0) return
+    if (!subject) return
     startSending(async () => {
-      const res = await createGunAction({ subjectUsernames: subjects.map((s) => s.username), body, photoUrl: photo?.url ?? null })
+      const res = await createGunAction({ subjectUsername: subject.username, body, photoUrl: photo?.url ?? null })
       if (res.ok) {
-        saveDraft('', [])
+        saveDraft('', null)
         removePhoto()
-        toast.success('Sent for approval', {
-          description: `It will appear on ${joinNames(subjects.map((s) => s.displayName))}’s profile${subjects.length > 1 ? 's' : ''} once your Kshetra admin approves it.`,
-        })
+        toast.success('Sent for approval', { description: `It will appear on ${subject.displayName}’s profile once your Kshetra admin approves it.` })
         router.replace(`/gun/${res.data.id}`)
       } else toast.error(res.error)
     })
@@ -243,55 +230,39 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
   return (
     <div className="flex flex-col gap-3 p-4 pb-[100px]">
       <section className="rounded-3xl border border-orange-100 bg-white p-4 shadow-card dark:border-hairline dark:bg-background">
-        <div className="flex items-center justify-between">
-          <label htmlFor="who" className="text-body font-medium text-orange-400 dark:text-muted-foreground">
-            About
-          </label>
-          {subjects.length > 0 && (
-            <span className="text-caption text-muted-foreground">
-              {subjects.length} / {GUN_MAX_SUBJECTS}
-            </span>
-          )}
-        </div>
-
-        {subjects.length > 0 && (
-          // Plain chips, not a banner — the post itself is where the "ગુણ for" moment
+        <label htmlFor="who" className="text-body font-medium text-orange-400 dark:text-muted-foreground">
+          About
+        </label>
+        {subject ? (
+          // A plain chip, not a banner — the post itself is where the "ગુણ for" moment
           // belongs; here it's just confirming who's picked.
-          <div className="mt-3 flex flex-col gap-2">
-            {subjects.map((s) => (
-              <div key={s.id} className="flex items-center gap-2.5 rounded-2xl border border-orange-100 bg-orange-50/60 px-3 py-2.5 dark:border-hairline dark:bg-surface-elevated">
-                <UserAvatar name={s.displayName} src={s.avatarUrl} className="h-10 w-10 shrink-0" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-display text-heading leading-tight text-orange-900 dark:text-ink">{s.displayName}</p>
-                  <p className="truncate text-caption text-muted-foreground">
-                    @{s.username}, {s.kshetra}
-                  </p>
-                </div>
-                <Button color="tertiary" size="sm" onPress={() => removeSubject(s.id)}>
-                  Remove
-                </Button>
-              </div>
-            ))}
+          <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-orange-100 bg-orange-50/60 px-3 py-2.5 dark:border-hairline dark:bg-surface-elevated">
+            <UserAvatar name={subject.displayName} src={subject.avatarUrl} className="h-10 w-10 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-display text-heading leading-tight text-orange-900 dark:text-ink">{subject.displayName}</p>
+              <p className="truncate text-caption text-muted-foreground">
+                @{subject.username}, {subject.kshetra}
+              </p>
+            </div>
+            <Button color="tertiary" size="sm" onPress={() => setSubject(null)}>
+              Change
+            </Button>
           </div>
-        )}
-
-        {atLimit ? (
-          <p className="mt-3 text-caption text-muted-foreground">Up to {GUN_MAX_SUBJECTS} people — remove one to tag someone else.</p>
         ) : (
-          <div className="relative mt-3">
+          <div className="relative mt-2">
             <TextField
               id="who"
-              aria-label={subjects.length > 0 ? 'Tag another friend' : 'Search a friend'}
+              aria-label="Search a friend"
               value={query}
               onChange={setQuery}
               onFocus={() => setFieldFocused(true)}
               onBlur={() => setFieldFocused(false)}
-              autoFocus={subjects.length === 0}
+              autoFocus
               size="lg"
             >
               <InputBase
                 icon={Search}
-                placeholder={subjects.length > 0 ? 'Tag another friend' : 'Name or @username'}
+                placeholder="Name or @username"
                 wrapperClassName="min-h-12 rounded-full"
                 inputClassName="pr-12"
                 role="combobox"
@@ -331,18 +302,16 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
                 )}
               </ul>
             )}
-            {!query && kshetraMembers.filter((u) => !subjects.some((s) => s.id === u.id)).length > 0 && (
+            {!query && kshetraMembers.length > 0 && (
               <div className="mt-3">
                 <p className="text-caption text-orange-400 dark:text-muted-foreground">Your Kshetra</p>
                 <div className="mt-2 flex gap-3 overflow-x-auto pb-1">
-                  {kshetraMembers
-                    .filter((u) => !subjects.some((s) => s.id === u.id))
-                    .map((u) => (
-                      <button key={u.id} type="button" onClick={() => pick(u)} className="flex w-16 shrink-0 flex-col items-center gap-1 text-center">
-                        <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-12 w-12" />
-                        <span className="line-clamp-2 text-caption leading-tight text-ink">{u.displayName}</span>
-                      </button>
-                    ))}
+                  {kshetraMembers.map((u) => (
+                    <button key={u.id} type="button" onClick={() => pick(u)} className="flex w-16 shrink-0 flex-col items-center gap-1 text-center">
+                      <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-12 w-12" />
+                      <span className="line-clamp-2 text-caption leading-tight text-ink">{u.displayName}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
@@ -364,21 +333,13 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
             readOnly={listening}
             onChange={(e) => {
               setBody(e.target.value)
-              saveDraft(e.target.value, subjects)
+              saveDraft(e.target.value, subject)
             }}
             onFocus={() => setFieldFocused(true)}
             onBlur={() => setFieldFocused(false)}
             maxLength={GUN_MAX}
             rows={6}
-            placeholder={
-              listening
-                ? 'Listening…'
-                : subjects.length === 1
-                  ? `What good quality did you notice in ${subjects[0].displayName.split(' ')[0]}?`
-                  : subjects.length > 1
-                    ? `What good quality did you notice in ${joinNames(subjects.map((s) => s.displayName.split(' ')[0]))}?`
-                    : 'What good quality did you notice?'
-            }
+            placeholder={listening ? 'Listening…' : subject ? `What good quality did you notice in ${subject.displayName.split(' ')[0]}?` : 'What good quality did you notice?'}
             className={cn(
               'w-full resize-none rounded-2xl border border-orange-100 bg-white py-3 pl-7 pr-12 text-body leading-[1.6] outline-none placeholder:text-muted-foreground/70 focus:border-orange-400 dark:border-hairline dark:bg-background dark:focus:border-genda',
               listening && 'text-muted-foreground',
@@ -467,8 +428,8 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
         className="fixed inset-x-0 z-20 mx-auto flex max-w-lg items-center gap-3 border-t border-orange-100 bg-white px-4 py-3 dark:border-hairline dark:bg-surface"
         style={{ bottom: keyboard > 80 ? keyboard : 'calc(64px + env(safe-area-inset-bottom))' }}
       >
-        <p className={cn('flex-1 text-body', subjects.length > 0 && tooShort ? 'text-orange-600 dark:text-genda' : 'text-muted-foreground')}>
-          {subjects.length === 0
+        <p className={cn('flex-1 text-body', subject && tooShort ? 'text-orange-600 dark:text-genda' : 'text-muted-foreground')}>
+          {!subject
             ? 'Choose who this is about to send it.'
             : tooShort
               ? `Write at least ${GUN_MIN} characters`

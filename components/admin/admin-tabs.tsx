@@ -17,7 +17,7 @@ import type { AuditRow } from '@/lib/dal/audit'
 import type { DigestRow } from '@/lib/dal/leaderboard'
 import type { KshetraReportRow } from '@/lib/dal/admin-logs'
 
-type Role = 'member' | 'kshetra_admin' | 'admin' | 'superadmin'
+type Role = 'member' | 'kshetra_admin' | 'admin'
 interface Staff {
   username: string
   displayName: string
@@ -30,7 +30,6 @@ export function AdminTabs({
   pending,
   scope,
   appAdmin,
-  superAdmin,
   announcements,
   staff,
   acts,
@@ -42,7 +41,6 @@ export function AdminTabs({
   pending: GunView[]
   scope: string
   appAdmin: boolean
-  superAdmin: boolean
   announcements: Announcement[]
   staff: Staff[]
   acts: Activity[]
@@ -103,7 +101,7 @@ export function AdminTabs({
         <NotificationComposer announcements={announcements} />
       </Tabs.Panel>
       <Tabs.Panel id="roles" className="mt-6">
-        <RoleManager staff={staff} canManageAdmins={superAdmin} />
+        <RoleManager staff={staff} />
       </Tabs.Panel>
       <Tabs.Panel id="audit" className="mt-6 overflow-hidden rounded-[24px] bg-background shadow-card">
         <AuditLog rows={audit} />

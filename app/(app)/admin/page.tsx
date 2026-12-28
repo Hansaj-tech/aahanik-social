@@ -3,7 +3,7 @@ import { requireUserPage, toActor } from '@/lib/dal/session'
 import { listPending } from '@/lib/dal/guns'
 import { listAll } from '@/lib/dal/announcements'
 import { listStaff } from '@/lib/dal/users'
-import { isAppAdmin, isSuperAdmin } from '@/lib/policy'
+import { isAppAdmin } from '@/lib/policy'
 import { AdminTabs } from '@/components/admin/admin-tabs'
 import { StatTile } from '@/components/admin/stat-tile'
 import { ShieldCheck, NoticeIcon, Heart, AuditIcon } from '@/components/icons'
@@ -19,7 +19,6 @@ export default async function AdminPage() {
   if (me.role === 'member') notFound()
   const actor = toActor(me)
   const appAdmin = isAppAdmin(actor)
-  const superAdmin = isSuperAdmin(actor)
   const [pending, announcements, staff, acts, config, audit, digest, report] = await Promise.all([
     listPending(actor),
     appAdmin ? listAll(actor) : Promise.resolve([]),
@@ -51,7 +50,6 @@ export default async function AdminPage() {
         pending={pending}
         scope={appAdmin ? 'all Kshetras' : me.adminKshetras.join(', ')}
         appAdmin={appAdmin}
-        superAdmin={superAdmin}
         announcements={announcements}
         staff={staff}
         acts={acts}

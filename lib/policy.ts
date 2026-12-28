@@ -3,7 +3,7 @@
 
 import { DAY_START_HOUR } from './constants'
 
-export type Role = 'member' | 'kshetra_admin' | 'admin' | 'superadmin'
+export type Role = 'member' | 'kshetra_admin' | 'admin'
 export type GunStatus = 'pending' | 'approved' | 'rejected' | 'hidden'
 
 export interface Actor {
@@ -13,49 +13,39 @@ export interface Actor {
   adminKshetras: string[]
 }
 
-/** True for both app-admin tiers: ordinary admins and the superadmin. Everywhere
- * an app admin can act, a superadmin can too — superadmin is a superset, not a
- * separate track. */
 export function isAppAdmin(actor: Actor): boolean {
-  return actor.role === 'admin' || actor.role === 'superadmin'
-}
-
-/** The superadmin tier: can do everything an app admin can, plus appoint/demote
- * other app admins and superadmins (lib/dal/users.ts's setRole), and gun themself
- * (lib/dal/guns.ts's createGun). */
-export function isSuperAdmin(actor: Actor): boolean {
-  return actor.role === 'superadmin'
+  return actor.role === 'admin'
 }
 
 /** Can this actor approve/reject guns, or read daily logs, for users in `kshetra`? */
 export function canModerate(actor: Actor, kshetra: string): boolean {
-  if (isAppAdmin(actor)) return true
+  if (actor.role === 'admin') return true
   return actor.role === 'kshetra_admin' && actor.adminKshetras.includes(kshetra)
 }
 
 /** Kshetras this actor moderates; null means all. */
 export function moderatedKshetras(actor: Actor): string[] | null {
-  if (isAppAdmin(actor)) return null
+  if (actor.role === 'admin') return null
   if (actor.role === 'kshetra_admin') return actor.adminKshetras
   return []
 }
 
 export interface GunAccess {
   authorId: string
-  subjectIds: string[]
+  subjectId: string
   kshetra: string
   status: GunStatus
 }
 
 export function canViewGun(actor: Actor, gun: GunAccess): boolean {
   if (gun.status === 'approved') return true
-  if (actor.id === gun.authorId || gun.subjectIds.includes(actor.id)) return true
+  if (actor.id === gun.authorId || actor.id === gun.subjectId) return true
   return canModerate(actor, gun.kshetra)
 }
 
-/** Only a person a gun is about may hide/unhide it from public view. */
+/** Only the person a gun is about may hide/unhide it from public view. */
 export function canHideGun(actor: Actor, gun: GunAccess): boolean {
-  return gun.subjectIds.includes(actor.id) && (gun.status === 'approved' || gun.status === 'hidden')
+  return actor.id === gun.subjectId && (gun.status === 'approved' || gun.status === 'hidden')
 }
 
 // ---------- Daily Aahanik ----------

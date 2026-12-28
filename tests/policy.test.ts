@@ -26,22 +26,17 @@ describe('moderation', () => {
 })
 
 describe('gun visibility', () => {
-  const gun = { authorId: 'x', subjectIds: ['y'], kshetra: 'K2', status: 'pending' as const }
+  const gun = { authorId: 'x', subjectId: 'y', kshetra: 'K2', status: 'pending' as const }
   it('pending guns are visible only to author, subject and moderators', () => {
     expect(canViewGun(member, gun)).toBe(false)
     expect(canViewGun({ ...member, id: 'x' }, gun)).toBe(true)
     expect(canViewGun({ ...member, id: 'y' }, gun)).toBe(true)
     expect(canViewGun(k2Admin, gun)).toBe(true)
   })
-  it('only a subject can hide, and only approved/hidden guns', () => {
+  it('only the subject can hide, and only approved/hidden guns', () => {
     expect(canHideGun({ ...member, id: 'y' }, { ...gun, status: 'approved' })).toBe(true)
     expect(canHideGun({ ...member, id: 'x' }, { ...gun, status: 'approved' })).toBe(false)
     expect(canHideGun({ ...member, id: 'y' }, gun)).toBe(false)
-  })
-  it('works with more than one tagged person', () => {
-    const multi = { ...gun, subjectIds: ['y', 'z'] }
-    expect(canViewGun({ ...member, id: 'z' }, multi)).toBe(true)
-    expect(canHideGun({ ...member, id: 'z' }, { ...multi, status: 'approved' })).toBe(true)
   })
 })
 
