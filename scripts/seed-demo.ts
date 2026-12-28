@@ -66,7 +66,7 @@ async function deleteUserAndRelated(uid: string, username: string) {
   }
   const [asAuthor, asSubject] = await Promise.all([
     db().collection('guns').where('authorId', '==', uid).get(),
-    db().collection('guns').where('subjectId', '==', uid).get(),
+    db().collection('guns').where('subjectIds', 'array-contains', uid).get(),
   ])
   for (const gunDoc of [...asAuthor.docs, ...asSubject.docs]) {
     const praises = await gunDoc.ref.collection('praises').get()
@@ -198,7 +198,7 @@ async function add() {
     const gun: GunDoc = {
       id: gunRef.id,
       authorId: author.uid,
-      subjectId: subject.uid,
+      subjectIds: [subject.uid],
       body: pick(STORIES).replace('{s}', subject.displayName),
       kshetra: subject.kshetra,
       status: 'approved',

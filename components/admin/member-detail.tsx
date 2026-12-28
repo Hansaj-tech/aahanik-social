@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils'
 type Period = 'month' | 'lifetime'
 type GunTab = 'received' | 'written'
 
-const ROLE_LABEL: Record<Role, string> = { member: 'Member', kshetra_admin: 'Kshetra admin', admin: 'App admin' }
+const ROLE_LABEL: Record<Role, string> = { member: 'Member', kshetra_admin: 'Kshetra admin', admin: 'App admin', superadmin: 'Superadmin' }
 
 function Pill<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
   return (
@@ -228,7 +228,7 @@ export function MemberDetail({ member, viewerUsername }: { member: LogMember; vi
             <p className="truncate font-medium leading-tight">{member.displayName}</p>
             <p className="truncate text-caption text-muted-foreground">@{member.username}, {member.kshetra}</p>
             {member.role !== 'member' && (
-              <Badge size="sm" color={member.role === 'admin' ? 'brand' : 'gray'} className="mt-1">
+              <Badge size="sm" color={member.role === 'superadmin' ? 'warning' : member.role === 'admin' ? 'brand' : 'gray'} className="mt-1">
                 {ROLE_LABEL[member.role]}
               </Badge>
             )}

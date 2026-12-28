@@ -1,6 +1,6 @@
 import 'server-only'
 import { adminDb, adminAuth, COL, type UserDoc, type Role as DocRole } from '@/db'
-import { escapeLike, isAppAdmin, displayStreak, type Actor, type Role } from '@/lib/policy'
+import { escapeLike, isAppAdmin, isSuperAdmin, displayStreak, type Actor, type Role } from '@/lib/policy'
 import { monthKey, weekKey } from '@/lib/rajipo-period'
 import { utcDateKey } from '@/lib/policy'
 import { logAction } from '@/lib/dal/audit'
@@ -246,7 +246,16 @@ export async function setRole(
   const targetDoc = snap.docs[0]
   if (!targetDoc) return { ok: false, error: 'No user with that username' }
   const target = targetDoc.data() as UserDoc
-  if (target.uid === actor.id && role !== 'admin') return { ok: false, error: "You can't remove your own admin role" }
+  const targetIsAdminTier = target.role === 'admin' || target.role === 'superadmin'
+  const grantingAdminTier = role === 'admin' || role === 'superadmin'
+  // Only a superadmin can touch the admin tier at all — grant it, or change an
+  // existing admin's/superadmin's role in either direction.
+  if ((targetIsAdminTier || grantingAdminTier) && !isSuperAdmin(actor)) {
+    return { ok: false, error: 'Only a superadmin can manage app admins' }
+  }
+  if (target.uid === actor.id && targetIsAdminTier && !grantingAdminTier) {
+    return { ok: false, error: "You can't remove your own admin access" }
+  }
   const nextKshetras = role === 'kshetra_admin' ? adminKshetras : []
 
   await adminDb().runTransaction(async (tx) => {

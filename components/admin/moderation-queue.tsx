@@ -49,10 +49,12 @@ export function ModerationQueue({ initial, scope }: { initial: GunView[]; scope:
                   @{g.author.username}
                 </Link>
                 <span className="text-muted-foreground">about</span>
-                <Link href={`/u/${g.subject.username}`} className="flex items-center gap-1.5 font-medium hover:underline">
-                  <UserAvatar name={g.subject.displayName} src={g.subject.avatarUrl} className="h-6 w-6" />
-                  @{g.subject.username}
-                </Link>
+                {g.subjects.map((s) => (
+                  <Link key={s.username} href={`/u/${s.username}`} className="flex items-center gap-1.5 font-medium hover:underline">
+                    <UserAvatar name={s.displayName} src={s.avatarUrl} className="h-6 w-6" />
+                    @{s.username}
+                  </Link>
+                ))}
                 <Badge size="sm" color="brand">{g.kshetra}</Badge>
                 <span className="ml-auto text-caption text-muted-foreground">
                   {formatDistanceToNowStrict(new Date(g.createdAt), { addSuffix: true })}

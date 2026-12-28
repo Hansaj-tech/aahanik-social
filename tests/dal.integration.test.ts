@@ -108,7 +108,7 @@ afterAll(async () => {
   const uids = usersSnap.docs.map((d) => d.id)
   const [byAuthor, bySubject] = await Promise.all([
     Promise.all(uids.map((uid) => adminDb().collection(COL.guns).where('authorId', '==', uid).get())),
-    Promise.all(uids.map((uid) => adminDb().collection(COL.guns).where('subjectId', '==', uid).get())),
+    Promise.all(uids.map((uid) => adminDb().collection(COL.guns).where('subjectIds', 'array-contains', uid).get())),
   ])
   for (const gunDoc of [...byAuthor.flatMap((s) => s.docs), ...bySubject.flatMap((s) => s.docs)]) {
     const praises = await gunDoc.ref.collection(SUBCOL.praises).get()
@@ -121,15 +121,30 @@ const bobUsername = () => `${run}_bob`.slice(0, 20)
 
 describe('Gun lifecycle', () => {
   it('rejects a Gun about yourself', async () => {
-    await expect(createGun(A, { subjectUsername: `${run}_alice`.slice(0, 20), body: 'I am very humble indeed.' })).rejects.toThrow(/someone else/)
+    await expect(createGun(A, { subjectUsernames: [`${run}_alice`.slice(0, 20)], body: 'I am very humble indeed.' })).rejects.toThrow(/someone else/)
   })
 
   it('creates a pending Gun filed under the subject’s Kshetra', async () => {
-    const res = await createGun(A, { subjectUsername: bobUsername(), body: 'Bob stayed back after sabha to stack every chair.' })
+    const res = await createGun(A, { subjectUsernames: [bobUsername()], body: 'Bob stayed back after sabha to stack every chair.' })
     gunId = res.id
     const g = await getGun(A, gunId)
     expect(g?.status).toBe('pending')
     expect(g?.kshetra).toBe('K2')
+  })
+
+  it('tags more than one person, as long as they share a Kshetra', async () => {
+    const carolUsername = `${run}_carol`.slice(0, 20)
+    const k2admUsername = `${run}_k2adm`.slice(0, 20)
+    const res = await createGun(A, { subjectUsernames: [carolUsername, k2admUsername], body: 'They both helped organize the whole event together.' })
+    const g = await getGun(A, res.id)
+    expect(g?.subjects.map((s) => s.username).sort()).toEqual([carolUsername, k2admUsername].sort())
+  })
+
+  it('rejects tagging people from different Kshetras in one Gun', async () => {
+    const carolUsername = `${run}_carol`.slice(0, 20)
+    await expect(
+      createGun(A, { subjectUsernames: [bobUsername(), carolUsername], body: 'Mixed-Kshetra tagging should not be allowed here.' }),
+    ).rejects.toThrow(/same Kshetra/)
   })
 
   it('hides pending Guns from the feed and from strangers', async () => {
@@ -183,7 +198,7 @@ describe('Gun lifecycle', () => {
   })
 
   it('shows reject reasons only to the people involved', async () => {
-    const { id } = await createGun(B, { subjectUsername: `${run}_alice`.slice(0, 20), body: 'Alice always greets newcomers warmly.' })
+    const { id } = await createGun(B, { subjectUsernames: [`${run}_alice`.slice(0, 20)], body: 'Alice always greets newcomers warmly.' })
     await reviewGun(K1, id, false, 'Please add more detail')
     expect((await getGun(A, id))?.rejectReason).toBe('Please add more detail')
     expect(await getGun(K2, id)).toBeNull()

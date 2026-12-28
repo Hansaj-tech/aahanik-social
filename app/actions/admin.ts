@@ -47,7 +47,7 @@ export async function updateAnnouncementAction(input: z.input<typeof updateAnnou
 
 const roleSchema = z.object({
   username,
-  role: z.enum(['member', 'kshetra_admin', 'admin']),
+  role: z.enum(['member', 'kshetra_admin', 'admin', 'superadmin']),
   // One per real Kshetra, not an arbitrary cap — there are KSHETRAS.length of them.
   adminKshetras: z.array(kshetra).max(KSHETRAS.length),
 })
