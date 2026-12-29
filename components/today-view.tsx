@@ -18,6 +18,7 @@ import { WeekStrip, type WeekDay } from '@/components/home/week-strip'
 import { encouragement, nextTaskLabel } from '@/lib/encouragement'
 import { ACTIVITY_GROUPS, type ActivityGroup } from '@/lib/constants'
 import { tierIndex } from '@/lib/policy'
+import { swaminiVatoLink, vachnamrutLink } from '@/lib/vanchan-links'
 import type { TrackerState } from '@/lib/dal/tracker'
 import type { ReminderPref } from '@/lib/dal/push'
 import type { AppConfigData } from '@/db'
@@ -127,7 +128,12 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     return new Map<string, TaskData>(
       initial.activities.map((a) => {
         const reading = a.id === 'vachnamrut-vanchan' ? v.vachnamrut : a.id === 'swamini-vato-vanchan' ? v.swaminiVato : undefined
-        const readingLink = a.id === 'vachnamrut-vanchan' ? v.vachnamrutLink : a.id === 'swamini-vato-vanchan' ? v.swaminiVatoLink : undefined
+        const readingLink =
+          a.id === 'vachnamrut-vanchan'
+            ? (v.vachnamrutNo ? vachnamrutLink(v.vachnamrutNo) : undefined)
+            : a.id === 'swamini-vato-vanchan'
+              ? (v.vatoPrakaran && v.vatoBeg ? swaminiVatoLink(v.vatoPrakaran, v.vatoBeg, v.vatoIncrement ?? 5) : undefined)
+              : undefined
         return [a.id, { id: a.id, name: a.name, points: a.points, oneTime: a.oneTime, link: readingLink || a.link, reading: reading || undefined }]
       }),
     )

@@ -112,9 +112,13 @@ export interface AppConfigData {
   guruImages?: string[]
   vanchan?: {
     vachnamrut?: string
-    vachnamrutLink?: string
+    /** Vachnamrut number — the link is built from it (lib/vanchan-links.ts), never pasted. */
+    vachnamrutNo?: number | null
     swaminiVato?: string
-    swaminiVatoLink?: string
+    /** Swamini Vato by prakaran: chapter, starting no., and how many it reads from there. */
+    vatoPrakaran?: number | null
+    vatoBeg?: number | null
+    vatoIncrement?: number | null
   }
   achievementStages?: number[]
   perfectDayBonus?: number

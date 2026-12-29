@@ -7,6 +7,7 @@ import { Button } from '@/components/base/buttons/button'
 import { Input } from '@/components/base/input/input'
 import { TextArea } from '@/components/base/textarea/textarea'
 import { saveConfigAction } from '@/app/actions/admin'
+import { swaminiVatoLink, vachnamrutLink } from '@/lib/vanchan-links'
 import type { AppConfigData } from '@/db'
 
 export function ContentEditor({ config }: { config: AppConfigData }) {
@@ -19,9 +20,11 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
     motivationHours: String(config.motivationHours ?? 24),
     guruImages: (config.guruImages ?? []).join('\n'),
     vachnamrut: v.vachnamrut ?? '',
-    vachnamrutLink: v.vachnamrutLink ?? '',
+    vachnamrutNo: v.vachnamrutNo ? String(v.vachnamrutNo) : '',
     swaminiVato: v.swaminiVato ?? '',
-    swaminiVatoLink: v.swaminiVatoLink ?? '',
+    vatoPrakaran: v.vatoPrakaran ? String(v.vatoPrakaran) : '',
+    vatoBeg: v.vatoBeg ? String(v.vatoBeg) : '',
+    vatoIncrement: String(v.vatoIncrement ?? 5),
     achievementStages: (config.achievementStages ?? []).join(', '),
     perfectDayBonus: String(config.perfectDayBonus ?? 0),
   })
@@ -30,6 +33,16 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
     value: f[k],
     onChange: (v: string) => setF((x) => ({ ...x, [k]: v })),
   })
+
+  const vachno = Number(f.vachnamrutNo)
+  const vachnamrutPreview = f.vachnamrutNo && Number.isInteger(vachno) && vachno > 0 ? vachnamrutLink(vachno) : null
+  const prakaran = Number(f.vatoPrakaran)
+  const beg = Number(f.vatoBeg)
+  const increment = Number(f.vatoIncrement) || 5
+  const swaminiVatoPreview =
+    f.vatoPrakaran && f.vatoBeg && Number.isInteger(prakaran) && Number.isInteger(beg) && prakaran > 0 && beg > 0
+      ? swaminiVatoLink(prakaran, beg, increment)
+      : null
 
   const save = () =>
     start(async () => {
@@ -56,9 +69,24 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
       <fieldset className="flex flex-col gap-3 rounded-[20px] bg-background p-5 shadow-card">
         <legend className="mb-1 text-heading font-display">This week’s Vanchan</legend>
         <TextArea label="Vachnamrut reading" {...bind('vachnamrut')} rows={2} placeholder="e.g. Gadhada Pratham 1 to 5" />
-        <Input label="Vachnamrut link" {...bind('vachnamrutLink')} placeholder="https://" />
+        <div className="sm:w-40">
+          <Input label="Vachnamrut no." {...bind('vachnamrutNo')} type="number" placeholder="e.g. 72" />
+        </div>
+        {vachnamrutPreview && <p className="truncate text-caption text-muted-foreground">Link: {vachnamrutPreview}</p>}
+
         <TextArea label="Swamini Vato reading" {...bind('swaminiVato')} rows={2} />
-        <Input label="Swamini Vato link" {...bind('swaminiVatoLink')} placeholder="https://" />
+        <div className="flex flex-wrap gap-3">
+          <div className="w-28">
+            <Input label="Prakaran" {...bind('vatoPrakaran')} type="number" placeholder="e.g. 1" />
+          </div>
+          <div className="w-28">
+            <Input label="Start no." {...bind('vatoBeg')} type="number" placeholder="e.g. 61" />
+          </div>
+          <div className="w-28">
+            <Input label="Increment" {...bind('vatoIncrement')} type="number" />
+          </div>
+        </div>
+        {swaminiVatoPreview && <p className="truncate text-caption text-muted-foreground">Link: {swaminiVatoPreview}</p>}
       </fieldset>
 
       <fieldset className="flex flex-col gap-3 rounded-[20px] bg-background p-5 shadow-card">

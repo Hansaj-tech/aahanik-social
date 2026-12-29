@@ -136,15 +136,24 @@ const lines = (max: number, each: number) =>
     .transform((s) => s.split('\n').map((l) => l.trim()).filter(Boolean))
     .pipe(z.array(z.string().max(each)).max(50))
 
+/** A whole number typed into a form field, or left blank — never a link pasted by hand. */
+const optionalPositiveInt = z
+  .string()
+  .trim()
+  .refine((s) => s === '' || /^\d+$/.test(s), 'Enter a whole number')
+  .transform((s) => (s === '' ? null : Number(s)))
+
 const configSchema = z.object({
   dailyQuote: z.string().trim().max(500),
   motivations: lines(10000, 300),
   motivationHours: z.coerce.number().int().min(1).max(168),
   guruImages: lines(5000, 500).pipe(z.array(z.string().regex(/^(\/|https:\/\/)\S+$/, 'Image links must start with https:// or /'))),
   vachnamrut: z.string().trim().max(500),
-  vachnamrutLink: httpsUrl,
+  vachnamrutNo: optionalPositiveInt,
   swaminiVato: z.string().trim().max(500),
-  swaminiVatoLink: httpsUrl,
+  vatoPrakaran: optionalPositiveInt,
+  vatoBeg: optionalPositiveInt,
+  vatoIncrement: optionalPositiveInt,
   achievementStages: z
     .string()
     .transform((s) => s.split(/[,\s]+/).filter(Boolean).map(Number))
@@ -161,7 +170,14 @@ export async function saveConfigAction(input: z.input<typeof configSchema>): Pro
       motivations: c.motivations,
       motivationHours: c.motivationHours,
       guruImages: c.guruImages,
-      vanchan: { vachnamrut: c.vachnamrut, vachnamrutLink: c.vachnamrutLink, swaminiVato: c.swaminiVato, swaminiVatoLink: c.swaminiVatoLink },
+      vanchan: {
+        vachnamrut: c.vachnamrut,
+        vachnamrutNo: c.vachnamrutNo,
+        swaminiVato: c.swaminiVato,
+        vatoPrakaran: c.vatoPrakaran,
+        vatoBeg: c.vatoBeg,
+        vatoIncrement: c.vatoIncrement,
+      },
       achievementStages: [...new Set(c.achievementStages)].sort((a, b) => a - b),
       perfectDayBonus: c.perfectDayBonus,
     })
