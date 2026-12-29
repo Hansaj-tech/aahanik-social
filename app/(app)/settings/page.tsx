@@ -22,7 +22,7 @@ export default async function SettingsPage() {
         <section className="rounded-[20px] bg-background p-6 shadow-card">
           <PushToggle />
         </section>
-        <section className="rounded-[20px] bg-background p-6 shadow-card">
+        <section id="monthly-report" className="rounded-[20px] bg-background p-6 shadow-card scroll-mt-6">
           <h2 className="font-display text-heading">Monthly report</h2>
           <p className="mt-1 text-body text-muted-foreground">Your Rajipo, streaks, and bonus tasks as a PDF.</p>
           <div className="mt-4">

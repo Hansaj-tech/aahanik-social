@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
     let sent = 0
     for (const d of snap.docs) {
       const u = d.data() as UserDoc
-      const { sent: n } = await sendPush(u.uid, { title, body, url: '/settings' })
+      const { sent: n } = await sendPush(u.uid, { title, body, url: '/settings#monthly-report' })
       sent += n
     }
 
