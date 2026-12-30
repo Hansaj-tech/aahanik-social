@@ -4,7 +4,11 @@ import { put } from '@vercel/blob'
 import { UserError } from '@/lib/dal/result'
 import type { Actor } from '@/lib/policy'
 
-const MAX_BYTES = 8 * 1024 * 1024
+// Uploads go through a Server Action, which runs as a Vercel Function — those hard-cap the
+// request body at 4.5MB by default, regardless of what Next's own bodySizeLimit allows (see
+// next.config.js). Stay comfortably under that so a FUNCTION_PAYLOAD_TOO_LARGE at the platform
+// layer never looks like a bug on our side.
+const MAX_BYTES = 4 * 1024 * 1024
 const EXT_BY_TYPE: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -25,7 +29,7 @@ const EXT_BY_TYPE: Record<string, string> = {
 export async function uploadGunPhoto(actor: Actor, bytes: Buffer, contentType: string): Promise<string> {
   const ext = EXT_BY_TYPE[contentType]
   if (!ext) throw new UserError('Please attach a JPG, PNG, WEBP, or HEIC photo')
-  if (bytes.byteLength > MAX_BYTES) throw new UserError('Photo is too large (max 8MB)')
+  if (bytes.byteLength > MAX_BYTES) throw new UserError('Photo is too large (max 4MB)')
 
   const pathname = `guns/${actor.id}/${Date.now()}-${randomUUID().slice(0, 8)}.${ext}`
   const blob = await put(pathname, bytes, { access: 'private', contentType, addRandomSuffix: false })

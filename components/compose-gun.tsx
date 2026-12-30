@@ -176,7 +176,9 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
     setQuery('')
   }
 
-  const MAX_PHOTO_BYTES = 8 * 1024 * 1024
+  // Matches lib/dal/uploads.ts's own cap, itself set to stay under Vercel's 4.5MB hard limit
+  // on a Function's request body — this check just avoids the round trip for an oversized file.
+  const MAX_PHOTO_BYTES = 4 * 1024 * 1024
   const pickPhoto = async (file: File | undefined) => {
     if (!file) return
     if (!file.type.startsWith('image/')) {
@@ -187,7 +189,7 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
     // carry in one request — shrink it in the browser first so a real photo always goes through.
     const upload = await downscalePhoto(file)
     if (upload.size > MAX_PHOTO_BYTES) {
-      toast.error('Photo is too large (max 8MB)')
+      toast.error('Photo is too large (max 4MB)')
       return
     }
     if (photo) URL.revokeObjectURL(photo.previewUrl)
