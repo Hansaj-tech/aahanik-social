@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { formatDistanceToNowStrict } from 'date-fns'
 import { CommentIcon, Eye, EyeOff, Heart, StreakIcon, Share } from '@/components/icons'
 import { toast } from 'sonner'
+import { PhotoLightbox } from '@/components/photo-lightbox'
 import { PraiseHeart } from '@/components/praise-heart'
 import { TapLink } from '@/components/tap-link'
 import { UserAvatar } from '@/components/user-avatar'
@@ -28,6 +29,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
   const [tapBurst, setTapBurst] = useState(false)
   const [count, setCount] = useState(gun.praiseCount)
   const [status, setStatus] = useState(gun.status)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
   const [pending, startTransition] = useTransition()
   const isSubject = viewerUsername === gun.subject.username
   const when = gun.approvedAt ?? gun.createdAt
@@ -135,7 +137,18 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
           </p>
           {gun.photoPath && (
             // eslint-disable-next-line @next/next/no-img-element -- served from our own private-blob proxy, not worth an allowlist
-            <img src={`/api/gun-photo/${gun.id}`} alt="" className="mt-3 max-h-80 w-full rounded-2xl object-cover" loading="lazy" />
+            <img
+              src={`/api/gun-photo/${gun.id}`}
+              alt=""
+              onClick={(e) => {
+                // The photo opens the full view instead of following the card's link to the detail page.
+                e.preventDefault()
+                e.stopPropagation()
+                setLightboxOpen(true)
+              }}
+              className="mt-3 max-h-80 w-full rounded-2xl object-cover"
+              loading="lazy"
+            />
           )}
         </TapLink>
         {tapBurst && (
@@ -148,6 +161,7 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
           </span>
         )}
       </div>
+      {gun.photoPath && <PhotoLightbox src={`/api/gun-photo/${gun.id}`} isOpen={lightboxOpen} onOpenChange={setLightboxOpen} />}
 
       {STATUS_NOTE[status] && (
         <p className="mt-3 rounded-2xl bg-orange-50 px-3 py-2 text-body dark:bg-surface-elevated">
