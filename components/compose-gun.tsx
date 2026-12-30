@@ -12,9 +12,8 @@ import { GUN_MAX, GUN_MIN } from '@/lib/constants'
 import type { PublicUser } from '@/lib/dal/users'
 import { cn } from '@/lib/utils'
 
-// Hidden for now: photo storage has no working backend (Firebase Storage needs the paid
-// Blaze plan). Flip back on once a free storage backend (e.g. Vercel Blob) is wired up.
-const PHOTO_UPLOAD_ENABLED = false
+// Backed by a private Vercel Blob (lib/dal/uploads.ts) — never a public Firebase Storage URL.
+const PHOTO_UPLOAD_ENABLED = true
 
 const DOWNSCALE_MAX_DIM = 1600
 const DOWNSCALE_QUALITY = 0.82
@@ -51,7 +50,7 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
   const [searched, setSearched] = useState(false)
   const [kshetraMembers, setKshetraMembers] = useState<PublicUser[]>([])
   const [body, setBody] = useState('')
-  const [photo, setPhoto] = useState<{ previewUrl: string; url: string | null; uploading: boolean } | null>(null)
+  const [photo, setPhoto] = useState<{ previewUrl: string; path: string | null; uploading: boolean } | null>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
   const [sending, startSending] = useTransition()
@@ -193,11 +192,11 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
     }
     if (photo) URL.revokeObjectURL(photo.previewUrl)
     const previewUrl = URL.createObjectURL(upload)
-    setPhoto({ previewUrl, url: null, uploading: true })
+    setPhoto({ previewUrl, path: null, uploading: true })
     const fd = new FormData()
     fd.set('photo', upload)
     uploadGunPhotoAction(fd).then((res) => {
-      if (res.ok) setPhoto((p) => (p?.previewUrl === previewUrl ? { previewUrl, url: res.data.url, uploading: false } : p))
+      if (res.ok) setPhoto((p) => (p?.previewUrl === previewUrl ? { previewUrl, path: res.data.path, uploading: false } : p))
       else {
         toast.error(res.error)
         setPhoto((p) => (p?.previewUrl === previewUrl ? null : p))
@@ -211,13 +210,13 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
 
   const length = body.trim().length
   const tooShort = length > 0 && length < GUN_MIN
-  const photoReady = !photo || (!!photo.url && !photo.uploading)
+  const photoReady = !photo || (!!photo.path && !photo.uploading)
   const canSend = !!subject && length >= GUN_MIN && length <= GUN_MAX && !sending && photoReady
 
   const submit = () => {
     if (!subject) return
     startSending(async () => {
-      const res = await createGunAction({ subjectUsername: subject.username, body, photoUrl: photo?.url ?? null })
+      const res = await createGunAction({ subjectUsername: subject.username, body, photoPath: photo?.path ?? null })
       if (res.ok) {
         saveDraft('', null)
         removePhoto()

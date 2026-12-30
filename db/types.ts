@@ -143,7 +143,8 @@ export interface GunDoc {
   praiseCount: number
   commentCount?: number
   aiAssisted: boolean
-  photoUrl?: string | null
+  /** Pathname of a private Vercel Blob (lib/dal/uploads.ts) — never a usable URL on its own. */
+  photoPath?: string | null
   createdAt: string
   approvedAt: string | null
   reviewedBy: string | null

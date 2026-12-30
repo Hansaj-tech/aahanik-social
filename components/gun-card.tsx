@@ -133,9 +133,9 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
             <span aria-hidden className="mr-0.5 font-serif text-[1.4em] font-bold leading-[0] text-orange-200 dark:text-genda-soft">&ldquo;</span>
             {gun.body}
           </p>
-          {gun.photoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element -- Firebase Storage URL, not worth an allowlist
-            <img src={gun.photoUrl} alt="" className="mt-3 max-h-80 w-full rounded-2xl object-cover" loading="lazy" />
+          {gun.photoPath && (
+            // eslint-disable-next-line @next/next/no-img-element -- served from our own private-blob proxy, not worth an allowlist
+            <img src={`/api/gun-photo/${gun.id}`} alt="" className="mt-3 max-h-80 w-full rounded-2xl object-cover" loading="lazy" />
           )}
         </TapLink>
         {tapBurst && (

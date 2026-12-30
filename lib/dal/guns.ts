@@ -31,7 +31,7 @@ export interface GunPerson {
 export interface GunView {
   id: string
   body: string
-  photoUrl: string | null
+  photoPath: string | null
   kshetra: string
   status: GunStatus
   praiseCount: number
@@ -63,7 +63,7 @@ async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
   return docs.map((g, i) => ({
     id: g.id,
     body: g.body,
-    photoUrl: g.photoUrl ?? null,
+    photoPath: g.photoPath ?? null,
     kshetra: g.kshetra,
     status: g.status,
     praiseCount: g.praiseCount,
@@ -81,8 +81,14 @@ async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
 
 export async function createGun(
   actor: Actor,
-  input: { subjectUsername: string; body: string; photoUrl?: string | null; aiAssisted?: boolean },
+  input: { subjectUsername: string; body: string; photoPath?: string | null; aiAssisted?: boolean },
 ): Promise<{ id: string }> {
+  // The path came from the client — never trust it points at this actor's own upload
+  // without checking. Without this, anyone could attach someone else's already-uploaded
+  // private photo (if they ever saw its path) to a ગુણ of their own, and it would render
+  // for every viewer that ગુણ is visible to.
+  if (input.photoPath && !input.photoPath.startsWith(`guns/${actor.id}/`)) throw new GunError('Invalid photo')
+
   const targetSnap = await adminDb().collection(COL.users).where('usernameLower', '==', input.subjectUsername.toLowerCase()).limit(1).get()
   const target = targetSnap.docs[0]?.data() as UserDoc | undefined
   if (!target) throw new GunError('Could not find that person')
@@ -98,7 +104,7 @@ export async function createGun(
     authorId: actor.id,
     subjectId: target.uid,
     body: input.body,
-    photoUrl: input.photoUrl ?? null,
+    photoPath: input.photoPath ?? null,
     kshetra: target.kshetra,
     status: 'pending',
     praiseCount: 0,

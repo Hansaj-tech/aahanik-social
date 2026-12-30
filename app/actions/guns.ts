@@ -15,7 +15,9 @@ async function assertHuman() {
   if (verification.isBot) throw new UserError('Request blocked')
 }
 
-const createSchema = z.object({ subjectUsername: username, body: gunBody, photoUrl: z.string().url().nullable().optional() })
+// A private Vercel Blob pathname (e.g. "guns/{uid}/169...-ab12cd.jpg"), never a URL —
+// lib/dal/guns.ts's createGun still checks it's actually this actor's own upload.
+const createSchema = z.object({ subjectUsername: username, body: gunBody, photoPath: z.string().min(1).max(300).nullable().optional() })
 
 export async function createGunAction(input: z.input<typeof createSchema>): Promise<Result<{ id: string }>> {
   return run(async () => {
@@ -28,15 +30,15 @@ export async function createGunAction(input: z.input<typeof createSchema>): Prom
   })
 }
 
-export async function uploadGunPhotoAction(formData: FormData): Promise<Result<{ url: string }>> {
+export async function uploadGunPhotoAction(formData: FormData): Promise<Result<{ path: string }>> {
   return run(async () => {
     await assertHuman()
     const me = await requireUser()
     const file = formData.get('photo')
     if (!(file instanceof File)) throw new UserError('No photo received')
     const bytes = Buffer.from(await file.arrayBuffer())
-    const url = await uploadGunPhoto(toActor(me), bytes, file.type)
-    return { url }
+    const path = await uploadGunPhoto(toActor(me), bytes, file.type)
+    return { path }
   })
 }
 
