@@ -41,7 +41,7 @@ async function downscalePhoto(file: File): Promise<File> {
   }
 }
 
-export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser | null; draftKey: string }) {
+export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: PublicUser | null; draftKey: string; hashtags: string[] }) {
   const router = useRouter()
   const listId = useId()
   const [subject, setSubject] = useState<PublicUser | null>(preselected)
@@ -50,6 +50,7 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
   const [searched, setSearched] = useState(false)
   const [kshetraMembers, setKshetraMembers] = useState<PublicUser[]>([])
   const [body, setBody] = useState('')
+  const [hashtag, setHashtag] = useState<string | null>(null)
   const [photo, setPhoto] = useState<{ previewUrl: string; path: string | null; uploading: boolean } | null>(null)
   const galleryRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
@@ -218,10 +219,11 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
   const submit = () => {
     if (!subject) return
     startSending(async () => {
-      const res = await createGunAction({ subjectUsername: subject.username, body, photoPath: photo?.path ?? null })
+      const res = await createGunAction({ subjectUsername: subject.username, body, photoPath: photo?.path ?? null, hashtag })
       if (res.ok) {
         saveDraft('', null)
         removePhoto()
+        setHashtag(null)
         toast.success('Sent for approval', { description: `It will appear on ${subject.displayName}’s profile once your Kshetra admin approves it.` })
         router.replace(`/gun/${res.data.id}`)
       } else toast.error(res.error)
@@ -417,6 +419,27 @@ export function ComposeGun({ preselected, draftKey }: { preselected: PublicUser 
               </div>
             )}
           </>
+        )}
+
+        {hashtags.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {hashtags.map((h) => (
+              <button
+                key={h}
+                type="button"
+                onClick={() => setHashtag((cur) => (cur === h ? null : h))}
+                aria-pressed={hashtag === h}
+                className={cn(
+                  'rounded-full px-3 py-1.5 text-caption font-medium transition-colors',
+                  hashtag === h
+                    ? 'bg-orange-500 text-white dark:bg-genda'
+                    : 'bg-orange-50 text-orange-600 hover:bg-orange-100 dark:bg-surface-elevated dark:text-muted-foreground',
+                )}
+              >
+                #{h}
+              </button>
+            ))}
+          </div>
         )}
       </section>
 

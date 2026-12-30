@@ -2,6 +2,7 @@ import 'server-only'
 import { FieldValue } from 'firebase-admin/firestore'
 import { del } from '@vercel/blob'
 import { adminDb, COL, SUBCOL, type GunCommentDoc, type GunDoc, type UserDoc } from '@/db'
+import { getConfig } from '@/lib/dal/config'
 import {
   canEditGun,
   canHideGun,
@@ -42,6 +43,7 @@ export interface GunView {
   createdAt: string
   approvedAt: string | null
   editedAt: string | null
+  hashtag: string | null
   rejectReason: string | null
   author: GunPerson
   subject: GunPerson
@@ -75,6 +77,7 @@ async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
     createdAt: g.createdAt,
     approvedAt: g.approvedAt,
     editedAt: g.editedAt ?? null,
+    hashtag: g.hashtag ?? null,
     rejectReason: actor.id === g.authorId || actor.id === g.subjectId || canModerate(actor, g.kshetra) ? g.rejectReason : null,
     author: toPerson(userById.get(g.authorId)),
     subject: toPerson(userById.get(g.subjectId)),
@@ -85,13 +88,21 @@ async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
 
 export async function createGun(
   actor: Actor,
-  input: { subjectUsername: string; body: string; photoPath?: string | null; aiAssisted?: boolean },
+  input: { subjectUsername: string; body: string; photoPath?: string | null; hashtag?: string | null; aiAssisted?: boolean },
 ): Promise<{ id: string }> {
   // The path came from the client — never trust it points at this actor's own upload
   // without checking. Without this, anyone could attach someone else's already-uploaded
   // private photo (if they ever saw its path) to a ગુણ of their own, and it would render
   // for every viewer that ગુણ is visible to.
   if (input.photoPath && !input.photoPath.startsWith(`guns/${actor.id}/`)) throw new GunError('Invalid photo')
+
+  // Only one of the admin's current presets — never a freeform tag typed around validation.
+  let hashtag: string | null = null
+  if (input.hashtag) {
+    const config = await getConfig()
+    if (!(config.gunHashtags ?? []).includes(input.hashtag)) throw new GunError('Pick one of the available hashtags')
+    hashtag = input.hashtag
+  }
 
   const targetSnap = await adminDb().collection(COL.users).where('usernameLower', '==', input.subjectUsername.toLowerCase()).limit(1).get()
   const target = targetSnap.docs[0]?.data() as UserDoc | undefined
@@ -109,6 +120,7 @@ export async function createGun(
     subjectId: target.uid,
     body: input.body,
     photoPath: input.photoPath ?? null,
+    hashtag,
     kshetra: target.kshetra,
     status: 'pending',
     praiseCount: 0,
@@ -139,11 +151,21 @@ const HOT_CANDIDATE_POOL = 300
 
 export async function getFeed(
   actor: Actor,
-  opts: { sort: FeedSort; range: FeedRange; kshetra: string | null; page: number },
+  opts: { sort: FeedSort; range: FeedRange; kshetra: string | null; hashtag?: string | null; page: number },
 ): Promise<{ items: GunView[]; hasMore: boolean }> {
   const page = Math.max(0, Math.min(opts.page, 50))
   let q = adminDb().collection(COL.guns).where('status', '==', 'approved') as FirebaseFirestore.Query
   if (opts.kshetra) q = q.where('kshetra', '==', opts.kshetra)
+
+  // A hashtag has no composite index of its own — same workaround as 'hot'/'top' below:
+  // pull a bounded, already-indexed pool (status[+kshetra]+approvedAt) and filter/paginate in
+  // JS, newest first, regardless of opts.sort. Fine at this app's scale.
+  if (opts.hashtag) {
+    const snap = await q.orderBy('approvedAt', 'desc').limit(HOT_CANDIDATE_POOL).get()
+    const docs = snap.docs.map((d) => d.data() as GunDoc).filter((g) => g.hashtag === opts.hashtag)
+    const windowed = docs.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE + 1)
+    return { items: await hydrate(actor, windowed.slice(0, PAGE_SIZE)), hasMore: windowed.length > PAGE_SIZE }
+  }
 
   if (opts.sort === 'hot') {
     const snap = await q.orderBy('approvedAt', 'desc').limit(HOT_CANDIDATE_POOL).get()

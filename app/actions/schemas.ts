@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { FEED_RANGES, FEED_SORTS, GUN_COMMENT_MAX, GUN_MAX, GUN_MIN, KSHETRAS, USERNAME_RE } from '@/lib/constants'
+import { FEED_RANGES, FEED_SORTS, GUN_COMMENT_MAX, GUN_MAX, GUN_MIN, HASHTAG_RE, KSHETRAS, USERNAME_RE } from '@/lib/constants'
 
 export const username = z
   .string()
@@ -23,9 +23,11 @@ export const gunCommentBody = z
   .trim()
   .min(1, 'Write something')
   .max(GUN_COMMENT_MAX, `Keep it under ${GUN_COMMENT_MAX} characters`)
+export const hashtag = z.string().trim().toLowerCase().regex(HASHTAG_RE)
 export const feedQuery = z.object({
   sort: z.enum(FEED_SORTS).catch('hot'),
   range: z.enum(FEED_RANGES).catch('week'),
   kshetra: kshetra.nullable().catch(null),
+  hashtag: hashtag.nullable().catch(null),
   page: z.coerce.number().int().min(0).max(50).catch(0),
 })

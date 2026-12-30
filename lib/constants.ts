@@ -64,6 +64,8 @@ export const USERNAME_RE = /^[a-z0-9_]{3,20}$/
 export const GUN_MIN = 10
 export const GUN_MAX = 1000
 export const GUN_COMMENT_MAX = 500
+/** Lowercase, no leading '#', letters/numbers/underscore only — enforced on both the admin's preset list and the feed filter. */
+export const HASHTAG_RE = /^[a-z0-9_]{1,30}$/
 
 export const FEED_SORTS = ['hot', 'new', 'top'] as const
 export type FeedSort = (typeof FEED_SORTS)[number]

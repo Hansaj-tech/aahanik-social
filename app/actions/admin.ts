@@ -5,10 +5,10 @@ import { z } from 'zod'
 import { requireUser, toActor } from '@/lib/dal/session'
 import { createAnnouncement, deleteAnnouncement, updateAnnouncement } from '@/lib/dal/announcements'
 import { setRole } from '@/lib/dal/users'
-import { createActivity, moveActivity, saveConfig, updateActivity, updateBonusCategories } from '@/lib/dal/config'
+import { createActivity, moveActivity, saveConfig, updateActivity, updateBonusCategories, updateGunHashtags } from '@/lib/dal/config'
 import { getMemberBreakdown, getMemberLogs, getKshetraReport, type LogMember, type ActivityStat, type DailyLogDay, type KshetraReportRow } from '@/lib/dal/admin-logs'
 import { getMemberGuns, type GunView } from '@/lib/dal/guns'
-import { ACTIVITY_GROUPS, KSHETRAS } from '@/lib/constants'
+import { ACTIVITY_GROUPS, HASHTAG_RE, KSHETRAS } from '@/lib/constants'
 import { run, UserError, type Result } from '@/lib/dal/result'
 import { kshetra, username, docId } from './schemas'
 
@@ -124,6 +124,23 @@ export async function updateBonusCategoriesAction(categories: string[]): Promise
     const me = await requireUser()
     const data = categoriesSchema.parse(categories)
     await updateBonusCategories(toActor(me), [...new Set(data)])
+    revalidatePath('/', 'layout')
+    return undefined
+  })
+}
+
+// One per line, '#' optional, lowercased, deduped — same box the compose UI's preset chips come from.
+const hashtagListSchema = z
+  .string()
+  .max(2000)
+  .transform((s) => [...new Set(s.split('\n').map((l) => l.trim().replace(/^#/, '').toLowerCase()).filter(Boolean))])
+  .pipe(z.array(z.string().regex(HASHTAG_RE, 'Letters, numbers and underscores only')).max(50))
+
+export async function updateGunHashtagsAction(hashtags: string): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    const data = hashtagListSchema.parse(hashtags)
+    await updateGunHashtags(toActor(me), data)
     revalidatePath('/', 'layout')
     return undefined
   })

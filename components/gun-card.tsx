@@ -199,6 +199,15 @@ export function GunCard({
         )}
       </p>
 
+      {gun.hashtag && (
+        <TapLink
+          href={`/feed?tag=${gun.hashtag}`}
+          className="mt-1.5 inline-block rounded-full bg-orange-50 px-2.5 py-1 text-caption font-medium text-orange-600 dark:bg-surface-elevated dark:text-genda"
+        >
+          #{gun.hashtag}
+        </TapLink>
+      )}
+
       {editing ? (
         <div className="mt-2">
           <TextArea aria-label="Edit your ગુણ" value={editDraft} onChange={setEditDraft} rows={3} maxLength={GUN_MAX} autoFocus />

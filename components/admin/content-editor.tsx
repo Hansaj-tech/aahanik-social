@@ -6,13 +6,15 @@ import { toast } from 'sonner'
 import { Button } from '@/components/base/buttons/button'
 import { Input } from '@/components/base/input/input'
 import { TextArea } from '@/components/base/textarea/textarea'
-import { saveConfigAction } from '@/app/actions/admin'
+import { saveConfigAction, updateGunHashtagsAction } from '@/app/actions/admin'
 import { swaminiVatoLink, vachnamrutLink } from '@/lib/vanchan-links'
 import type { AppConfigData } from '@/db'
 
 export function ContentEditor({ config }: { config: AppConfigData }) {
   const router = useRouter()
   const [pending, start] = useTransition()
+  const [hashtagsPending, startHashtags] = useTransition()
+  const [hashtagsText, setHashtagsText] = useState((config.gunHashtags ?? []).map((h) => `#${h}`).join('\n'))
   const v = config.vanchan ?? {}
   const [f, setF] = useState({
     dailyQuote: config.dailyQuote ?? '',
@@ -53,14 +55,24 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
       } else toast.error(res.error)
     })
 
+  const saveHashtags = () =>
+    startHashtags(async () => {
+      const res = await updateGunHashtagsAction(hashtagsText)
+      if (res.ok) {
+        toast.success('Hashtags updated')
+        router.refresh()
+      } else toast.error(res.error)
+    })
+
   return (
-    <form
-      className="flex flex-col gap-5"
-      onSubmit={(e) => {
-        e.preventDefault()
-        save()
-      }}
-    >
+    <div className="flex flex-col gap-5">
+      <form
+        className="flex flex-col gap-5"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save()
+        }}
+      >
       <div>
         <h2 className="text-heading font-display">Home screen content</h2>
         <p className="mt-1 text-muted-foreground">What everyone sees above and beside their tasks.</p>
@@ -110,8 +122,28 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
         <p className="text-caption text-muted-foreground">Extra Rajipo awarded once a day, on top of each task's own points, when every active main task is ticked.</p>
       </fieldset>
 
-      <Button type="submit" isDisabled={pending} className="h-11 self-start rounded-full px-6">
-        {pending ? 'Saving…' : 'Save home screen'}</Button>
-    </form>
+        <Button type="submit" isDisabled={pending} className="h-11 self-start rounded-full px-6">
+          {pending ? 'Saving…' : 'Save home screen'}</Button>
+      </form>
+
+      <div className="flex flex-col gap-3 rounded-[20px] bg-background p-5 shadow-card">
+        <div>
+          <h2 className="text-heading font-display">ગુણ hashtags</h2>
+          <p className="mt-1 text-muted-foreground">
+            Preset tags someone can attach to a ગુણ when writing it — not a freeform tag, just these. Leave it empty to turn the option off.
+          </p>
+        </div>
+        <TextArea
+          label="One per line (the # is optional)"
+          value={hashtagsText}
+          onChange={setHashtagsText}
+          rows={4}
+          placeholder={'#kindness\n#seva'}
+        />
+        <Button isDisabled={hashtagsPending} onPress={saveHashtags} className="h-11 self-start rounded-full px-6">
+          {hashtagsPending ? 'Saving…' : 'Save hashtags'}
+        </Button>
+      </div>
+    </div>
   )
 }

@@ -124,6 +124,9 @@ export interface AppConfigData {
   perfectDayBonus?: number
   /** Named groupings for bonus tasks (e.g. "Seva"), managed from Admin → Tasks. */
   bonusCategories?: string[]
+  /** Preset hashtags an author can attach to a ગુણ (lib/dal/guns.ts's createGun only accepts
+   * one of these, never a freeform tag), managed from Admin → Content. */
+  gunHashtags?: string[]
 }
 
 export interface AppConfigDoc {
@@ -151,6 +154,8 @@ export interface GunDoc {
   rejectReason: string | null
   /** Set once the author edits the body after posting — shown as a small "edited" mark, same as WhatsApp. */
   editedAt?: string | null
+  /** One of config/app's gunHashtags presets, or null — never a freeform string from the client. */
+  hashtag?: string | null
 }
 
 /** guns/{id}/praises/{uid} — doc existence = already praised */

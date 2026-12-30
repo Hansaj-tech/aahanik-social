@@ -8,7 +8,7 @@ import { addComment, createGun, deleteComment, deleteGun, editGun, getComments, 
 import { searchUsers, listKshetraMembers, type PublicUser } from '@/lib/dal/users'
 import { uploadGunPhoto } from '@/lib/dal/uploads'
 import { run, UserError, type Result } from '@/lib/dal/result'
-import { feedQuery, gunBody, gunCommentBody, username, docId } from './schemas'
+import { feedQuery, gunBody, gunCommentBody, hashtag, username, docId } from './schemas'
 
 async function assertHuman() {
   const verification = await checkBotId()
@@ -17,7 +17,13 @@ async function assertHuman() {
 
 // A private Vercel Blob pathname (e.g. "guns/{uid}/169...-ab12cd.jpg"), never a URL —
 // lib/dal/guns.ts's createGun still checks it's actually this actor's own upload.
-const createSchema = z.object({ subjectUsername: username, body: gunBody, photoPath: z.string().min(1).max(300).nullable().optional() })
+const createSchema = z.object({
+  subjectUsername: username,
+  body: gunBody,
+  photoPath: z.string().min(1).max(300).nullable().optional(),
+  // One of config/app's gunHashtags presets — createGun rejects anything else.
+  hashtag: hashtag.nullable().optional(),
+})
 
 export async function createGunAction(input: z.input<typeof createSchema>): Promise<Result<{ id: string }>> {
   return run(async () => {
