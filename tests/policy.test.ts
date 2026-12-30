@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   activeDateFor,
+  canEditGun,
   canHideGun,
   canModerate,
   canViewGun,
@@ -37,6 +38,11 @@ describe('gun visibility', () => {
     expect(canHideGun({ ...member, id: 'y' }, { ...gun, status: 'approved' })).toBe(true)
     expect(canHideGun({ ...member, id: 'x' }, { ...gun, status: 'approved' })).toBe(false)
     expect(canHideGun({ ...member, id: 'y' }, gun)).toBe(false)
+  })
+  it('only the author can edit or delete, regardless of status', () => {
+    expect(canEditGun({ ...member, id: 'x' }, gun)).toBe(true)
+    expect(canEditGun({ ...member, id: 'y' }, gun)).toBe(false)
+    expect(canEditGun({ ...member, id: 'x' }, { ...gun, status: 'approved' })).toBe(true)
   })
 })
 

@@ -19,7 +19,7 @@ export default async function GunPage({ params }: { params: Promise<{ id: string
     <>
       <BackLink fallback="/feed" />
       <div className="px-4 pb-4">
-        <GunCard gun={gun} viewerUsername={me.username} />
+        <GunCard gun={gun} viewerUsername={me.username} isDetailPage />
         {gun.status === 'approved' && <GunComments gunId={gun.id} initial={comments} canComment canDelete={canModerate(actor, gun.kshetra)} />}
       </div>
     </>

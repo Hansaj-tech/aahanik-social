@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { checkBotId } from 'botid/server'
 import { requireUser, toActor } from '@/lib/dal/session'
-import { addComment, createGun, deleteComment, getComments, getFeed, reviewGun, setHidden, togglePraise, type GunComment, type GunView } from '@/lib/dal/guns'
+import { addComment, createGun, deleteComment, deleteGun, editGun, getComments, getFeed, reviewGun, setHidden, togglePraise, type GunComment, type GunView } from '@/lib/dal/guns'
 import { searchUsers, listKshetraMembers, type PublicUser } from '@/lib/dal/users'
 import { uploadGunPhoto } from '@/lib/dal/uploads'
 import { run, UserError, type Result } from '@/lib/dal/result'
@@ -79,6 +79,32 @@ export async function hideGunAction(id: string, hidden: boolean): Promise<Result
     await setHidden(toActor(me), docId.parse(id), z.boolean().parse(hidden))
     revalidatePath(`/u/${me.username}`)
     revalidatePath(`/gun/${id}`)
+    return undefined
+  })
+}
+
+const editSchema = z.object({ id: docId, body: gunBody })
+
+export async function editGunAction(input: z.input<typeof editSchema>): Promise<Result> {
+  return run(async () => {
+    await assertHuman()
+    const me = await requireUser()
+    const { id, body } = editSchema.parse(input)
+    await editGun(toActor(me), id, body)
+    revalidatePath('/feed')
+    revalidatePath(`/gun/${id}`)
+    revalidatePath(`/u/${me.username}`)
+    return undefined
+  })
+}
+
+export async function deleteGunAction(id: string): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    const gunId = docId.parse(id)
+    await deleteGun(toActor(me), gunId)
+    revalidatePath('/feed')
+    revalidatePath(`/u/${me.username}`)
     return undefined
   })
 }

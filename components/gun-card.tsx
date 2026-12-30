@@ -1,14 +1,20 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { CommentIcon, Eye, EyeOff, Heart, StreakIcon, Share } from '@/components/icons'
+import { CommentIcon, Eye, EyeOff, Heart, Pencil, StreakIcon, Share, Trash } from '@/components/icons'
 import { toast } from 'sonner'
+import { Button } from '@/components/base/buttons/button'
+import { Dropdown } from '@/components/base/dropdown/dropdown'
+import { TextArea } from '@/components/base/textarea/textarea'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { PhotoLightbox } from '@/components/photo-lightbox'
 import { PraiseHeart } from '@/components/praise-heart'
 import { TapLink } from '@/components/tap-link'
 import { UserAvatar } from '@/components/user-avatar'
-import { hideGunAction, praiseAction } from '@/app/actions/guns'
+import { deleteGunAction, editGunAction, hideGunAction, praiseAction } from '@/app/actions/guns'
+import { GUN_MAX, GUN_MIN } from '@/lib/constants'
 import { shareImage } from '@/lib/share-image'
 import type { GunView } from '@/lib/dal/guns'
 import { cn } from '@/lib/utils'
@@ -20,7 +26,17 @@ const STATUS_NOTE: Record<GunView['status'], string | null> = {
   hidden: 'Hidden from your profile and the feed. Only you and the writer can see it.',
 }
 
-export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername: string }) {
+export function GunCard({
+  gun,
+  viewerUsername,
+  isDetailPage,
+}: {
+  gun: GunView
+  viewerUsername: string
+  /** On its own page (not a list), there's nothing left to show once deleted — go back to the feed instead of leaving a blank card. */
+  isDetailPage?: boolean
+}) {
+  const router = useRouter()
   const [praised, setPraised] = useState(gun.praisedByMe)
   // Plays only for the tap that praises, never on load.
   const [burst, setBurst] = useState(false)
@@ -30,8 +46,15 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
   const [count, setCount] = useState(gun.praiseCount)
   const [status, setStatus] = useState(gun.status)
   const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [body, setBody] = useState(gun.body)
+  const [editedAt, setEditedAt] = useState(gun.editedAt)
+  const [editing, setEditing] = useState(false)
+  const [editDraft, setEditDraft] = useState(gun.body)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deleted, setDeleted] = useState(false)
   const [pending, startTransition] = useTransition()
   const isSubject = viewerUsername === gun.subject.username
+  const isAuthor = viewerUsername === gun.author.username
   const when = gun.approvedAt ?? gun.createdAt
 
   const onPraise = () => {
@@ -84,7 +107,36 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
     }
   }
 
+  const onSaveEdit = () => {
+    const trimmed = editDraft.trim()
+    if (trimmed.length < GUN_MIN || trimmed.length > GUN_MAX) {
+      toast.error(`A ગુણ should be ${GUN_MIN}-${GUN_MAX} characters`)
+      return
+    }
+    startTransition(async () => {
+      const res = await editGunAction({ id: gun.id, body: trimmed })
+      if (res.ok) {
+        setBody(trimmed)
+        setEditedAt(new Date().toISOString())
+        setEditing(false)
+      } else toast.error(res.error)
+    })
+  }
+
+  const onDelete = () => {
+    startTransition(async () => {
+      const res = await deleteGunAction(gun.id)
+      if (res.ok) {
+        setConfirmingDelete(false)
+        if (isDetailPage) router.push('/feed')
+        else setDeleted(true)
+      } else toast.error(res.error)
+    })
+  }
+
   const press = 'transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.96]'
+
+  if (deleted) return null
 
   return (
     <article className="rounded-3xl border border-orange-100 bg-white px-4 pb-3 pt-4 shadow-card dark:border-hairline dark:bg-background">
@@ -108,8 +160,28 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
           {/* The age can tick over between the server's render and the browser's; that is not an error. */}
           <p suppressHydrationWarning className="text-caption text-orange-400 dark:text-muted-foreground">
             <span className="font-mono">{gun.kshetra}</span> · {formatDistanceToNowStrict(new Date(when), { addSuffix: true })}
+            {editedAt && ' · edited'}
           </p>
         </div>
+        {isAuthor && !editing && (
+          <Dropdown.Root>
+            <Dropdown.DotsButton aria-label="Post options" className="-mr-1.5 h-9 w-9 shrink-0 self-start" />
+            <Dropdown.Popover placement="bottom end" className="w-40">
+              <Dropdown.Menu
+                aria-label="Post options"
+                onAction={(key) => {
+                  if (key === 'edit') {
+                    setEditDraft(body)
+                    setEditing(true)
+                  } else if (key === 'delete') setConfirmingDelete(true)
+                }}
+              >
+                <Dropdown.Item id="edit" label="Edit" icon={Pencil} />
+                <Dropdown.Item id="delete" label="Delete" icon={Trash} />
+              </Dropdown.Menu>
+            </Dropdown.Popover>
+          </Dropdown.Root>
+        )}
       </header>
 
       {/* Who this is about — a single restrained mention line, not a boxed banner.
@@ -127,41 +199,66 @@ export function GunCard({ gun, viewerUsername }: { gun: GunView; viewerUsername:
         )}
       </p>
 
-      {/* Double-tap the text to praise, same as a photo app — the explicit button
-          below still works too, for anyone who didn't know that gesture. */}
-      <div onDoubleClick={status === 'approved' ? onDoubleTapPraise : undefined} className="relative mt-2">
-        <TapLink href={`/gun/${gun.id}`} className="block">
-          <p className="whitespace-pre-wrap break-words text-body leading-[1.6] text-ink">
-            <span aria-hidden className="mr-0.5 font-serif text-[1.4em] font-bold leading-[0] text-orange-200 dark:text-genda-soft">&ldquo;</span>
-            {gun.body}
-          </p>
-          {gun.photoPath && (
-            // eslint-disable-next-line @next/next/no-img-element -- served from our own private-blob proxy, not worth an allowlist
-            <img
-              src={`/api/gun-photo/${gun.id}`}
-              alt=""
-              onClick={(e) => {
-                // The photo opens the full view instead of following the card's link to the detail page.
-                e.preventDefault()
-                e.stopPropagation()
-                setLightboxOpen(true)
-              }}
-              className="mt-3 max-h-80 w-full rounded-2xl object-cover"
-              loading="lazy"
-            />
-          )}
-        </TapLink>
-        {tapBurst && (
-          <span
-            aria-hidden
-            onAnimationEnd={() => setTapBurst(false)}
-            className="heart-burst pointer-events-none absolute left-1/2 top-1/2 text-rose-600"
-          >
-            <Heart weight="fill" className="h-16 w-16 drop-shadow-lg" />
-          </span>
-        )}
-      </div>
-      {gun.photoPath && <PhotoLightbox src={`/api/gun-photo/${gun.id}`} isOpen={lightboxOpen} onOpenChange={setLightboxOpen} />}
+      {editing ? (
+        <div className="mt-2">
+          <TextArea aria-label="Edit your ગુણ" value={editDraft} onChange={setEditDraft} rows={3} maxLength={GUN_MAX} autoFocus />
+          <div className="mt-2 flex justify-end gap-2">
+            <Button size="sm" color="secondary" onPress={() => setEditing(false)} isDisabled={pending}>
+              Cancel
+            </Button>
+            <Button size="sm" color="primary" onPress={onSaveEdit} isDisabled={pending}>
+              {pending ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Double-tap the text to praise, same as a photo app — the explicit button
+              below still works too, for anyone who didn't know that gesture. */}
+          <div onDoubleClick={status === 'approved' ? onDoubleTapPraise : undefined} className="relative mt-2">
+            <TapLink href={`/gun/${gun.id}`} className="block">
+              <p className="whitespace-pre-wrap break-words text-body leading-[1.6] text-ink">
+                <span aria-hidden className="mr-0.5 font-serif text-[1.4em] font-bold leading-[0] text-orange-200 dark:text-genda-soft">&ldquo;</span>
+                {body}
+              </p>
+              {gun.photoPath && (
+                // eslint-disable-next-line @next/next/no-img-element -- served from our own private-blob proxy, not worth an allowlist
+                <img
+                  src={`/api/gun-photo/${gun.id}`}
+                  alt=""
+                  onClick={(e) => {
+                    // The photo opens the full view instead of following the card's link to the detail page.
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setLightboxOpen(true)
+                  }}
+                  className="mt-3 max-h-80 w-full rounded-2xl object-cover"
+                  loading="lazy"
+                />
+              )}
+            </TapLink>
+            {tapBurst && (
+              <span
+                aria-hidden
+                onAnimationEnd={() => setTapBurst(false)}
+                className="heart-burst pointer-events-none absolute left-1/2 top-1/2 text-rose-600"
+              >
+                <Heart weight="fill" className="h-16 w-16 drop-shadow-lg" />
+              </span>
+            )}
+          </div>
+          {gun.photoPath && <PhotoLightbox src={`/api/gun-photo/${gun.id}`} isOpen={lightboxOpen} onOpenChange={setLightboxOpen} />}
+        </>
+      )}
+      <ConfirmDialog
+        isOpen={confirmingDelete}
+        title="Delete this ગુણ?"
+        body="This removes it for everyone — it can't be undone."
+        confirmLabel={pending ? 'Deleting…' : 'Delete'}
+        pending={pending}
+        onConfirm={onDelete}
+        onCancel={() => setConfirmingDelete(false)}
+      />
 
       {STATUS_NOTE[status] && (
         <p className="mt-3 rounded-2xl bg-orange-50 px-3 py-2 text-body dark:bg-surface-elevated">

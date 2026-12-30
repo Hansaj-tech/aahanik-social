@@ -149,6 +149,8 @@ export interface GunDoc {
   approvedAt: string | null
   reviewedBy: string | null
   rejectReason: string | null
+  /** Set once the author edits the body after posting — shown as a small "edited" mark, same as WhatsApp. */
+  editedAt?: string | null
 }
 
 /** guns/{id}/praises/{uid} — doc existence = already praised */

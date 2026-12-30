@@ -48,6 +48,11 @@ export function canHideGun(actor: Actor, gun: GunAccess): boolean {
   return actor.id === gun.subjectId && (gun.status === 'approved' || gun.status === 'hidden')
 }
 
+/** Only the ગુણ's own author may edit its text or delete it outright — same as any other post. */
+export function canEditGun(actor: Actor, gun: GunAccess): boolean {
+  return actor.id === gun.authorId
+}
+
 // ---------- Daily Aahanik ----------
 
 export function addDays(dateKey: string, delta: number): string {

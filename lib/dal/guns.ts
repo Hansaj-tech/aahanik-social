@@ -1,7 +1,9 @@
 import 'server-only'
 import { FieldValue } from 'firebase-admin/firestore'
+import { del } from '@vercel/blob'
 import { adminDb, COL, SUBCOL, type GunCommentDoc, type GunDoc, type UserDoc } from '@/db'
 import {
+  canEditGun,
   canHideGun,
   canModerate,
   canViewGun,
@@ -39,6 +41,7 @@ export interface GunView {
   praisedByMe: boolean
   createdAt: string
   approvedAt: string | null
+  editedAt: string | null
   rejectReason: string | null
   author: GunPerson
   subject: GunPerson
@@ -71,6 +74,7 @@ async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
     praisedByMe: praiseSnaps[i].exists,
     createdAt: g.createdAt,
     approvedAt: g.approvedAt,
+    editedAt: g.editedAt ?? null,
     rejectReason: actor.id === g.authorId || actor.id === g.subjectId || canModerate(actor, g.kshetra) ? g.rejectReason : null,
     author: toPerson(userById.get(g.authorId)),
     subject: toPerson(userById.get(g.subjectId)),
@@ -220,6 +224,34 @@ export async function setHidden(actor: Actor, id: string, hidden: boolean): Prom
     if (!g || !canHideGun(actor, g)) throw new GunError('Not authorized')
     tx.update(ref, { status: hidden ? 'hidden' : 'approved' })
   })
+}
+
+// ---------- Edit / Delete ----------
+
+/** The author can edit their own ગુણ's text at any time — same as any other post. This does
+ * not send it back for re-review (status is untouched): it stays visible the whole time,
+ * with editedAt marking that it changed, same as a WhatsApp "edited" tag. */
+export async function editGun(actor: Actor, id: string, body: string): Promise<void> {
+  const ref = adminDb().collection(COL.guns).doc(id)
+  const snap = await ref.get()
+  const g = snap.data() as GunDoc | undefined
+  if (!g || !canEditGun(actor, g)) throw new GunError('Not authorized')
+  await ref.update({ body, editedAt: new Date().toISOString() })
+}
+
+/** The author can delete their own ગુણ outright: the doc, its praises/comments
+ * subcollections, and its attached photo blob (if any). */
+export async function deleteGun(actor: Actor, id: string): Promise<void> {
+  const ref = adminDb().collection(COL.guns).doc(id)
+  const snap = await ref.get()
+  const g = snap.data() as GunDoc | undefined
+  if (!g || !canEditGun(actor, g)) throw new GunError('Not authorized')
+  if (g.photoPath) {
+    await del(g.photoPath).catch(() => {
+      /* blob already gone, or the delete call itself failed — not worth blocking the gun's own deletion over */
+    })
+  }
+  await adminDb().recursiveDelete(ref)
 }
 
 // ---------- Praise ----------
