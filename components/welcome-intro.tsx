@@ -11,33 +11,37 @@ type Step =
   | { kind: 'info'; icon: typeof AahanikTab; title: string; body: string }
   | { kind: 'theme' }
 
-const STEPS: Step[] = [
-  {
-    kind: 'info',
-    icon: AahanikTab,
-    title: 'Your daily Aahanik',
-    body: 'Tick off your daily sadhana — Pooja, Mala, Vanchan and more — each day from the Home tab.',
-  },
-  {
-    kind: 'info',
-    icon: StreakIcon,
-    title: 'Rajipo & your streak',
-    body: 'Every task earns Rajipo. Your streak counts the days in a row you complete every one of them — a gold seal marks a 100% day.',
-  },
-  {
-    kind: 'info',
-    icon: Heart,
-    title: 'Share a ગુણ',
-    body: 'Noticed a friend doing seva quietly, or staying patient when it was hard? Write it down as a ગુણ — it goes to your Kshetra admin for a quick approval, then shows up on their profile and the Feed.',
-  },
-  {
-    kind: 'info',
-    icon: LeaderboardTab,
-    title: 'Your Kshetra',
-    body: 'You belong to a Kshetra community. See how everyone is doing together on the Leaderboard tab.',
-  },
-  { kind: 'theme' },
-]
+function buildSteps(hasHashtags: boolean): Step[] {
+  return [
+    {
+      kind: 'info',
+      icon: AahanikTab,
+      title: 'Your daily Aahanik',
+      body: 'Tick off your daily sadhana — Pooja, Mala, Vanchan and more — each day from the Home tab.',
+    },
+    {
+      kind: 'info',
+      icon: StreakIcon,
+      title: 'Rajipo & your streak',
+      body: 'Every task earns Rajipo. Your streak counts the days in a row you complete every one of them — a gold seal marks a 100% day.',
+    },
+    {
+      kind: 'info',
+      icon: Heart,
+      title: 'Share a ગુણ',
+      body:
+        'Noticed a friend doing seva quietly, or staying patient when it was hard? Write it down as a ગુણ — it goes to your Kshetra admin for a quick approval, then shows up on their profile and the Feed.' +
+        (hasHashtags ? ' Tag it with a hashtag so others can find it in the Feed.' : ''),
+    },
+    {
+      kind: 'info',
+      icon: LeaderboardTab,
+      title: 'Your Kshetra',
+      body: 'You belong to a Kshetra community. See how everyone is doing together on the Leaderboard tab.',
+    },
+    { kind: 'theme' },
+  ]
+}
 
 const THEME_OPTIONS: { id: ThemePref; label: string; swatch: string }[] = [
   { id: 'light', label: 'Light', swatch: '#F8F5F0' },
@@ -74,9 +78,10 @@ function ThemeStep() {
 }
 
 /** A short, one-time carousel shown right after onboarding, before the first Home view. */
-export function WelcomeIntro() {
+export function WelcomeIntro({ hasHashtags = false }: { hasHashtags?: boolean }) {
   const router = useRouter()
   const [i, setI] = useState(0)
+  const [STEPS] = useState(() => buildSteps(hasHashtags))
   const step = STEPS[i]
   const last = i === STEPS.length - 1
 
