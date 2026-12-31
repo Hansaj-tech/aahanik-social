@@ -56,6 +56,7 @@ const ICONS = {
   AuditIcon: 'history',
   QuoteIcon: 'format_quote',
   BellIcon: 'notifications',
+  CakeIcon: 'cake',
   StarIcon: 'star-fill',
   CameraIcon: 'photo_camera',
   GalleryIcon: 'photo_library',
@@ -128,6 +129,20 @@ for (const [name, { outline, fill }] of Object.entries(all)) {
     lines.push(`export const ${name} = makeIcon("${esc(outline)}")`)
   }
 }
+
+// Hand-drawn, not from Material Symbols — this generator only emits makeIcon() calls above,
+// so anything outside that pattern has to be re-appended here or a regeneration silently
+// deletes it (already happened once).
+lines.push(``)
+lines.push(`/** Not from Material Symbols like the rest of this file (a 24-unit box, not the 960 one) —`)
+lines.push(` * simple enough to hand-draw, and a comment bubble isn't in the generated set yet. */`)
+lines.push(`export function CommentIcon({ className }: { className?: string }) {`)
+lines.push(`  return (`)
+lines.push(`    <svg viewBox="0 0 24 24" fill="none" className={className} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">`)
+lines.push(`      <path d="M4 5h16v11H9l-5 4V5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />`)
+lines.push(`    </svg>`)
+lines.push(`  )`)
+lines.push(`}`)
 
 writeFileSync(path.join(root, 'components/icons.tsx'), lines.join('\n') + '\n')
 console.log(`Wrote components/icons.tsx with ${Object.keys(all).length} icons.`)

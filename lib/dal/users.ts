@@ -125,7 +125,7 @@ const KSHETRA_CHANGE_COOLDOWN_DAYS = 30
 
 export async function updateProfile(
   actor: Actor,
-  input: { displayName: string; bio: string | null; kshetra: string; username: string },
+  input: { displayName: string; bio: string | null; kshetra: string; username: string; birthDate: string },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const usernameLower = input.username.toLowerCase()
   const userRef = adminDb().collection(COL.users).doc(actor.id)
@@ -158,6 +158,8 @@ export async function updateProfile(
       kshetra: input.kshetra,
       username: input.username,
       usernameLower,
+      birthDate: input.birthDate,
+      birthMonthDay: input.birthDate.slice(5),
       ...(changingKshetra ? { kshetraChangedAt: new Date().toISOString() } : {}),
     })
     return { ok: true as const }
@@ -251,17 +253,35 @@ export async function listKshetraMembers(actor: Actor): Promise<PublicUser[]> {
     .sort((a, b) => a.displayName.localeCompare(b.displayName))
 }
 
-/** Members of the actor's own Kshetra whose birthday is today, for the Feed's birthday list.
- * Reuses the kshetra equality query (same index as listKshetraMembers) and filters in JS —
- * a Kshetra is small, so no new composite index is needed for the birthMonthDay check. */
-export async function getBirthdaysToday(actor: Actor): Promise<PublicUser[]> {
+/** Whose birthday is today, for the Feed's birthday list and its own page. 'kshetra' (default)
+ * reuses the kshetra equality query (same index as listKshetraMembers) and filters in JS — a
+ * Kshetra is small, so no new composite index is needed for the birthMonthDay check. 'everyone'
+ * queries birthMonthDay directly instead (plain single-field equality, already indexed), since
+ * there's no kshetra bound to pull the whole collection into JS against. */
+export async function getBirthdaysToday(actor: Actor, scope: 'kshetra' | 'everyone' = 'kshetra'): Promise<PublicUser[]> {
   const monthDay = new Date().toISOString().slice(5, 10)
+  if (scope === 'everyone') {
+    const snap = await adminDb().collection(COL.users).where('birthMonthDay', '==', monthDay).get()
+    return snap.docs
+      .map((d) => d.data() as UserDoc)
+      .map(toPublic)
+      .sort((a, b) => a.displayName.localeCompare(b.displayName))
+  }
   const snap = await adminDb().collection(COL.users).where('kshetra', '==', actor.kshetra).get()
   return snap.docs
     .map((d) => d.data() as UserDoc)
     .filter((u) => u.birthMonthDay === monthDay)
     .map(toPublic)
     .sort((a, b) => a.displayName.localeCompare(b.displayName))
+}
+
+/** Saves a birthday for an already-onboarded member who joined before this field existed —
+ * same storage as onboarding's own birthDate, just a later entry point. */
+export async function setBirthDate(actor: Actor, birthDate: string): Promise<void> {
+  await adminDb()
+    .collection(COL.users)
+    .doc(actor.id)
+    .update({ birthDate, birthMonthDay: birthDate.slice(5) })
 }
 
 /**

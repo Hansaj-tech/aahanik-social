@@ -10,7 +10,7 @@ import type { Kshetra } from '@/lib/constants'
 import type { GunView } from '@/lib/dal/guns'
 import { FilterMenu } from '@/components/filter-menu'
 import { Dropdown } from '@/components/base/dropdown/dropdown'
-import { BellIcon } from '@/components/icons'
+import { BellIcon, CakeIcon } from '@/components/icons'
 
 interface FeedProps {
   /** null = everyone; otherwise only posts about people in this Kshetra. */
@@ -87,9 +87,9 @@ export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMo
           <Link
             href="/birthdays"
             aria-label="Birthdays today"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg hover:bg-orange-50 dark:hover:bg-muted"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-orange-900 hover:bg-orange-50 dark:text-ink dark:hover:bg-muted"
           >
-            🎂
+            <CakeIcon className="h-5 w-5" />
           </Link>
           <Link
             href="/notifications"

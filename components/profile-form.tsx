@@ -12,7 +12,7 @@ import { updateProfileAction } from '@/app/actions/profile'
 import { KSHETRAS, type Kshetra } from '@/lib/constants'
 
 interface Props {
-  initial: { username: string; displayName: string; bio: string | null; kshetra: string }
+  initial: { username: string; displayName: string; bio: string | null; kshetra: string; birthDate: string | null }
 }
 
 export function ProfileForm({ initial }: Props) {
@@ -21,11 +21,12 @@ export function ProfileForm({ initial }: Props) {
   const [displayName, setDisplayName] = useState(initial.displayName)
   const [bio, setBio] = useState(initial.bio ?? '')
   const [kshetra, setKshetra] = useState(initial.kshetra)
+  const [birthDate, setBirthDate] = useState(initial.birthDate ?? '')
   const [saving, startSave] = useTransition()
 
   const save = () =>
     startSave(async () => {
-      const res = await updateProfileAction({ username, displayName, bio, kshetra: kshetra as Kshetra })
+      const res = await updateProfileAction({ username, displayName, bio, kshetra: kshetra as Kshetra, birthDate })
       if (res.ok) {
         toast.success('Changes saved')
         router.replace(`/u/${res.data.username}`)
@@ -43,6 +44,14 @@ export function ProfileForm({ initial }: Props) {
         <Input label="Username" id="username" icon={AtSign} value={username} onChange={(v) => setUsername(v.toLowerCase())} maxLength={20} />
         <Input label="Name" id="name" value={displayName} onChange={(v) => setDisplayName(v)} maxLength={60} />
         <TextArea label="Bio" id="bio" value={bio} onChange={(v) => setBio(v)} maxLength={280} rows={3} placeholder="A line about you" />
+        <Input
+          label="Birthday"
+          id="birthDate"
+          type="date"
+          value={birthDate}
+          onChange={setBirthDate}
+          hint="Your Kshetra will see it on the day, so they can wish you."
+        />
         <Select
           label="Kshetra"
           selectedKey={kshetra}
@@ -51,7 +60,7 @@ export function ProfileForm({ initial }: Props) {
         >
           {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
         </Select>
-        <Button type="submit" isDisabled={saving} className="h-11 self-start rounded-full px-6">
+        <Button type="submit" isDisabled={saving || !birthDate} className="h-11 self-start rounded-full px-6">
           {saving ? 'Saving…' : 'Save changes'}</Button>
     </form>
   )
