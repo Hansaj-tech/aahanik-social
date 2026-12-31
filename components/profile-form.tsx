@@ -9,6 +9,7 @@ import { Button } from '@/components/base/buttons/button'
 import { AtSign } from '@/components/icons'
 import { Select } from '@/components/base/select/select'
 import { updateProfileAction } from '@/app/actions/profile'
+import { callAction } from '@/lib/call-action'
 import { KSHETRAS, type Kshetra } from '@/lib/constants'
 
 interface Props {
@@ -26,7 +27,7 @@ export function ProfileForm({ initial }: Props) {
 
   const save = () =>
     startSave(async () => {
-      const res = await updateProfileAction({ username, displayName, bio, kshetra: kshetra as Kshetra, birthDate })
+      const res = await callAction(updateProfileAction({ username, displayName, bio, kshetra: kshetra as Kshetra, birthDate }))
       if (res.ok) {
         toast.success('Changes saved')
         router.replace(`/u/${res.data.username}`)

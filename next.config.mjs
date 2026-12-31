@@ -4,7 +4,8 @@ const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  // microphone: writing a ગુણ by speaking (components/compose-gun.tsx).
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
 ]
 
 const nextConfig = {
@@ -24,7 +25,21 @@ const nextConfig = {
     serverActions: { bodySizeLimit: '4.3mb' },
   },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }]
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // Firebase's sign-in helper is loaded in a frame by our own pages (see rewrites below).
+      { source: '/__/auth/:path*', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }] },
+    ]
+  },
+  // Serves Firebase's sign-in pages from our own address. On firebaseapp.com they are a different
+  // site, and phones can drop what they stored there: "missing initial state". Takes effect once
+  // NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN is this app's own domain.
+  async rewrites() {
+    const helper = `https://${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ?? 'aahanik-social'}.firebaseapp.com`
+    return [
+      { source: '/__/auth/:path*', destination: `${helper}/__/auth/:path*` },
+      { source: '/__/firebase/:path*', destination: `${helper}/__/firebase/:path*` },
+    ]
   },
 }
 

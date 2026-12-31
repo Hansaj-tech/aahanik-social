@@ -8,6 +8,7 @@ import { InputBase, TextField } from '@/components/base/input/input'
 import { Button } from '@/components/base/buttons/button'
 import { UserAvatar } from '@/components/user-avatar'
 import { createGunAction, listKshetraMembersAction, searchUsersAction, uploadGunPhotoAction } from '@/app/actions/guns'
+import { callAction } from '@/lib/call-action'
 import { GUN_MAX, GUN_MIN, GUN_OTHER_PERSON_NAME_MAX, GUN_OTHER_PERSON_TYPES } from '@/lib/constants'
 import type { PublicUser } from '@/lib/dal/users'
 import { cn } from '@/lib/utils'
@@ -68,7 +69,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
       return
     }
     const t = setTimeout(async () => {
-      const res = await searchUsersAction(query)
+      const res = await callAction(searchUsersAction(query))
       if (res.ok) setResults(res.data)
       setSearched(true)
     }, 250)
@@ -78,7 +79,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
   // A quick pick-list of your own Kshetra's karyakars, alongside search.
   useEffect(() => {
     if (subject || other) return
-    listKshetraMembersAction().then((res) => {
+    callAction(listKshetraMembersAction()).then((res) => {
       if (res.ok) setKshetraMembers(res.data)
     })
   }, [subject, other])
@@ -112,7 +113,9 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
   const [listening, setListening] = useState(false)
   const recognitionRef = useRef<SpeechRecognition | null>(null)
   const dictatedBase = useRef('')
-  const SpeechRecognitionCtor = typeof window !== 'undefined' ? (window.SpeechRecognition ?? window.webkitSpeechRecognition) : undefined
+  // Looked up after mount: the server can't know, and a different first render is an error.
+  const [canDictate, setCanDictate] = useState(false)
+  useEffect(() => setCanDictate(!!(window.SpeechRecognition ?? window.webkitSpeechRecognition)), [])
 
   useEffect(() => () => recognitionRef.current?.stop(), [])
 
@@ -121,6 +124,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
       recognitionRef.current?.stop()
       return
     }
+    const SpeechRecognitionCtor = window.SpeechRecognition ?? window.webkitSpeechRecognition
     if (!SpeechRecognitionCtor) {
       toast.error('Voice input isn’t supported in this browser')
       return
@@ -217,7 +221,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
     setPhoto({ previewUrl, path: null, uploading: true })
     const fd = new FormData()
     fd.set('photo', upload)
-    uploadGunPhotoAction(fd).then((res) => {
+    callAction(uploadGunPhotoAction(fd)).then((res) => {
       if (res.ok) setPhoto((p) => (p?.previewUrl === previewUrl ? { previewUrl, path: res.data.path, uploading: false } : p))
       else {
         toast.error(res.error)
@@ -239,10 +243,12 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
   const submit = () => {
     if (!subject && !other) return
     startSending(async () => {
-      const res = await createGunAction(
-        other
-          ? { otherSubject: { type: other.type, name: other.name.trim() }, body, photoPath: photo?.path ?? null, hashtag }
-          : { subjectUsername: subject!.username, body, photoPath: photo?.path ?? null, hashtag },
+      const res = await callAction(
+        createGunAction(
+          other
+            ? { otherSubject: { type: other.type, name: other.name.trim() }, body, photoPath: photo?.path ?? null, hashtag }
+            : { subjectUsername: subject!.username, body, photoPath: photo?.path ?? null, hashtag },
+        ),
       )
       if (res.ok) {
         saveDraft('', null, null)
@@ -430,7 +436,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
               listening && 'text-muted-foreground',
             )}
           />
-          {SpeechRecognitionCtor && (
+          {canDictate && (
             <button
               type="button"
               onClick={toggleListening}
@@ -446,7 +452,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
           )}
         </div>
         <p className="max-w-[56ch] text-body text-muted-foreground">
-          A good ગુણ says what they did, when it happened, and what it taught you.
+          A good ગુણ says what they did, when it happened, and what it taught you. A Kshetra admin reviews it before it’s shown.
         </p>
 
         {PHOTO_UPLOAD_ENABLED && (
@@ -527,12 +533,13 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
 
       {/* position: sticky only pins once there's scrollable content below it to stick against —
           on a short, mostly-empty form there isn't any, so it rendered in normal flow instead of
-          anchored to the screen's bottom. fixed (matching the nav pill's own positioning) keeps
-          it pinned regardless of how much content is above it; the outer container's own
+          anchored to the screen's bottom. fixed keeps it pinned regardless of how much content is
+          above it, on the bottom edge: app-shell.tsx leaves the tab bar out on this page, since
+          the two together covered the text box on a phone; the outer container's own
           pb-[100px] reserves the room for it instead of a separate spacer div. */}
       <section
-        className="fixed inset-x-0 z-20 mx-auto flex max-w-lg items-center gap-3 border-t border-orange-100 bg-white px-4 py-3 dark:border-hairline dark:bg-surface"
-        style={{ bottom: keyboard > 80 ? keyboard : 'calc(64px + env(safe-area-inset-bottom))' }}
+        className="fixed inset-x-0 z-20 mx-auto flex max-w-lg items-center gap-3 border-t border-orange-100 bg-white px-4 pt-3 dark:border-hairline dark:bg-surface"
+        style={keyboard > 80 ? { bottom: keyboard, paddingBottom: 12 } : { bottom: 0, paddingBottom: 'calc(12px + env(safe-area-inset-bottom))' }}
       >
         <p className={cn('flex-1 text-body', hasSubject && tooShort ? 'text-orange-600 dark:text-genda' : 'text-muted-foreground')}>
           {!hasSubject
@@ -541,7 +548,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
               ? `Write at least ${GUN_MIN} characters`
               : photo?.uploading
                 ? 'Uploading photo…'
-                : `${length} / ${GUN_MAX}. A Kshetra admin reviews it before it’s shown.`}
+                : `${length} / ${GUN_MAX}`}
         </p>
         <Button onPress={submit} isDisabled={!canSend} className="h-11 shrink-0 rounded-full px-5 text-body font-medium">
           {sending ? 'Sending…' : 'Send for approval'}</Button>

@@ -10,6 +10,10 @@ const PUBLIC_PATHS = ['/sign-in']
 
 export default function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
+  // Firebase's own sign-in pages (next.config.mjs rewrites): needed before anyone is signed in,
+  // and our Content-Security-Policy would block their scripts.
+  if (pathname.startsWith('/__/')) return NextResponse.next()
+
   const isDev = process.env.NODE_ENV === 'development'
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
   const cspHeader = `

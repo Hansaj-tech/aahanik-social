@@ -1,9 +1,21 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useCallback, useEffect, useState, useTransition } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { signInWithPopup } from 'firebase/auth'
+import { getRedirectResult, signInWithPopup, signInWithRedirect, type UserCredential } from 'firebase/auth'
 import { auth, googleProvider } from '@/lib/firebase'
+
+/** True when Firebase's sign-in pages are served from this very site. Only then can the whole page go
+ * to Google and back, which needs no second tab. Elsewhere (previews, localhost) a pop-up is used. */
+const servedFromHere = () => auth.config.authDomain === window.location.host
+
+const MESSAGE: Record<string, string> = {
+  'auth/popup-blocked': 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.',
+  'auth/popup-closed-by-user': 'The sign-in window was closed before it finished. Please try again.',
+  'auth/cancelled-popup-request': 'The sign-in window was closed before it finished. Please try again.',
+  'auth/network-request-failed': 'No connection. Check your internet and try again.',
+}
+const messageFor = (e: unknown) => MESSAGE[(e as { code?: string })?.code ?? ''] ?? 'Sign-in failed. Please try again.'
 
 export function GoogleSignInButton() {
   const router = useRouter()
@@ -11,22 +23,46 @@ export function GoogleSignInButton() {
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
+  const finish = useCallback(
+    async (cred: UserCredential) => {
+      const idToken = await cred.user.getIdToken()
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      })
+      if (!res.ok) throw new Error('Sign-in failed')
+      const next = searchParams.get('redirect_url') ?? '/'
+      // Only ever a path on this site.
+      router.push(/^\/(?![/\\])/.test(next) ? next : '/')
+      router.refresh()
+    },
+    [router, searchParams],
+  )
+
+  // Back from Google after a full-page sign-in.
+  useEffect(() => {
+    if (!servedFromHere()) return
+    startTransition(async () => {
+      try {
+        const cred = await getRedirectResult(auth)
+        if (cred) await finish(cred)
+      } catch (e) {
+        console.error(e)
+        setError(messageFor(e))
+      }
+    })
+  }, [finish])
+
   function handleClick() {
     setError(null)
     startTransition(async () => {
       try {
-        const cred = await signInWithPopup(auth, googleProvider)
-        const idToken = await cred.user.getIdToken()
-        const res = await fetch('/api/auth/session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken }),
-        })
-        if (!res.ok) throw new Error('Sign-in failed')
-        router.push(searchParams.get('redirect_url') || '/')
-        router.refresh()
-      } catch {
-        setError('Sign-in failed. Please try again.')
+        if (servedFromHere()) await signInWithRedirect(auth, googleProvider)
+        else await finish(await signInWithPopup(auth, googleProvider))
+      } catch (e) {
+        console.error(e)
+        setError(messageFor(e))
       }
     })
   }
