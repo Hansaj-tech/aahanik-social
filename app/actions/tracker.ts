@@ -3,15 +3,17 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireUser, toActor } from '@/lib/dal/session'
-import { acknowledgeBadgeCelebration, acknowledgeLogsNotice, applyTicks, setTimezone, type TickChange, type TickResult } from '@/lib/dal/tracker'
+import { acknowledgeBadgeCelebration, acknowledgeLogsNotice, applyTicks, setTimezone, type TickResult } from '@/lib/dal/tracker'
+import type { TickChange } from '@/lib/ticks'
+import { dateKey } from './schemas'
 import { run, type Result } from '@/lib/dal/result'
 import { isValidTimeZone } from '@/lib/policy'
 
 const activityId = z.string().regex(/^[a-z0-9-]{2,40}$/)
 
-const changes = z.array(z.object({ id: activityId, done: z.boolean(), day: z.enum(['today', 'previous']) })).min(1).max(100)
+const changes = z.array(z.object({ id: activityId, done: z.boolean(), date: dateKey })).min(1).max(100)
 
-/** Saves a group of ticks and unticks together. The server decides which date each one counts for. */
+/** Saves a group of ticks and unticks together. */
 export async function saveTicksAction(input: TickChange[]): Promise<Result<TickResult>> {
   return run(async () => {
     const me = await requireUser()

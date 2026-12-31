@@ -2,13 +2,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { adminDb, COL, SUBCOL, type ActivityDoc, type UserDoc } from '@/db'
 import { forgetSettings } from '@/lib/dal/config'
-import { applyTicks, getTracker, setActivity, type TickChange } from '@/lib/dal/tracker'
+import { applyTicks, getTracker, setActivity } from '@/lib/dal/tracker'
 import { activeDateFor, addDays, type Actor } from '@/lib/policy'
 import { monthKey, weekKey } from '@/lib/rajipo-period'
 import { DEFAULT_PERFECT_DAY_BONUS as BONUS } from '@/lib/constants'
 
 const TZ = 'Asia/Kolkata'
 const today = activeDateFor(TZ)
+const yesterday = addDays(today, -1)
 const run = `s${Date.now().toString(36)}`
 const MAIN = ['m1', 'm2', 'm3'].map((x) => `${run}-${x}`)
 const EXTRA = `${run}-extra`
@@ -25,7 +26,7 @@ async function person(name: string, extra: Partial<UserDoc> = {}): Promise<Actor
   } satisfies UserDoc)
   return { id, role: 'member', kshetra: 'K1', adminKshetras: [] }
 }
-const on = (ids: string[], done = true, day: TickChange['day'] = 'today') => ids.map((id) => ({ id, done, day }))
+const on = (ids: string[], done = true, date = today) => ids.map((id) => ({ id, done, date }))
 const read = async (a: Actor) => (await user(a.id).get()).data() as UserDoc
 const view = async (a: Actor) => {
   const { hour: _, ...t } = await getTracker(a, TZ)
@@ -52,8 +53,8 @@ describe('saving ticks', () => {
   it('saves a group at once, and saving it again changes nothing', async () => {
     const a = await person('group')
     const res = await applyTicks(a, on([...MAIN, EXTRA]), TZ)
-    expect(res).toMatchObject({ rajipo: 40 + BONUS, streak: 1, rejected: [], days: { today: { points: 40 + BONUS } } })
-    expect(res.days.today!.done.sort()).toEqual([...MAIN, EXTRA].sort())
+    expect(res).toMatchObject({ rajipo: 40 + BONUS, streak: 1, rejected: [], days: { [today]: { points: 40 + BONUS } } })
+    expect(res.days[today].done.sort()).toEqual([...MAIN, EXTRA].sort())
     expect((await applyTicks(a, on([...MAIN, EXTRA]), TZ)).rajipo).toBe(40 + BONUS)
     expect(await read(a)).toMatchObject({ rajipo: 40 + BONUS, monthlyRajipo: 40 + BONUS, daysLoggedCount: 1, perfectDaysCount: 1, streak: 1, longestStreak: 1, lastSubmittedDate: today })
   })
@@ -61,7 +62,7 @@ describe('saving ticks', () => {
   it('takes the bonus back when a 100% day is broken', async () => {
     const a = await person('broken')
     await applyTicks(a, on(MAIN), TZ)
-    expect(await applyTicks(a, on([MAIN[0]], false), TZ)).toMatchObject({ rajipo: 20, streak: 0, days: { today: { points: 20 } } })
+    expect(await applyTicks(a, on([MAIN[0]], false), TZ)).toMatchObject({ rajipo: 20, streak: 0, days: { [today]: { points: 20 } } })
     expect(await read(a)).toMatchObject({ rajipo: 20, perfectDaysCount: 0, streak: 0, longestStreak: 1, lastSubmittedDate: null })
   })
 
@@ -87,9 +88,16 @@ describe('saving ticks', () => {
 
   it('saves the rest when one task is no longer available', async () => {
     const a = await person('partly')
-    const res = await applyTicks(a, [...on([MAIN[0], 'no-such-task']), ...on([ONCE], true, 'previous')], TZ)
+    const res = await applyTicks(a, [...on([MAIN[0], 'no-such-task']), ...on([ONCE], true, yesterday)], TZ)
     expect(res.rejected.map((r) => r.id)).toEqual(['no-such-task', ONCE])
     expect(res.rajipo).toBe(10)
+  })
+
+  it('counts a late save for the day it was made, and refuses anything older', async () => {
+    const a = await person('late')
+    const res = await applyTicks(a, [...on([MAIN[0]], true, yesterday), ...on([MAIN[1]], true, addDays(today, -2)), ...on([MAIN[2]], true, addDays(today, 1))], TZ)
+    expect(res.rejected.map((r) => r.id)).toEqual([MAIN[1], MAIN[2]])
+    expect(await getTracker(a, TZ)).toMatchObject({ done: [], rajipo: 0 + 10, previous: { done: [MAIN[0]], points: 10 } })
   })
 
   it('allows a one-time task once, and gives the points back if it is unticked', async () => {
@@ -135,8 +143,8 @@ describe('the summary', () => {
 
   it('matches a fresh reading of the full history after many changes', async () => {
     const a = await longTime('match')
-    await applyTicks(a, [...on(MAIN), ...on([MAIN[1]], false, 'previous')], TZ)
-    await applyTicks(a, [...on([MAIN[0], EXTRA], true), ...on([MAIN[1]], true, 'previous'), ...on([MAIN[2]], false)], TZ)
+    await applyTicks(a, [...on(MAIN), ...on([MAIN[1]], false, yesterday)], TZ)
+    await applyTicks(a, [...on([MAIN[0], EXTRA], true), ...on([MAIN[1]], true, yesterday), ...on([MAIN[2]], false)], TZ)
     const kept = await view(a)
     await user(a.id).collection(SUBCOL.summary).doc('tracker').delete()
     expect(await view(a)).toEqual(kept)

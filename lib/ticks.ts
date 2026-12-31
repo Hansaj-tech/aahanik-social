@@ -1,0 +1,78 @@
+/**
+ * Ticks on the phone, before the server has them. The screen always shows
+ * `project(what the server last confirmed, taps since then)`, so points and streaks move the
+ * moment someone taps, and nothing has to be undone by hand if a save is refused.
+ */
+export interface TickChange {
+  id: string
+  done: boolean
+  /** The Aahanik day it was tapped for ('YYYY-MM-DD'), so a late save still counts for that day. */
+  date: string
+}
+
+export interface TickView {
+  days: Record<string, { done: string[]; points: number }>
+  /** Days in a row, per task. */
+  streaks: Record<string, number>
+  rajipo: number
+  streak: number
+}
+
+export interface TickTask {
+  id: string
+  points: number
+  kind: 'main' | 'bonus'
+  oneTime: boolean
+}
+
+/** Adds newer taps to older ones, keeping only the latest per task and day. */
+export function mergeTicks(older: TickChange[], newer: TickChange[]): TickChange[] {
+  const m = new Map(older.map((c) => [`${c.date}:${c.id}`, c]))
+  for (const c of newer) m.set(`${c.date}:${c.id}`, c)
+  return [...m.values()]
+}
+
+/** The same sums as applyTicks (lib/dal/tracker.ts), which has the final say. */
+export function project(base: TickView, taps: TickChange[], rules: { today: string; tasks: TickTask[]; mainOn: Record<string, string[]>; fullDayBonus: number }): TickView {
+  const tasks = new Map(rules.tasks.map((t) => [t.id, t]))
+  const view: TickView = { ...base, days: { ...base.days }, streaks: { ...base.streaks } }
+  for (const { id, done, date } of taps) {
+    const task = tasks.get(id)
+    const day = view.days[date]
+    if (!task || !day || day.done.includes(id) === done) continue
+    const main = rules.mainOn[date] ?? []
+    const isFull = (ids: string[]) => main.length > 0 && main.every((m) => ids.includes(m))
+    const next = done ? [...day.done, id] : day.done.filter((x) => x !== id)
+    // +1 when this tap completes the day, −1 when it breaks it.
+    const full = Number(isFull(next)) - Number(isFull(day.done))
+    const points = (done ? task.points : -task.points) + full * rules.fullDayBonus
+    view.days[date] = { done: next, points: day.points + points }
+    view.rajipo += points
+    view.streak = Math.max(0, view.streak + full)
+    if (date === rules.today && !task.oneTime) view.streaks[id] = Math.max(0, (view.streaks[id] ?? 0) + (done ? 1 : -1))
+  }
+  return view
+}
+
+const isTick = (c: unknown): c is TickChange =>
+  typeof c === 'object' && c !== null && typeof (c as TickChange).id === 'string' && typeof (c as TickChange).done === 'boolean' && typeof (c as TickChange).date === 'string'
+
+/** Taps kept on the phone until the server confirms them, so closing the app loses nothing. */
+export const tickStore = {
+  read(key: string): TickChange[] {
+    try {
+      const kept: unknown = JSON.parse(window.localStorage.getItem(key) ?? '[]')
+      return Array.isArray(kept) ? kept.filter(isTick) : []
+    } catch {
+      return []
+    }
+  },
+  write(key: string, ticks: TickChange[]) {
+    try {
+      if (ticks.length) window.localStorage.setItem(key, JSON.stringify(ticks))
+      else window.localStorage.removeItem(key)
+    } catch {
+      /* storage blocked: ticks still save, they just can't survive closing the app */
+    }
+  },
+}

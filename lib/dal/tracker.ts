@@ -3,6 +3,7 @@ import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type Bonus
 import { activeDateFor, addDays, isWithinWindow, localDateFor, type Actor } from '@/lib/policy'
 import { monthKey, weekKey } from '@/lib/rajipo-period'
 import { getActivities, getConfig } from '@/lib/dal/config'
+import type { TickChange } from '@/lib/ticks'
 import { advance, buildSummary, fullDayStreak, isStale, lastFullDate, taskStreak, type TrackerSummary } from '@/lib/tracker-summary'
 
 export type Activity = ActivityDoc
@@ -138,14 +139,9 @@ export async function getTracker(actor: Actor, knownTz?: string, knownUser?: Pic
 }
 
 export type Day = 'today' | 'previous'
-export interface TickChange {
-  id: string
-  done: boolean
-  day: Day
-}
 export interface TickResult {
-  /** Where each changed day stands now. */
-  days: Partial<Record<Day, { done: string[]; points: number }>>
+  /** Where each changed day stands now, by date. */
+  days: Record<string, { done: string[]; points: number }>
   /** Task streaks, for the tasks that changed. */
   streaks: Record<string, number>
   rajipo: number
@@ -155,25 +151,27 @@ export interface TickResult {
 }
 
 /**
- * Ticks and unticks tasks, for the active day or the one before it (decided here, from the
- * user's timezone). Everything — the day, the 100% mark and its bonus, the person's totals and
+ * Ticks and unticks tasks. Each change says which date it was made for, since it can arrive a
+ * little later; only the active day and the one before it are accepted (worked out here, from
+ * the user's timezone). Everything — the day, the 100% mark and its bonus, the person's totals and
  * their summary — is saved in one transaction, so a double-tap can't count twice and the
  * numbers can't disagree. Repeating a change that is already saved does nothing.
  */
 export async function applyTicks(actor: Actor, changes: TickChange[], knownTz?: string): Promise<TickResult> {
   const [all, cfg, tz] = await Promise.all([getActivities(), getConfig(), knownTz ?? getTimezone(actor)])
   const active = activeDateFor(tz)
-  const dateOf: Record<Day, string> = { today: active, previous: addDays(active, -1) }
+  const open = [active, addDays(active, -1)]
   const byId = new Map(all.map((a) => [a.id, a]))
   const mainIds = all.filter((a) => a.kind === 'main' && a.active).map((a) => a.id)
 
   const rejected: TickResult['rejected'] = []
-  const valid = changes.filter(({ id, day }) => {
+  const valid = changes.filter(({ id, date }) => {
     const act = byId.get(id)
-    const error =
-      !act || !act.active || !isWithinWindow(dateOf[day], act.startDate, act.endDate)
+    const error = !open.includes(date)
+      ? 'It’s too late to change that day'
+      : !act || !act.active || !isWithinWindow(date, act.startDate, act.endDate)
         ? 'This task isn’t available today'
-        : act.oneTime && day === 'previous'
+        : act.oneTime && date !== active
           ? 'One-time tasks can only be ticked on the day'
           : null
     if (error) rejected.push({ id, error })
@@ -182,10 +180,10 @@ export async function applyTicks(actor: Actor, changes: TickChange[], knownTz?: 
 
   const db = adminDb()
   const userRef = db.collection(COL.users).doc(actor.id)
-  const days = [...new Set(changes.map((c) => c.day))]
+  const days = [...new Set(changes.map((c) => c.date))].filter((d) => open.includes(d))
   const oneTimeIds = [...new Set(valid.filter((c) => byId.get(c.id)!.oneTime).map((c) => c.id))]
-  const dayRef = (day: Day) => userRef.collection(SUBCOL.activityLogs).doc(dateOf[day])
-  const fullRef = (day: Day) => userRef.collection(SUBCOL.perfectDays).doc(dateOf[day])
+  const dayRef = (date: string) => userRef.collection(SUBCOL.activityLogs).doc(date)
+  const fullRef = (date: string) => userRef.collection(SUBCOL.perfectDays).doc(date)
   const oneTimeRef = (id: string) => userRef.collection(SUBCOL.bonusTaskCompletions).doc(id)
 
   return db.runTransaction(async (tx) => {
@@ -203,10 +201,9 @@ export async function applyTicks(actor: Actor, changes: TickChange[], knownTz?: 
     const now = () => ({ ...me, ...user })
     let fullChanged = false
 
-    days.forEach((day, i) => {
-      const date = dateOf[day]
+    days.forEach((date, i) => {
       const activities = { ...((daySnaps[i].data() as ActivityLogDoc | undefined)?.activities ?? {}) }
-      const mine = valid.filter((c) => c.day === day)
+      const mine = valid.filter((c) => c.date === date)
       let delta = 0
       for (const { id, done } of mine) {
         const act = byId.get(id)!
@@ -237,11 +234,11 @@ export async function applyTicks(actor: Actor, changes: TickChange[], knownTz?: 
         if (full && !wasFull) {
           bonus = cfg.perfectDayBonus ?? 0
           delta += bonus
-          tx.set(fullRef(day), { date, createdAt: nowIso, bonusPoints: bonus })
+          tx.set(fullRef(date), { date, createdAt: nowIso, bonusPoints: bonus })
         } else if (!full && wasFull) {
           delta -= bonus
           bonus = 0
-          tx.delete(fullRef(day))
+          tx.delete(fullRef(date))
         }
       }
       fullChanged ||= full !== wasFull
@@ -249,7 +246,7 @@ export async function applyTicks(actor: Actor, changes: TickChange[], knownTz?: 
       const points = Object.values(activities).reduce((n, a) => n + a.points, 0) + bonus
       s!.days = { ...s!.days, [date]: { ids: Object.keys(activities), points, full } }
       if (delta === 0 && full === wasFull) return
-      tx.set(dayRef(day), { date, kshetra: actor.kshetra, activities, totalPoints: points })
+      tx.set(dayRef(date), { date, kshetra: actor.kshetra, activities, totalPoints: points })
       // A day only counts once toward the leaderboard's day counters: the first time
       // anything is logged against it, never on later edits.
       const newDay = daySnaps[i].exists ? 0 : 1
@@ -268,9 +265,9 @@ export async function applyTicks(actor: Actor, changes: TickChange[], knownTz?: 
     s.rajipo = now().rajipo
     tx.set(summaryRef(actor.id), s)
 
-    const offered = (day: Day) => all.filter((a) => a.active && isWithinWindow(dateOf.today, a.startDate, a.endDate) && (day === 'today' || !a.oneTime))
+    const offered = all.filter((a) => a.active && isWithinWindow(active, a.startDate, a.endDate))
     return {
-      days: Object.fromEntries(days.map((day) => [day, { done: doneOn(offered(day), s!, dateOf[day]), points: s!.days[dateOf[day]]?.points ?? 0 }])),
+      days: Object.fromEntries(days.map((date) => [date, { done: doneOn(offered, s!, date), points: s!.days[date]?.points ?? 0 }])),
       streaks: Object.fromEntries(valid.map((c) => [c.id, taskStreak(s!, c.id, active)])),
       rajipo: s.rajipo,
       streak,
@@ -281,9 +278,12 @@ export async function applyTicks(actor: Actor, changes: TickChange[], knownTz?: 
 
 /** One change on its own. */
 export async function setActivity(actor: Actor, activityId: string, done: boolean, day: Day = 'today', knownTz?: string): Promise<{ todayPoints: number; rajipo: number; streak: number }> {
-  const res = await applyTicks(actor, [{ id: activityId, done, day }], knownTz)
+  const tz = knownTz ?? (await getTimezone(actor))
+  const active = activeDateFor(tz)
+  const date = day === 'today' ? active : addDays(active, -1)
+  const res = await applyTicks(actor, [{ id: activityId, done, date }], tz)
   if (res.rejected.length) throw new TrackerError(res.rejected[0].error)
-  return { todayPoints: res.days[day]!.points, rajipo: res.rajipo, streak: res.streak }
+  return { todayPoints: res.days[date].points, rajipo: res.rajipo, streak: res.streak }
 }
 
 /** Adds to the monthly and weekly leaderboard totals, starting again when a new month or week
