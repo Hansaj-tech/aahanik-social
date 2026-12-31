@@ -115,16 +115,16 @@ export async function hideGunAction(id: string, hidden: boolean): Promise<Result
 
 const editSchema = z.object({ id: docId, body: gunBody })
 
-export async function editGunAction(input: z.input<typeof editSchema>): Promise<Result> {
+export async function editGunAction(input: z.input<typeof editSchema>): Promise<Result<GunView['status']>> {
   return run(async () => {
     await assertHuman()
     const me = await requireUser()
     const { id, body } = editSchema.parse(input)
-    await editGun(toActor(me), id, body)
+    const status = await editGun(toActor(me), id, body)
     revalidatePath('/feed')
     revalidatePath(`/gun/${id}`)
     revalidatePath(`/u/${me.username}`)
-    return undefined
+    return status
   })
 }
 

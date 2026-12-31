@@ -30,7 +30,7 @@ function buildSteps(hasHashtags: boolean): Step[] {
       icon: Heart,
       title: 'Share a ગુણ',
       body:
-        'Noticed a friend doing seva quietly, or staying patient when it was hard? Write it down as a ગુણ — it goes to your Kshetra admin for a quick approval, then shows up on their profile and the Feed.' +
+        'Noticed a friend doing seva quietly, or staying patient when it was hard? Write it down as a ગુણ — it goes to a moderator for a quick approval, then shows up on their profile and the Feed.' +
         (hasHashtags ? ' Tag it with a hashtag so others can find it in the Feed.' : ''),
     },
     {

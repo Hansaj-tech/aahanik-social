@@ -1,6 +1,7 @@
 import 'server-only'
 import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type Role, type UserDoc } from '@/db'
-import { canModerate, moderatedKshetras, activeDateFor, addDays, displayStreak, type Actor } from '@/lib/policy'
+import { canSeeMembers, memberKshetras, activeDateFor, addDays, displayStreak, type Actor } from '@/lib/policy'
+import type { ReportRow } from '@/lib/kshetra-report'
 import { monthKey } from '@/lib/rajipo-period'
 
 export interface LogMember {
@@ -39,48 +40,51 @@ function toMember(u: UserDoc): LogMember {
  * Filtering, search, and sorting all happen client-side once fetched — a small admin tool, not
  * a paginated listing. */
 export async function listMembers(actor: Actor): Promise<LogMember[]> {
-  const scope = moderatedKshetras(actor)
-  if (scope !== null && scope.length === 0) return []
-  let query = adminDb().collection(COL.users) as FirebaseFirestore.Query
-  if (scope) query = query.where('kshetra', 'in', scope.slice(0, 10))
+  const query = membersOf(actor)
+  if (!query) return []
   const snap = await query.get()
   return snap.docs.map((d) => toMember(d.data() as UserDoc)).sort((a, b) => b.rajipo - a.rajipo)
 }
 
 
-export interface KshetraReportRow {
-  kshetra: string
-  members: number
-  totalRajipo: number
-  gunsWritten: number
-  activeRate: number // fraction of members currently on a streak (ticked today or yesterday)
+/** Every member this actor may see, or null if there are none to see. */
+function membersOf(actor: Actor): FirebaseFirestore.Query | null {
+  const scope = memberKshetras(actor)
+  if (scope?.length === 0) return null
+  const users = adminDb().collection(COL.users)
+  return scope ? users.where('kshetra', 'in', scope) : users // 'in' takes 30 values; there are fewer Kshetras
 }
 
-/** Per-Kshetra rollup for the admin "Report" tab — built from the same member list the Users
- * directory already fetches, so it needs no new collection or denormalized counters. gunsWritten
- * counts every ગુણ a member authored, any status — it's an activity count, not a moderation one. */
-export async function getKshetraReport(actor: Actor): Promise<KshetraReportRow[]> {
-  const [members, gunsSnap] = await Promise.all([listMembers(actor), adminDb().collection(COL.guns).select('authorId').get()])
-  const gunsByAuthor = new Map<string, number>()
-  for (const d of gunsSnap.docs) {
-    const authorId = (d.data() as { authorId: string }).authorId
-    gunsByAuthor.set(authorId, (gunsByAuthor.get(authorId) ?? 0) + 1)
-  }
-  const byKshetra = new Map<string, LogMember[]>()
-  for (const m of members) {
-    const list = byKshetra.get(m.kshetra)
-    if (list) list.push(m)
-    else byKshetra.set(m.kshetra, [m])
-  }
-  return [...byKshetra.entries()]
-    .map(([kshetra, ms]) => ({
-      kshetra,
-      members: ms.length,
-      totalRajipo: ms.reduce((n, m) => n + m.rajipo, 0),
-      gunsWritten: ms.reduce((n, m) => n + (gunsByAuthor.get(m.id) ?? 0), 0),
-      activeRate: ms.filter((m) => m.streak > 0).length / ms.length,
-    }))
-    .sort((a, b) => b.totalRajipo - a.totalRajipo)
+const REPORT_FIELDS = [
+  'username', 'displayName', 'avatarUrl', 'kshetra', 'streak', 'longestStreak', 'lastSubmittedDate', 'rajipo', 'daysLoggedCount', 'perfectDaysCount',
+  'monthlyRajipo', 'monthlyRajipoMonth', 'monthlyDaysLoggedCount', 'monthlyPerfectDaysCount',
+] as const satisfies (keyof UserDoc)[]
+
+/** Everything the reports page needs: one small read per member, and no daily logs. */
+export async function getReportRows(actor: Actor): Promise<{ rows: ReportRow[]; date: string }> {
+  const date = activeDateFor('Asia/Kolkata')
+  const query = membersOf(actor)
+  if (!query) return { rows: [], date }
+  const snap = await query.select(...REPORT_FIELDS).get()
+  const rows = snap.docs.map((d) => {
+    const u = d.data() as Pick<UserDoc, (typeof REPORT_FIELDS)[number]>
+    // Monthly totals only reset when someone next ticks, so last month's can still be sitting there.
+    const current = u.monthlyRajipoMonth === monthKey(date)
+    return {
+      username: u.username,
+      displayName: u.displayName,
+      avatarUrl: u.avatarUrl,
+      kshetra: u.kshetra,
+      streak: displayStreak(u.streak, u.lastSubmittedDate),
+      longestStreak: u.longestStreak,
+      lastRecorded: u.lastSubmittedDate,
+      rajipo: u.rajipo,
+      days: u.daysLoggedCount,
+      superDays: u.perfectDaysCount,
+      month: current ? { rajipo: u.monthlyRajipo, days: u.monthlyDaysLoggedCount, superDays: u.monthlyPerfectDaysCount } : { rajipo: 0, days: 0, superDays: 0 },
+    }
+  })
+  return { rows, date }
 }
 
 export interface DailyLogDay {
@@ -96,7 +100,7 @@ export async function getMemberLogs(actor: Actor, username: string, days = 30): 
   const memberDoc = memberSnap.docs[0]
   if (!memberDoc) return null
   const u = memberDoc.data() as UserDoc
-  if (!canModerate(actor, u.kshetra)) throw new Error('Not authorized')
+  if (!canSeeMembers(actor, u.kshetra)) throw new Error('Not authorized')
   const member = toMember(u)
 
   const since = addDays(activeDateFor('Asia/Kolkata'), -(days - 1))
@@ -142,7 +146,7 @@ export async function getMemberBreakdown(actor: Actor, username: string, period:
   const memberDoc = memberSnap.docs[0]
   if (!memberDoc) return null
   const u = memberDoc.data() as UserDoc
-  if (!canModerate(actor, u.kshetra)) throw new Error('Not authorized')
+  if (!canSeeMembers(actor, u.kshetra)) throw new Error('Not authorized')
   const member = toMember(u)
 
   const mk = monthKey(activeDateFor('Asia/Kolkata'))

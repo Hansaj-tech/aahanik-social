@@ -3,7 +3,7 @@
 // the DAL functions that read/write these shapes (lib/dal/*.ts), same as
 // authorization already does.
 
-export type Role = 'member' | 'kshetra_admin' | 'admin'
+export type Role = 'member' | 'moderator' | 'kshetra_admin' | 'admin'
 export type GunStatus = 'pending' | 'approved' | 'rejected' | 'hidden'
 export type ActivityKind = 'main' | 'bonus'
 
@@ -20,6 +20,7 @@ export interface UserDoc {
   kshetra: string
   kshetraChangedAt: string | null // ISO datetime, null until first change
   role: Role
+  /** The Kshetras a moderator or Kshetra admin looks after. Empty for everyone else. */
   adminKshetras: string[]
   streak: number
   rajipo: number

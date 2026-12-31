@@ -328,7 +328,7 @@ export async function setRole(
   if (!targetDoc) return { ok: false, error: 'No user with that username' }
   const target = targetDoc.data() as UserDoc
   if (target.uid === actor.id && role !== 'admin') return { ok: false, error: "You can't remove your own admin role" }
-  const nextKshetras = role === 'kshetra_admin' ? adminKshetras : []
+  const nextKshetras = role === 'kshetra_admin' || role === 'moderator' ? adminKshetras : []
 
   await adminDb().runTransaction(async (tx) => {
     tx.update(targetDoc.ref, { role, adminKshetras: nextKshetras })

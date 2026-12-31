@@ -3,14 +3,13 @@ import { requireUserPage, toActor } from '@/lib/dal/session'
 import { listPending } from '@/lib/dal/guns'
 import { listAll } from '@/lib/dal/announcements'
 import { listStaff } from '@/lib/dal/users'
-import { isAppAdmin } from '@/lib/policy'
+import { isAppAdmin, ROLE_LABEL, seesMembers } from '@/lib/policy'
+import { Button } from '@/components/base/buttons/button'
 import { AdminTabs } from '@/components/admin/admin-tabs'
 import { StatTile } from '@/components/admin/stat-tile'
-import { ShieldCheck, NoticeIcon, Heart, AuditIcon } from '@/components/icons'
+import { ChevronRight, ShieldCheck, NoticeIcon, Heart, AuditIcon } from '@/components/icons'
 import { getFreshConfig, readActivities } from '@/lib/dal/config'
 import { listAuditLog } from '@/lib/dal/audit'
-import { getWeeklyDigest } from '@/lib/dal/leaderboard'
-import { getKshetraReport } from '@/lib/dal/admin-logs'
 import type { AppConfigData } from '@/db'
 
 export default async function AdminPage() {
@@ -18,22 +17,20 @@ export default async function AdminPage() {
   if (me.role === 'member') notFound()
   const actor = toActor(me)
   const appAdmin = isAppAdmin(actor)
-  const [pending, announcements, staff, acts, config, audit, digest, report] = await Promise.all([
+  const [pending, announcements, staff, acts, config, audit] = await Promise.all([
     listPending(actor),
     listAll(actor),
     appAdmin ? listStaff(actor) : Promise.resolve([]),
     appAdmin ? readActivities() : Promise.resolve([]),
     appAdmin ? getFreshConfig() : Promise.resolve({} as AppConfigData),
     appAdmin ? listAuditLog(actor) : Promise.resolve([]),
-    getWeeklyDigest(actor),
-    getKshetraReport(actor),
   ])
 
   return (
     <div className="flex flex-col gap-6 px-4 py-6">
       <div>
         <h1 className="text-display font-display">Admin</h1>
-        <p className="mt-1 text-muted-foreground">{appAdmin ? 'App administrator' : `Kshetra admin · ${me.adminKshetras.join(', ')}`}</p>
+        <p className="mt-1 text-muted-foreground">{appAdmin ? ROLE_LABEL.admin : `${ROLE_LABEL[me.role]} · ${me.adminKshetras.join(', ')}`}</p>
       </div>
       {/* Always 2-across. This app is mobile-only in practice — flattening to one row at any
           breakpoint kept getting exercised on devices/emulators that report desktop-class
@@ -45,6 +42,12 @@ export default async function AdminPage() {
         {appAdmin && <StatTile icon={ShieldCheck} value={staff.length} label="Staff" tone="var(--tone-vanchan)" toneSoft="var(--tone-vanchan-soft)" />}
         {appAdmin && <StatTile icon={AuditIcon} value={audit.length} label="Audit log" tone="var(--tone-mansi)" toneSoft="var(--tone-mansi-soft)" />}
       </div>
+      {seesMembers(me.role) && (
+        <div className="flex flex-wrap gap-2">
+          <Button color="secondary" size="sm" href="/admin/reports" iconTrailing={<ChevronRight data-icon="trailing" />}>Reports</Button>
+          <Button color="secondary" size="sm" href="/admin/users" iconTrailing={<ChevronRight data-icon="trailing" />}>Members</Button>
+        </div>
+      )}
       <AdminTabs
         pending={pending}
         scope={appAdmin ? 'all Kshetras' : me.adminKshetras.join(', ')}
@@ -55,8 +58,6 @@ export default async function AdminPage() {
         acts={acts}
         config={config}
         audit={audit}
-        digest={digest}
-        report={report}
       />
     </div>
   )

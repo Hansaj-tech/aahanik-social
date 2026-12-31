@@ -5,9 +5,10 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { adminDb, COL, SUBCOL, type ActivityDoc, type UserDoc } from '@/db'
-import { createGun, getFeed, getGun, getMemberGuns, getProfileCounts, getProfileGuns, listPending, reviewGun, setHidden, togglePraise } from '@/lib/dal/guns'
+import { createGun, editGun, getFeed, getGun, getMemberGuns, getProfileCounts, getProfileGuns, listPending, reviewGun, setHidden, togglePraise } from '@/lib/dal/guns'
 import { forgetSettings } from '@/lib/dal/config'
 import { getTracker, setActivity } from '@/lib/dal/tracker'
+import { getMemberBreakdown, getMemberLogs, getReportRows, listMembers } from '@/lib/dal/admin-logs'
 import { exportMyData } from '@/lib/dal/export-data'
 import { getLeaderboard } from '@/lib/dal/leaderboard'
 import { createUserFromOnboarding, getMyStats, getPublicProfile, searchUsers, setRole } from '@/lib/dal/users'
@@ -216,6 +217,54 @@ describe('Gun lifecycle', () => {
     const { id } = await createGun(A, { subjectUsername: bobUsername(), body: 'Bob remembers every child by name.' })
     expect((await listPending(wide)).some((g) => g.id === id)).toBe(true)
     await adminDb().collection(COL.guns).doc(id).delete()
+  })
+})
+
+describe('Who can do what', () => {
+  const alice = () => `${run}_alice`.slice(0, 20)
+
+  it('sends a Gun back with what to change, and takes it again once edited', async () => {
+    const mod = await mkUser('mod', 'K5', 'moderator', ['K2'])
+    const { id } = await createGun(A, { subjectUsername: bobUsername(), body: 'Bob is always good at everything.' })
+    expect((await listPending(mod)).some((g) => g.id === id)).toBe(true)
+    await expect(reviewGun(mod, id, false, null)).rejects.toThrow(/what the writer should change/)
+    await reviewGun(mod, id, false, 'Tell us one thing Bob did')
+    expect(await getGun(A, id)).toMatchObject({ status: 'rejected', rejectReason: 'Tell us one thing Bob did' })
+    expect((await listPending(mod)).some((g) => g.id === id)).toBe(false)
+
+    expect(await editGun(A, id, 'Bob drove three elders home in the rain.')).toBe('pending')
+    expect(await getGun(mod, id)).toMatchObject({ status: 'pending', rejectReason: null, editedAt: null })
+    expect((await listPending(mod)).some((g) => g.id === id)).toBe(true)
+    await reviewGun(mod, id, true, null)
+    expect((await getGun(B, id))?.status).toBe('approved')
+    await adminDb().collection(COL.guns).doc(id).delete()
+  })
+
+  it('keeps members’ data from moderators, whatever they call', async () => {
+    const mod = await mkUser('mod2', 'K5', 'moderator', ['K1'])
+    expect(await listMembers(mod)).toEqual([])
+    expect((await getReportRows(mod)).rows).toEqual([])
+    await expect(getMemberLogs(mod, alice())).rejects.toThrow(/Not authorized/)
+    await expect(getMemberBreakdown(mod, alice(), 'month')).rejects.toThrow(/Not authorized/)
+    await expect(getMemberGuns(mod, alice(), 'written')).rejects.toThrow(/Not authorized/)
+    expect((await getLeaderboard(mod, 'K1', `${today.slice(0, 7)}-01`)).kshetra).toBe('K5')
+  })
+
+  it('gives Kshetra admins a report on their Kshetras only, and super admins all of them', async () => {
+    const mine = (rows: { username: string }[]) => rows.map((r) => r.username).filter((u) => u.startsWith(run.slice(0, 20)))
+    const k2 = (await getReportRows(K2)).rows
+    expect(new Set(k2.map((r) => r.kshetra))).toEqual(new Set(['K2']))
+    expect(mine(k2)).toContain(bobUsername())
+    const all = mine((await getReportRows(ADMIN)).rows)
+    expect(all).toEqual(expect.arrayContaining([bobUsername(), alice()]))
+    expect((await getReportRows(B)).rows).toEqual([])
+  })
+
+  it('leaves last month’s totals out of this month’s report', async () => {
+    const old = await mkUser('oldmonth', 'K2')
+    await adminDb().collection(COL.users).doc(old.id).update({ rajipo: 900, monthlyRajipo: 300, monthlyRajipoMonth: '2020-01' })
+    expect((await getReportRows(K2)).rows.find((r) => r.displayName === 'oldmonth')).toMatchObject({ rajipo: 900, month: { rajipo: 0, days: 0, superDays: 0 } })
+    await adminDb().collection(COL.users).doc(old.id).delete()
   })
 })
 

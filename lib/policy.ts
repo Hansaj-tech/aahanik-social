@@ -3,7 +3,15 @@
 
 import { DAY_START_HOUR } from './constants'
 
-export type Role = 'member' | 'kshetra_admin' | 'admin'
+/**
+ * Each role can do everything the one before it can.
+ * member: their own Aahanik, and writing ગુણ.
+ * moderator: approve ગુણ or send them back, and remove comments, in the Kshetras they look after.
+ * kshetra_admin: also see those Kshetras' members and download their reports.
+ * admin: everything, everywhere. Shown as "Super admin".
+ */
+export type Role = 'member' | 'moderator' | 'kshetra_admin' | 'admin'
+export const ROLE_LABEL: Record<Role, string> = { member: 'Member', moderator: 'Moderator', kshetra_admin: 'Kshetra admin', admin: 'Super admin' }
 export type GunStatus = 'pending' | 'approved' | 'rejected' | 'hidden'
 
 export interface Actor {
@@ -17,17 +25,27 @@ export function isAppAdmin(actor: Actor): boolean {
   return actor.role === 'admin'
 }
 
-/** Can this actor approve/reject guns, or read daily logs, for users in `kshetra`? */
-export function canModerate(actor: Actor, kshetra: string): boolean {
-  if (actor.role === 'admin') return true
-  return actor.role === 'kshetra_admin' && actor.adminKshetras.includes(kshetra)
-}
-
-/** Kshetras this actor moderates; null means all. */
+/** Kshetras whose guns this actor approves; null means all. */
 export function moderatedKshetras(actor: Actor): string[] | null {
   if (actor.role === 'admin') return null
-  if (actor.role === 'kshetra_admin') return actor.adminKshetras
-  return []
+  return actor.role === 'member' ? [] : actor.adminKshetras
+}
+
+/** Can this actor approve guns, or send them back, for people in `kshetra`? */
+export function canModerate(actor: Actor, kshetra: string): boolean {
+  return moderatedKshetras(actor)?.includes(kshetra) ?? true
+}
+
+/** Roles that see members' daily logs, totals and reports. Moderators don't. */
+export const seesMembers = (role: Role) => role === 'kshetra_admin' || role === 'admin'
+
+/** Kshetras whose members this actor can see; null means all. */
+export function memberKshetras(actor: Actor): string[] | null {
+  return seesMembers(actor.role) ? moderatedKshetras(actor) : []
+}
+
+export function canSeeMembers(actor: Actor, kshetra: string): boolean {
+  return memberKshetras(actor)?.includes(kshetra) ?? true
 }
 
 export interface GunAccess {

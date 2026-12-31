@@ -17,12 +17,12 @@ import type { GunView } from '@/lib/dal/guns'
 import type { Role } from '@/db'
 import { KSHETRAS, type Kshetra } from '@/lib/constants'
 import { toast } from 'sonner'
+import { ROLE_LABEL } from '@/lib/policy'
 import { cn } from '@/lib/utils'
 
 type Period = 'month' | 'lifetime'
 type GunTab = 'received' | 'written'
 
-const ROLE_LABEL: Record<Role, string> = { member: 'Member', kshetra_admin: 'Kshetra admin', admin: 'App admin' }
 
 function Pill<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string }[]; onChange: (v: T) => void }) {
   return (

@@ -13,9 +13,9 @@ import { UserAvatar } from '@/components/user-avatar'
 import { setRoleAction } from '@/app/actions/admin'
 import { searchUsersAction } from '@/app/actions/guns'
 import { KSHETRAS, type Kshetra } from '@/lib/constants'
+import { ROLE_LABEL, type Role } from '@/lib/policy'
 import type { PublicUser } from '@/lib/dal/users'
 
-type Role = 'member' | 'kshetra_admin' | 'admin'
 interface Staff {
   username: string
   displayName: string
@@ -24,7 +24,7 @@ interface Staff {
   adminKshetras: string[]
 }
 
-const ROLE_LABEL: Record<Role, string> = { member: 'Member', kshetra_admin: 'Kshetra admin', admin: 'App admin' }
+const hasKshetras = (r: Role) => r === 'moderator' || r === 'kshetra_admin'
 
 export function RoleManager({ staff }: { staff: Staff[] }) {
   const router = useRouter()
@@ -67,7 +67,11 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
     <section className="overflow-hidden rounded-[24px] bg-background shadow-card">
       <header className="flex flex-col gap-1 px-6 pt-6">
         <h2 className="font-display text-heading">Roles</h2>
-        <p className="text-body text-muted-foreground">Kshetra admins approve ગુણ and can see daily logs for their Kshetras.</p>
+        <ul className="flex flex-col gap-1 text-body text-muted-foreground">
+          <li><span className="font-medium text-ink">Moderator:</span> approves ગુણ or sends them back.</li>
+          <li><span className="font-medium text-ink">Kshetra admin:</span> also sees their Kshetra’s members, daily logs and reports.</li>
+          <li><span className="font-medium text-ink">Super admin:</span> everything, in every Kshetra.</li>
+        </ul>
       </header>
       <div className="px-6 py-6 flex flex-col gap-4">
         <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
@@ -146,7 +150,7 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
             {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
           </Select>
         </div>
-        {role === 'kshetra_admin' && (
+        {hasKshetras(role) && (
           <div className="flex flex-wrap gap-2">
             {KSHETRAS.map((k) => {
               const on = ks.includes(k)
@@ -176,7 +180,7 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
                 <p className="truncate text-caption text-muted-foreground">@{s.username}</p>
               </div>
               <Badge size="sm" color={s.role === 'admin' ? 'brand' : 'gray'}>{ROLE_LABEL[s.role]}</Badge>
-              {s.role === 'kshetra_admin' && <span className="text-caption text-muted-foreground">{s.adminKshetras.join(', ')}</span>}
+              {hasKshetras(s.role) && <span className="text-caption text-muted-foreground">{s.adminKshetras.join(', ')}</span>}
               <Button color="tertiary" size="sm" isDisabled={pending} onPress={() => save(s.username, 'member', [])}>
                 Remove</Button>
             </div>

@@ -255,7 +255,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
         removePhoto()
         setHashtag(null)
         toast.success('Sent for approval', {
-          description: other ? 'It will appear once your Kshetra admin approves it.' : `It will appear on ${subject!.displayName}’s profile once your Kshetra admin approves it.`,
+          description: other ? 'It will appear once a moderator approves it.' : `It will appear on ${subject!.displayName}’s profile once a moderator approves it.`,
         })
         router.replace(`/gun/${res.data.id}`)
       } else toast.error(res.error)

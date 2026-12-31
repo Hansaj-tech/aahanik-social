@@ -6,7 +6,7 @@ import { requireUser, toActor } from '@/lib/dal/session'
 import { createAnnouncement, deleteAnnouncement, updateAnnouncement } from '@/lib/dal/announcements'
 import { adminUpdateProfile, setRole } from '@/lib/dal/users'
 import { createActivity, moveActivity, saveConfig, updateActivity, updateBonusCategories, updateGunHashtags } from '@/lib/dal/config'
-import { getMemberBreakdown, getMemberLogs, getKshetraReport, type LogMember, type ActivityStat, type DailyLogDay, type KshetraReportRow } from '@/lib/dal/admin-logs'
+import { getMemberBreakdown, getMemberLogs, type LogMember, type ActivityStat, type DailyLogDay } from '@/lib/dal/admin-logs'
 import { getMemberGuns, type GunView } from '@/lib/dal/guns'
 import { ACTIVITY_GROUPS, HASHTAG_RE, KSHETRAS } from '@/lib/constants'
 import { run, UserError, type Result } from '@/lib/dal/result'
@@ -47,7 +47,7 @@ export async function updateAnnouncementAction(input: z.input<typeof updateAnnou
 
 const roleSchema = z.object({
   username,
-  role: z.enum(['member', 'kshetra_admin', 'admin']),
+  role: z.enum(['member', 'moderator', 'kshetra_admin', 'admin']),
   // One per real Kshetra, not an arbitrary cap — there are KSHETRAS.length of them.
   adminKshetras: z.array(kshetra).max(KSHETRAS.length),
 })
@@ -56,7 +56,7 @@ export async function setRoleAction(input: z.input<typeof roleSchema>): Promise<
   return run(async () => {
     const me = await requireUser()
     const data = roleSchema.parse(input)
-    if (data.role === 'kshetra_admin' && data.adminKshetras.length === 0) throw new UserError('Pick at least one Kshetra')
+    if ((data.role === 'kshetra_admin' || data.role === 'moderator') && data.adminKshetras.length === 0) throw new UserError('Pick at least one Kshetra')
     const res = await setRole(toActor(me), data.username, data.role, data.adminKshetras)
     if (!res.ok) throw new UserError(res.error)
     revalidatePath('/admin')
@@ -232,13 +232,6 @@ export async function getMemberGunsAction(usernameInput: string, tab: 'received'
   return run(async () => {
     const me = await requireUser()
     return getMemberGuns(toActor(me), username.parse(usernameInput), z.enum(['received', 'written']).parse(tab))
-  })
-}
-
-export async function getKshetraReportAction(): Promise<Result<KshetraReportRow[]>> {
-  return run(async () => {
-    const me = await requireUser()
-    return getKshetraReport(toActor(me))
   })
 }
 

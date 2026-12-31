@@ -1,6 +1,6 @@
 # Aahanik — daily sadhana & Gun
 
-An **Aahanik tracker** for BAPS devotees, with a social side. The home screen is the daily Aahanik: tick off each practice and keep your streak. Each person also has a profile and an @username, and can share **Gun**: a positive prasang or good quality they noticed in a friend. A Kshetra admin approves each Gun before it is shown. Approved Guns appear in a feed sorted like Reddit (Hot / New / Top today, this week, this month, all time) and on the friend's profile, where others can **praise** them.
+An **Aahanik tracker** for BAPS devotees, with a social side. The home screen is the daily Aahanik: tick off each practice and keep your streak. Each person also has a profile and an @username, and can share **Gun**: a positive prasang or good quality they noticed in a friend. A moderator approves each Gun, or sends it back to be changed, before it is shown. Approved Guns appear in a feed sorted like Reddit (Hot / New / Top today, this week, this month, all time) and on the friend's profile, where others can **praise** them.
 
 ## Stack
 
@@ -30,15 +30,16 @@ An **Aahanik tracker** for BAPS devotees, with a social side. The home screen is
 - **Ticking is instant:** each tick adds that task's Rajipo, and unticking removes it. Before 6 AM local time you are still filling in yesterday. The server works out the day from the user's saved timezone, so the browser never chooses the date.
 - **Streaks** count days in a row with anything recorded: any tick, or "No Aahanik". They are worked out from the days themselves on every tick, so they can't drift. Each task also shows its own streak.
 - **Admins** edit tasks (name, points, group, order, link, one-time window) and home-screen content (This Week's Vanchan and links, quote and motivations, guru image, badge milestones) in /admin.
-- **Leaderboard:** Rajipo within your Kshetra, this month or all time. Kshetra admins and app admins can switch Kshetra.
+- **Leaderboard:** Rajipo within your Kshetra, this month or all time. Kshetra admins and super admins can switch Kshetra.
 
 ## Roles
 
 | Role | Can |
 |---|---|
 | member | track Aahanik, write and praise Guns, hide Guns about themselves |
-| kshetra_admin | approve or reject Guns about people in their Kshetras |
-| admin | everything, plus announcements, roles and Chaturmas content |
+| moderator | approve Guns about people in their Kshetras, or send them back, and remove comments |
+| kshetra_admin | the same, plus see those Kshetras' members, daily logs and reports |
+| admin (shown as Super admin) | everything in every Kshetra, plus announcements, roles and Chaturmas content |
 
 Set roles in **/admin**. To make the first admin, put their Google email in `BOOTSTRAP_ADMIN_EMAILS` (comma-separated) before they finish onboarding, or import the old Firebase data (admins carry over).
 

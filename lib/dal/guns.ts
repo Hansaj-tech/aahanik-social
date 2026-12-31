@@ -6,6 +6,7 @@ import { getConfig } from '@/lib/dal/config'
 import {
   canEditGun,
   canHideGun,
+  canSeeMembers,
   canModerate,
   canViewGun,
   displayStreak,
@@ -266,7 +267,10 @@ export async function listPending(actor: Actor): Promise<GunView[]> {
   return hydrate(actor, snap.docs.map((d) => d.data() as GunDoc).filter((g) => g.authorId !== actor.id && g.subjectId !== actor.id))
 }
 
+/** Approve a ગુણ, or send it back to its writer saying what to change. Sent back is stored as
+ * 'rejected'; editing it puts it in the queue again (editGun). */
 export async function reviewGun(actor: Actor, id: string, approve: boolean, reason: string | null): Promise<void> {
+  if (!approve && !reason) throw new GunError('Say what the writer should change')
   const ref = adminDb().collection(COL.guns).doc(id)
   let approvedAuthorId: string | null = null
   await adminDb().runTransaction(async (tx) => {
@@ -303,15 +307,21 @@ export async function setHidden(actor: Actor, id: string, hidden: boolean): Prom
 
 // ---------- Edit / Delete ----------
 
-/** The author can edit their own ગુણ's text at any time — same as any other post. This does
- * not send it back for re-review (status is untouched): it stays visible the whole time,
- * with editedAt marking that it changed, same as a WhatsApp "edited" tag. */
-export async function editGun(actor: Actor, id: string, body: string): Promise<void> {
+/** The author can edit their own ગુણ's text at any time. One that was sent back goes to the
+ * moderators again. Otherwise its status is untouched: an approved one stays visible the whole
+ * time, with editedAt marking that it changed, same as a WhatsApp "edited" tag. */
+export async function editGun(actor: Actor, id: string, body: string): Promise<GunStatus> {
   const ref = adminDb().collection(COL.guns).doc(id)
-  const snap = await ref.get()
-  const g = snap.data() as GunDoc | undefined
-  if (!g || !canEditGun(actor, g)) throw new GunError('Not authorized')
-  await ref.update({ body, editedAt: new Date().toISOString() })
+  return adminDb().runTransaction(async (tx) => {
+    const g = (await tx.get(ref)).data() as GunDoc | undefined
+    if (!g || !canEditGun(actor, g)) throw new GunError('Not authorized')
+    if (g.status === 'rejected') {
+      tx.update(ref, { body, status: 'pending', rejectReason: null, reviewedBy: null })
+      return 'pending'
+    }
+    tx.update(ref, { body, editedAt: new Date().toISOString() })
+    return g.status
+  })
 }
 
 /** The author can delete their own ગુણ outright: the doc, its praises/comments
@@ -432,7 +442,7 @@ export async function getMemberGuns(actor: Actor, username: string, tab: 'receiv
   const memberSnap = await adminDb().collection(COL.users).where('usernameLower', '==', username.toLowerCase()).limit(1).get()
   const u = memberSnap.docs[0]?.data() as UserDoc | undefined
   if (!u) return []
-  if (!canModerate(actor, u.kshetra)) throw new GunError('Not authorized')
+  if (!canSeeMembers(actor, u.kshetra)) throw new GunError('Not authorized')
   const field = tab === 'received' ? 'subjectId' : 'authorId'
   const snap = await adminDb().collection(COL.guns).where(field, '==', u.uid).orderBy('createdAt', 'desc').limit(50).get()
   return hydrate(actor, snap.docs.map((d) => d.data() as GunDoc).filter((g) => canViewGun(actor, g)))

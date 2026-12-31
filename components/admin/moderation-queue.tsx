@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { Check, X } from '@/components/icons'
+import { Check, ChevronLeft } from '@/components/icons'
 import { toast } from 'sonner'
 import { Badge } from '@/components/base/badges/badges'
 import { Button } from '@/components/base/buttons/button'
@@ -24,7 +24,7 @@ export function ModerationQueue({ initial, scope }: { initial: GunView[]; scope:
       if (res.ok) {
         setItems((xs) => xs.filter((g) => g.id !== id))
         setRejecting(null)
-        toast.success(approve ? 'Approved — now in the feed' : 'Rejected')
+        toast.success(approve ? 'Approved. It’s in the feed now.' : 'Sent back to the writer')
       } else toast.error(res.error)
     })
 
@@ -32,7 +32,7 @@ export function ModerationQueue({ initial, scope }: { initial: GunView[]; scope:
     <section className="overflow-hidden rounded-[24px] bg-background shadow-card">
       <header className="flex flex-col gap-1 px-6 pt-6">
         <h2 className="font-display text-heading">ગુણ approvals</h2>
-        <p className="text-body text-muted-foreground">Pending ગુણ about people in {scope}. Approve to publish them to the feed.</p>
+        <p className="text-body text-muted-foreground">Pending ગુણ about people in {scope}. Approve to publish, or send back with what to change.</p>
       </header>
       <div className="px-6 py-6 flex flex-col gap-3">
         {items.length === 0 ? (
@@ -61,7 +61,7 @@ export function ModerationQueue({ initial, scope }: { initial: GunView[]; scope:
                   </Link>
                 )}
                 <Badge size="sm" color="brand">{g.kshetra}</Badge>
-                <span className="ml-auto text-caption text-muted-foreground">
+                <span suppressHydrationWarning className="ml-auto text-caption text-muted-foreground">
                   {formatDistanceToNowStrict(new Date(g.createdAt), { addSuffix: true })}
                 </span>
               </div>
@@ -71,21 +71,24 @@ export function ModerationQueue({ initial, scope }: { initial: GunView[]; scope:
                 <img src={`/api/gun-photo/${g.id}`} alt="" className="max-h-64 w-full rounded-2xl object-cover" loading="lazy" />
               )}
               {rejecting === g.id ? (
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2">
                   <Input
-                    placeholder="Reason (optional, shown to the author)"
+                    aria-label="What should the writer change?"
+                    placeholder="What should they change?"
                     value={reasons[g.id] ?? ''}
                     onChange={(v) => setReasons((r) => ({ ...r, [g.id]: v }))}
                     maxLength={280} />
-                  <Button color="secondary-destructive" isDisabled={pending} onPress={() => review(g.id, false)}>
-                    Reject</Button>
+                  <div className="flex gap-2">
+                  <Button color="secondary" isDisabled={pending || !reasons[g.id]?.trim()} onPress={() => review(g.id, false)}>
+                    Send back</Button>
                   <Button color="tertiary" onPress={() => setRejecting(null)}>
                     Cancel</Button>
+                  </div>
                 </div>
               ) : (
                 <div className="flex gap-2">
                   <Button size="sm" className="gap-2" isDisabled={pending} onPress={() => review(g.id, true)} iconLeading={Check}>Approve</Button>
-                  <Button size="sm" color="secondary" className="gap-2" isDisabled={pending} onPress={() => setRejecting(g.id)} iconLeading={X}>Reject</Button>
+                  <Button size="sm" color="secondary" className="gap-2" isDisabled={pending} onPress={() => setRejecting(g.id)} iconLeading={ChevronLeft}>Send back</Button>
                 </div>
               )}
             </div>

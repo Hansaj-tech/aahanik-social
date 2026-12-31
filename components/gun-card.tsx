@@ -21,9 +21,9 @@ import { cn } from '@/lib/utils'
 
 const STATUS_NOTE: Record<GunView['status'], string | null> = {
   approved: null,
-  pending: 'Waiting for a Kshetra admin to approve it. Until then, only you and the admin can see it.',
-  rejected: 'Your Kshetra admin did not approve this ગુણ.',
-  hidden: 'Hidden from your profile and the feed. Only you, the writer and your Kshetra admin can see it.',
+  pending: 'Waiting for a moderator to approve it. Until then, only you and the moderators can see it.',
+  rejected: 'Sent back by a moderator.',
+  hidden: 'Hidden from your profile and the feed. Only you, the writer and the moderators can see it.',
 }
 
 export function GunCard({
@@ -117,8 +117,11 @@ export function GunCard({
       const res = await editGunAction({ id: gun.id, body: trimmed })
       if (res.ok) {
         setBody(trimmed)
-        setEditedAt(new Date().toISOString())
         setEditing(false)
+        if (status === 'rejected') {
+          setStatus(res.data)
+          toast.success('Sent for approval again')
+        } else setEditedAt(new Date().toISOString())
       } else toast.error(res.error)
     })
   }
@@ -222,7 +225,7 @@ export function GunCard({
               Cancel
             </Button>
             <Button size="sm" color="primary" onPress={onSaveEdit} isDisabled={pending}>
-              {pending ? 'Saving…' : 'Save'}
+              {status === 'rejected' ? (pending ? 'Sending…' : 'Send again') : pending ? 'Saving…' : 'Save'}
             </Button>
           </div>
         </div>
@@ -276,10 +279,25 @@ export function GunCard({
       />
 
       {STATUS_NOTE[status] && (
-        <p className="mt-3 rounded-2xl bg-orange-50 px-3 py-2 text-body dark:bg-surface-elevated">
-          {STATUS_NOTE[status]}
-          {status === 'rejected' && gun.rejectReason ? ` Reason: ${gun.rejectReason}` : ''}
-        </p>
+        <div className="mt-3 rounded-2xl bg-orange-50 px-3 py-2 text-body dark:bg-surface-elevated">
+          <p>
+            {STATUS_NOTE[status]}
+            {status === 'rejected' && gun.rejectReason ? ` What to change: ${gun.rejectReason}` : ''}
+          </p>
+          {status === 'rejected' && isAuthor && !editing && (
+            <Button
+              size="sm"
+              color="secondary"
+              className="my-2"
+              onPress={() => {
+                setEditDraft(body)
+                setEditing(true)
+              }}
+            >
+              Edit and send again
+            </Button>
+          )}
+        </div>
       )}
 
       <footer className="mt-2 flex items-center gap-1">

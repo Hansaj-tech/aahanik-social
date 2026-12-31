@@ -10,6 +10,7 @@ import { GunCard } from '@/components/gun-card'
 import { BadgeStrip } from '@/components/badge-strip'
 import { StatTiles } from '@/components/stat-tiles'
 import { MonthlyReportQuickButton } from '@/components/profile/monthly-report-quick-button'
+import { seesMembers } from '@/lib/policy'
 import { ShareStreakButton } from '@/components/profile/share-streak-button'
 import { getConfig } from '@/lib/dal/config'
 import { USERNAME_RE } from '@/lib/constants'
@@ -62,7 +63,7 @@ export default async function ProfilePage({
             {me.role !== 'member' && (
               <>
                 <Button color="tertiary" className="px-3" href="/admin" iconLeading={<ShieldCheck data-icon="leading" />}>Admin</Button>
-                <Button color="tertiary" className="px-3" href="/admin/users" iconLeading={<UsersIcon data-icon="leading" />}>Users</Button>
+                {seesMembers(me.role) && <Button color="tertiary" className="px-3" href="/admin/users" iconLeading={<UsersIcon data-icon="leading" />}>Users</Button>}
               </>
             )}
             <MonthlyReportQuickButton />

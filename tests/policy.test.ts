@@ -4,11 +4,14 @@ import {
   canEditGun,
   canHideGun,
   canModerate,
+  canSeeMembers,
   canViewGun,
   displayStreak,
   escapeLike,
   isWithinWindow,
   longestRun,
+  memberKshetras,
+  moderatedKshetras,
   streakFromDates,
   tierIndex,
   type Actor,
@@ -24,6 +27,26 @@ describe('moderation', () => {
     expect(canModerate(k2Admin, 'K2')).toBe(true)
     expect(canModerate(k2Admin, 'K1')).toBe(false)
     expect(canModerate(admin, 'K9')).toBe(true)
+  })
+})
+
+describe('the role ladder', () => {
+  const moderator: Actor = { id: 'mod', role: 'moderator', kshetra: 'K1', adminKshetras: ['K2'] }
+  it('moderators approve in their Kshetras, but never see members’ data', () => {
+    expect(canModerate(moderator, 'K2')).toBe(true)
+    expect(canModerate(moderator, 'K1')).toBe(false) // their own Kshetra, but not one they look after
+    expect(canSeeMembers(moderator, 'K2')).toBe(false)
+    expect(memberKshetras(moderator)).toEqual([])
+  })
+  it('Kshetra admins do both, in their Kshetras only', () => {
+    expect(canModerate(k2Admin, 'K2') && canSeeMembers(k2Admin, 'K2')).toBe(true)
+    expect(canModerate(k2Admin, 'K1') || canSeeMembers(k2Admin, 'K1')).toBe(false)
+  })
+  it('super admins do both everywhere, and members neither', () => {
+    expect([moderatedKshetras(admin), memberKshetras(admin)]).toEqual([null, null])
+    expect(canSeeMembers(admin, 'K9')).toBe(true)
+    // Kshetras left over from an old role give nothing.
+    expect(canModerate({ ...member, adminKshetras: ['K2'] }, 'K2') || canSeeMembers({ ...member, adminKshetras: ['K2'] }, 'K2')).toBe(false)
   })
 })
 

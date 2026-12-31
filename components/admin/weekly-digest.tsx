@@ -1,21 +1,18 @@
 import { Crown } from '@/components/icons'
 import { UserAvatar } from '@/components/user-avatar'
-import type { DigestRow } from '@/lib/dal/leaderboard'
+import type { ReportRow } from '@/lib/kshetra-report'
 
 const pts = (n: number) => n.toLocaleString('en-IN')
 
 /** A read-only snapshot for admins: top 3 by overall Rajipo, per Kshetra. */
-export function WeeklyDigest({ groups }: { groups: { kshetra: string; top: DigestRow[] }[] }) {
-  if (groups.length === 0) {
-    return <p className="text-body text-muted-foreground">No Kshetras with members yet.</p>
-  }
-
+export function WeeklyDigest({ groups }: { groups: { kshetra: string; rows: ReportRow[] }[] }) {
+  const tops = groups.map((g) => ({ kshetra: g.kshetra, top: [...g.rows].sort((a, b) => b.rajipo - a.rajipo).slice(0, 3) }))
   return (
     <section>
       <h2 className="font-display text-heading">Digest</h2>
       <p className="mt-1 text-body text-muted-foreground">Top 3 by overall Rajipo, per Kshetra.</p>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        {groups.map((g) => (
+        {tops.map((g) => (
           <div key={g.kshetra} className="rounded-2xl bg-background p-4 shadow-card">
             <p className="font-display text-body">{g.kshetra}</p>
             {g.top.length === 0 ? (
@@ -27,7 +24,7 @@ export function WeeklyDigest({ groups }: { groups: { kshetra: string; top: Diges
                     {i === 0 ? <Crown aria-hidden weight="fill" className="h-4 w-4 shrink-0 text-genda" /> : <span className="w-4 shrink-0 text-center text-caption text-muted-foreground">{i + 1}</span>}
                     <UserAvatar name={r.displayName} src={r.avatarUrl} className="h-7 w-7 shrink-0" />
                     <span className="min-w-0 flex-1 truncate text-body font-medium">{r.displayName}</span>
-                    <span className="shrink-0 text-body font-display tabular-nums text-brand-700">{pts(r.points)}</span>
+                    <span className="shrink-0 text-body font-display tabular-nums text-brand-700">{pts(r.rajipo)}</span>
                   </li>
                 ))}
               </ul>
