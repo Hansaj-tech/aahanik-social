@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { StreakIcon, SparkleIcon, FullDayIcon, Lock, Pencil, PenLine, ShieldCheck, UsersIcon } from '@/components/icons'
+import { StreakIcon, SparkleIcon, FullDayIcon, Lock, Pencil, PenLine } from '@/components/icons'
 import { requireUserPage, toActor } from '@/lib/dal/session'
 import { getPublicProfile } from '@/lib/dal/users'
 import { getProfileCounts, getProfileGuns } from '@/lib/dal/guns'
@@ -10,7 +10,6 @@ import { GunCard } from '@/components/gun-card'
 import { BadgeStrip } from '@/components/badge-strip'
 import { StatTiles } from '@/components/stat-tiles'
 import { MonthlyReportQuickButton } from '@/components/profile/monthly-report-quick-button'
-import { seesMembers } from '@/lib/policy'
 import { ShareStreakButton } from '@/components/profile/share-streak-button'
 import { getConfig } from '@/lib/dal/config'
 import { USERNAME_RE } from '@/lib/constants'
@@ -60,12 +59,6 @@ export default async function ProfilePage({
           // every button's text label and, on a narrow phone, wrap onto a second line that
           // sits entirely on this plain background instead of splitting across the band above.
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {me.role !== 'member' && (
-              <>
-                <Button color="tertiary" className="px-3" href="/admin" iconLeading={<ShieldCheck data-icon="leading" />}>Admin</Button>
-                {seesMembers(me.role) && <Button color="tertiary" className="px-3" href="/admin/users" iconLeading={<UsersIcon data-icon="leading" />}>Users</Button>}
-              </>
-            )}
             <MonthlyReportQuickButton />
             <Button color="tertiary" className="px-3" href="/settings" iconLeading={<Pencil data-icon="leading" />}>Edit</Button>
           </div>

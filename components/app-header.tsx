@@ -10,7 +10,7 @@ import { UserAvatar } from '@/components/user-avatar'
 // lucide-react, not components/icons.tsx's filled Material Symbols — the sibling app's
 // navbar dropdown uses lucide's thin outline icons throughout, a different visual
 // language entirely. Matching "exactly" means matching the icon style, not just the color.
-import { User, Trophy, FileText, ShieldCheck, Moon, Sun, LogOut, ChevronDown } from 'lucide-react'
+import { User, Trophy, FileText, Moon, Sun, LogOut, ChevronDown } from 'lucide-react'
 import { useThemePref } from '@/components/theme-toggle'
 import { cn } from '@/lib/utils'
 
@@ -19,7 +19,6 @@ interface AppHeaderProps {
   displayName: string
   avatarUrl: string | null
   kshetra: string
-  isAdmin: boolean
   /** True when something the person hasn't seen yet needs their attention — drives the red dot on the avatar. */
   needsAttention: boolean
 }
@@ -54,7 +53,7 @@ function Row({
 
 /** Sticky top bar: logo left, avatar (+ dropdown, + a red dot when something needs attention) right.
  * Sits alongside the existing bottom tab bar, not in place of it. */
-export function AppHeader({ username, displayName, avatarUrl, kshetra, isAdmin, needsAttention }: AppHeaderProps) {
+export function AppHeader({ username, displayName, avatarUrl, kshetra, needsAttention }: AppHeaderProps) {
   const router = useRouter()
   const [pref, choose] = useThemePref()
   const [signingOut, startSignOut] = useTransition()
@@ -121,12 +120,6 @@ export function AppHeader({ username, displayName, avatarUrl, kshetra, isAdmin, 
                 <FileText aria-hidden strokeWidth={2} className="h-4 w-4 shrink-0 text-orange-500 dark:text-genda" />
                 Monthly Report
               </Row>
-              {isAdmin && (
-                <Row href="/admin" textValue="Admin Panel">
-                  <ShieldCheck aria-hidden strokeWidth={2} className="h-4 w-4 shrink-0 text-orange-500 dark:text-genda" />
-                  Admin Panel
-                </Row>
-              )}
 
               <Dropdown.Separator />
 

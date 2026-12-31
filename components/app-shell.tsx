@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { AahanikTab, FeedTab, LeaderboardTab, ProfileTab } from '@/components/icons'
+import { AahanikTab, FeedTab, LeaderboardTab, ProfileTab, ShieldCheck } from '@/components/icons'
 import { trackPath } from '@/lib/nav-stack'
 import { cn } from '@/lib/utils'
 import { InstallPrompt } from '@/components/install-prompt'
@@ -27,6 +27,8 @@ export function AppShell({ username, me, children }: ShellProps) {
     { href: '/', label: 'Aahanik', icon: AahanikTab, active: pathname === '/' },
     { href: '/leaderboard', label: 'Leaderboard', icon: LeaderboardTab, active: pathname.startsWith('/leaderboard') },
     { href: '/feed', label: 'Feed', icon: FeedTab, active: pathname.startsWith('/feed') || pathname.startsWith('/gun/') },
+    // Moderators and admins track their Aahanik like everyone else; this is one tab more, not instead.
+    ...(me?.isAdmin ? [{ href: '/admin', label: 'Admin', icon: ShieldCheck, active: pathname.startsWith('/admin') }] : []),
     { href: username ? `/u/${username}` : '/me', label: 'Profile', icon: ProfileTab, active: pathname === `/u/${username}` || pathname === '/settings' },
   ]
 
@@ -40,7 +42,6 @@ export function AppShell({ username, me, children }: ShellProps) {
           displayName={me.displayName}
           avatarUrl={me.avatarUrl}
           kshetra={me.kshetra}
-          isAdmin={me.isAdmin}
           needsAttention={me.needsAttention}
         />
       )}

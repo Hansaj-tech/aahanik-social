@@ -13,7 +13,7 @@ export default async function AdminUsersPage() {
 
   return (
     <div className="flex flex-col gap-4 pb-6">
-      <BackLink fallback={`/u/${me.username}`} />
+      <BackLink fallback="/admin" />
       <div className="px-4">
         <UsersDirectory members={members} />
       </div>
