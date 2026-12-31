@@ -32,7 +32,7 @@ export function moderatedKshetras(actor: Actor): string[] | null {
 
 export interface GunAccess {
   authorId: string
-  subjectId: string
+  subjectId: string | null
   kshetra: string
   status: GunStatus
 }

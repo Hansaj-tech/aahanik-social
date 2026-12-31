@@ -1,15 +1,21 @@
 'use client'
 
 import { useEffect, useState, useTransition } from 'react'
+import { useRouter } from 'next/navigation'
 import { Badge } from '@/components/base/badges/badges'
-import { ChevronDown } from '@/components/icons'
+import { AtSign, ChevronDown } from '@/components/icons'
 import { UserAvatar } from '@/components/user-avatar'
 import { Bone } from '@/components/skeletons'
 import { GunCard } from '@/components/gun-card'
-import { getMemberBreakdownAction, getMemberGunsAction, getMemberLogsAction } from '@/app/actions/admin'
+import { Input } from '@/components/base/input/input'
+import { TextArea } from '@/components/base/textarea/textarea'
+import { Button } from '@/components/base/buttons/button'
+import { Select } from '@/components/base/select/select'
+import { getMemberBreakdownAction, getMemberGunsAction, getMemberLogsAction, adminUpdateProfileAction } from '@/app/actions/admin'
 import type { ActivityStat, DailyLogDay, LogMember } from '@/lib/dal/admin-logs'
 import type { GunView } from '@/lib/dal/guns'
 import type { Role } from '@/db'
+import { KSHETRAS, type Kshetra } from '@/lib/constants'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -215,10 +221,79 @@ function Guns({ username, viewerUsername }: { username: string; viewerUsername: 
   )
 }
 
-/** Full admin view of one member — stats, activity breakdown, ગુણ, and the last 30 days —
- * reached from the Users directory (so a Kshetra admin already picked a member by
- * clicking a row; no in-page search here). */
-export function MemberDetail({ member, viewerUsername }: { member: LogMember; viewerUsername: string }) {
+/** A Kshetra admin may only move a member into a Kshetra they themselves moderate — the
+ * server re-checks this (lib/dal/users.ts's adminUpdateProfile); this just keeps the
+ * picklist from offering a choice that would be rejected. null = app admin, any Kshetra. */
+function EditProfile({ member, allowedKshetras, onSaved }: { member: LogMember; allowedKshetras: string[] | null; onSaved: (next: Pick<LogMember, 'username' | 'displayName' | 'bio' | 'kshetra'>) => void }) {
+  const [open, setOpen] = useState(false)
+  const [username, setUsername] = useState(member.username)
+  const [displayName, setDisplayName] = useState(member.displayName)
+  const [bio, setBio] = useState(member.bio ?? '')
+  const [kshetra, setKshetra] = useState(member.kshetra)
+  const [saving, startSave] = useTransition()
+  const kshetraChoices = allowedKshetras === null ? [...KSHETRAS] : [...new Set([member.kshetra, ...allowedKshetras])]
+
+  const save = () =>
+    startSave(async () => {
+      const res = await adminUpdateProfileAction({ targetUsername: member.username, username, displayName, bio, kshetra: kshetra as Kshetra })
+      if (res.ok) {
+        toast.success('Changes saved')
+        onSaved({ username, displayName, bio: bio || null, kshetra })
+      } else toast.error(res.error)
+    })
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex items-center justify-between gap-3 text-left">
+        <h3 className="text-body font-display">Edit profile</h3>
+        <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform duration-150', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            save()
+          }}
+        >
+          <Input label="Username" id={`admin-username-${member.id}`} icon={AtSign} value={username} onChange={(v) => setUsername(v.toLowerCase())} maxLength={20} />
+          <Input label="Name" id={`admin-name-${member.id}`} value={displayName} onChange={setDisplayName} maxLength={60} />
+          <TextArea label="Bio" id={`admin-bio-${member.id}`} value={bio} onChange={setBio} maxLength={280} rows={3} placeholder="A line about them" />
+          <Select
+            label="Kshetra"
+            selectedKey={kshetra}
+            onSelectionChange={(key) => setKshetra(String(key))}
+            items={kshetraChoices.map((k) => ({ id: k, label: k }))}
+          >
+            {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+          </Select>
+          <Button type="submit" isDisabled={saving} className="h-11 self-start rounded-full px-6">
+            {saving ? 'Saving…' : 'Save changes'}
+          </Button>
+        </form>
+      )}
+    </div>
+  )
+}
+
+/** Full admin view of one member — stats, activity breakdown, ગુણ, the last 30 days, and
+ * (for whichever admin is allowed to moderate this member's Kshetra) an edit form — reached
+ * from the Users directory (so a Kshetra admin already picked a member by clicking a row; no
+ * in-page search here). */
+export function MemberDetail({
+  member: initialMember,
+  viewerUsername,
+  viewerIsAppAdmin,
+  viewerAdminKshetras,
+}: {
+  member: LogMember
+  viewerUsername: string
+  viewerIsAppAdmin: boolean
+  viewerAdminKshetras: string[]
+}) {
+  const router = useRouter()
+  const [member, setMember] = useState(initialMember)
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-4 rounded-[24px] bg-background p-4 shadow-card">
@@ -242,6 +317,18 @@ export function MemberDetail({ member, viewerUsername }: { member: LogMember; vi
           <Stat value={`${member.longestStreak}d`} label="Longest streak" />
           <Stat value={String(member.perfectDaysCount)} label="100% days" />
         </div>
+      </div>
+
+      <div className="rounded-[24px] bg-background p-4 shadow-card">
+        <EditProfile
+          member={member}
+          allowedKshetras={viewerIsAppAdmin ? null : viewerAdminKshetras}
+          onSaved={(next) => {
+            setMember((m) => ({ ...m, ...next }))
+            // The URL (and the Kshetra report/users list cache) is keyed by the old username.
+            if (next.username !== member.username) router.replace(`/admin/users/${next.username}`)
+          }}
+        />
       </div>
 
       <div className="rounded-[24px] bg-background p-4 shadow-card">

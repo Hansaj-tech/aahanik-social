@@ -4,6 +4,7 @@ import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type Bonus
 import { activeDateFor, addDays, isWithinWindow, localDateFor, streakFromDates, type Actor } from '@/lib/policy'
 import { monthKey, weekKey } from '@/lib/rajipo-period'
 import { getConfig } from '@/lib/dal/config'
+import { BACKFILL_DAYS } from '@/lib/constants'
 
 export type Activity = ActivityDoc
 
@@ -50,8 +51,8 @@ export interface TrackerState {
   /** The 7 days ending on `date`: how many (currently active) main tasks were done each day,
    * and whether it was an actual recorded 100% day (from perfectDays, not re-derived). */
   week: { date: string; done: number; full: boolean }[]
-  /** The day before, which can still be filled in to save a streak. */
-  previous: { date: string; done: string[]; points: number; available: string[] }
+  /** The BACKFILL_DAYS days before `date` (most recent first), which can still be filled in to save a streak. */
+  pastDays: { date: string; done: string[]; points: number; available: string[] }[]
 }
 
 /** Pass `knownTz` and `knownUser` when the user doc is already loaded (every page
@@ -66,7 +67,6 @@ export async function getTracker(actor: Actor, knownTz?: string, knownUser?: Pic
   // false positive from `now` sitting late at night (close to tomorrow in UTC math).
   const calendarToday = localDateFor(tz)
   const since = addDays(date, -400)
-  const prevDate = addDays(date, -1)
 
   // listActivities and the user-scoped reads don't depend on each other — run them
   // together rather than waiting on the activities query before starting the rest.
@@ -122,12 +122,15 @@ export async function getTracker(actor: Actor, knownTz?: string, knownUser?: Pic
     streak: streakFromDates(perfectDates, date),
     longestStreak: me?.longestStreak ?? 0,
     week,
-    previous: {
-      date: prevDate,
-      done: acts.filter((a) => !a.oneTime && byActivity.get(a.id)?.includes(prevDate)).map((a) => a.id),
-      points: historySnap.docs.find((d) => d.id === prevDate)?.data()?.totalPoints ?? 0,
-      available: acts.filter((a) => !a.oneTime && isWithinWindow(prevDate, a.startDate, a.endDate)).map((a) => a.id),
-    },
+    pastDays: Array.from({ length: BACKFILL_DAYS }, (_, i) => {
+      const d = addDays(date, -(i + 1))
+      return {
+        date: d,
+        done: acts.filter((a) => !a.oneTime && byActivity.get(a.id)?.includes(d)).map((a) => a.id),
+        points: historySnap.docs.find((doc) => doc.id === d)?.data()?.totalPoints ?? 0,
+        available: acts.filter((a) => !a.oneTime && isWithinWindow(d, a.startDate, a.endDate)).map((a) => a.id),
+      }
+    }),
   }
 }
 
@@ -145,23 +148,23 @@ export async function getTracker(actor: Actor, knownTz?: string, knownUser?: Pic
  * could race on the streak recompute) — acceptable here since the UI
  * disables the control mid-request and a later tick self-corrects it.
  */
-export type Day = 'today' | 'previous'
-
 export async function setActivity(
   actor: Actor,
   activityId: string,
   done: boolean,
-  day: Day = 'today',
+  /** 0 = today, 1..BACKFILL_DAYS = that many days back. */
+  daysAgo: number = 0,
   knownTz?: string,
 ): Promise<{ todayPoints: number; rajipo: number; streak: number }> {
+  if (!Number.isInteger(daysAgo) || daysAgo < 0 || daysAgo > BACKFILL_DAYS) throw new TrackerError('Invalid day')
   const active = knownTz ? activeDateFor(knownTz) : await activeDate(actor)
-  const date = day === 'previous' ? addDays(active, -1) : active
+  const date = addDays(active, -daysAgo)
 
   const db = adminDb()
   const actSnap = await db.collection(COL.activities).doc(activityId).get()
   const act = actSnap.data() as ActivityDoc | undefined
   if (!act || !act.active || !isWithinWindow(date, act.startDate, act.endDate)) throw new TrackerError('This task isn’t available today')
-  if (act.oneTime && day === 'previous') throw new TrackerError('One-time tasks can only be ticked on the day')
+  if (act.oneTime && daysAgo !== 0) throw new TrackerError('One-time tasks can only be ticked on the day')
 
   const userRef = db.collection(COL.users).doc(actor.id)
   const dayRef = userRef.collection(SUBCOL.activityLogs).doc(date)
@@ -229,7 +232,7 @@ export async function setActivity(
       streak = me.streak
       lastSubmittedDate = me.lastSubmittedDate
       longestStreak = me.longestStreak
-    } else if (isPerfect && day === 'today') {
+    } else if (isPerfect && daysAgo === 0) {
       // Common path: the tick that completes today. O(1) off stored fields — no range scan needed,
       // since "yesterday was perfect" plus the existing streak fully determines the new one.
       const bonus = cfg.perfectDayBonus ?? 0

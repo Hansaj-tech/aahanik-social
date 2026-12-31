@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Button } from '@/components/base/buttons/button'
 import { TaskListCard } from '@/components/home/task-list-card'
 import { TaskRow, type TaskData } from '@/components/home/task-row'
 import { StarIcon, SparkleIcon, StreakIcon } from '@/components/icons'
@@ -16,15 +15,13 @@ import { BadgeRow } from '@/components/home/badge-row'
 import { ticksSettledAction, toggleActivityAction, acknowledgeBadgeCelebrationAction } from '@/app/actions/tracker'
 import { WeekStrip, type WeekDay } from '@/components/home/week-strip'
 import { encouragement, nextTaskLabel } from '@/lib/encouragement'
-import { ACTIVITY_GROUPS, type ActivityGroup } from '@/lib/constants'
+import { ACTIVITY_GROUPS, BACKFILL_DAYS, type ActivityGroup } from '@/lib/constants'
 import { tierIndex } from '@/lib/policy'
 import { swaminiVatoLink, vachnamrutLink } from '@/lib/vanchan-links'
 import type { TrackerState } from '@/lib/dal/tracker'
 import type { ReminderPref } from '@/lib/dal/push'
 import type { AppConfigData } from '@/db'
 import { cn } from '@/lib/utils'
-
-type Day = 'today' | 'previous'
 
 interface Props {
   initial: TrackerState
@@ -56,9 +53,16 @@ const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:0
 
 export function TodayView({ initial, config, quote, reminders, showLogsNotice, lastCelebratedBadgeIndex, firstName, username }: Props) {
   const [reminderBy, setReminderBy] = useState(() => new Map(reminders.map((r) => [r.activityId, r])))
-  const [day, setDay] = useState<Day>('today')
-  const [doneBy, setDoneBy] = useState(() => ({ today: new Set(initial.done), previous: new Set(initial.previous.done) }))
-  const [pointsBy, setPointsBy] = useState({ today: initial.todayPoints, previous: initial.previous.points })
+  // 0 = today; 1..BACKFILL_DAYS = that many days back, picked from the date picker below.
+  const [day, setDay] = useState(0)
+  const [doneBy, setDoneBy] = useState<Record<number, Set<string>>>(() => ({
+    0: new Set(initial.done),
+    ...Object.fromEntries(initial.pastDays.map((p, i) => [i + 1, new Set(p.done)])),
+  }))
+  const [pointsBy, setPointsBy] = useState<Record<number, number>>(() => ({
+    0: initial.todayPoints,
+    ...Object.fromEntries(initial.pastDays.map((p, i) => [i + 1, p.points])),
+  }))
   const [totals, setTotals] = useState({ rajipo: initial.rajipo, streak: initial.streak })
   // Per-task streaks, kept client-side so ticking bumps a row's own "N day streak" text
   // immediately instead of waiting on the next full page load — see the +1/-1 math in toggle().
@@ -75,8 +79,8 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
   const [seen, setSeen] = useState(initial)
   if (seen !== initial) {
     setSeen(initial)
-    setDoneBy({ today: new Set(initial.done), previous: new Set(initial.previous.done) })
-    setPointsBy({ today: initial.todayPoints, previous: initial.previous.points })
+    setDoneBy({ 0: new Set(initial.done), ...Object.fromEntries(initial.pastDays.map((p, i) => [i + 1, new Set(p.done)])) })
+    setPointsBy({ 0: initial.todayPoints, ...Object.fromEntries(initial.pastDays.map((p, i) => [i + 1, p.points])) })
     setTotals({ rajipo: initial.rajipo, streak: initial.streak })
     setStreaksBy({ ...initial.streaks })
   }
@@ -90,8 +94,19 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     }
   }, [])
 
-  const prevAvailable = useMemo(() => new Set(initial.previous.available), [initial.previous.available])
-  const acts = day === 'today' ? initial.activities : initial.activities.filter((a) => prevAvailable.has(a.id))
+  // Which (non-one-time) tasks were actually available on each backfillable past day —
+  // offset 1..BACKFILL_DAYS, keyed the same way as doneBy/pointsBy.
+  const availableByOffset = useMemo(() => {
+    const m = new Map<number, Set<string>>()
+    initial.pastDays.forEach((p, i) => m.set(i + 1, new Set(p.available)))
+    return m
+  }, [initial.pastDays])
+  const mainByOffset = (offset: number) =>
+    offset === 0
+      ? initial.activities.filter((a) => a.kind === 'main')
+      : initial.activities.filter((a) => a.kind === 'main' && availableByOffset.get(offset)?.has(a.id))
+
+  const acts = day === 0 ? initial.activities : initial.activities.filter((a) => availableByOffset.get(day)?.has(a.id))
   const main = acts.filter((a) => a.kind === 'main')
   const bonus = acts.filter((a) => a.kind === 'bonus')
   const done = doneBy[day]
@@ -108,20 +123,21 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     }
     return [...m.entries()]
   })()
-  const prevMain = initial.activities.filter((a) => a.kind === 'main' && prevAvailable.has(a.id))
-  // Today and yesterday follow the ticks on screen; older days come from the server, where
-  // "full" is the actual recorded 100% day (lib/dal/tracker.ts), not re-derived against
-  // today's current main-task list — a task added or removed since would otherwise make a
-  // past day's mark wrong.
+  // Today and the backfillable past days follow the ticks on screen; older days come from
+  // the server, where "full" is the actual recorded 100% day (lib/dal/tracker.ts), not
+  // re-derived against today's current main-task list — a task added or removed since
+  // would otherwise make a past day's mark wrong.
   const week: WeekDay[] = initial.week.map((w) => {
-    const isPrev = w.date === initial.previous.date
-    const live = isPrev || w.date === initial.date
-    const list = isPrev ? prevMain : initial.activities.filter((a) => a.kind === 'main')
-    const n = live ? list.filter((a) => doneBy[isPrev ? 'previous' : 'today'].has(a.id)).length : w.done
+    const pastIdx = initial.pastDays.findIndex((p) => p.date === w.date)
+    const isToday = w.date === initial.date
+    const offset = isToday ? 0 : pastIdx + 1
+    const live = isToday || pastIdx >= 0
+    const list = live ? mainByOffset(offset) : []
+    const n = live ? list.filter((a) => doneBy[offset]?.has(a.id)).length : w.done
     const full = live ? list.length > 0 && n >= list.length : w.full
     return { date: w.date, mark: n === 0 ? 'none' : full ? 'full' : 'some' }
   })
-  const prevLeft = prevMain.filter((a) => !doneBy.previous.has(a.id)).length
+  const leftByOffset = (offset: number) => mainByOffset(offset).filter((a) => !doneBy[offset]?.has(a.id)).length
 
   const tasks = useMemo(() => {
     const v = config.vanchan ?? {}
@@ -154,13 +170,13 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     // Rajipo number shows too little, then visibly jumps once the slower confirmation lands.
     const bonusDelta = isMain && wasPerfect !== willBePerfect ? (config.perfectDayBonus ?? 0) * (willBePerfect ? 1 : -1) : 0
     const pts = basePts + bonusDelta
-    const completesToday = d === 'today' && on && isMain && count === main.length - 1
+    const completesToday = d === 0 && on && isMain && count === main.length - 1
     // Both predicted the same way the Rajipo delta above is: a day-level streak and a
     // per-task streak are exactly +1 once today's own tick lands, −1 if it's undone — see
     // lib/policy.ts's streakFromDates — so there's no need to wait on the server's slower
     // confirmation before the number on screen moves.
     const dayStreakDelta = isMain && wasPerfect !== willBePerfect ? (willBePerfect ? 1 : -1) : 0
-    const taskStreakDelta = d === 'today' && !tasks.get(id)?.oneTime ? (on ? 1 : -1) : 0
+    const taskStreakDelta = d === 0 && !tasks.get(id)?.oneTime ? (on ? 1 : -1) : 0
     const apply = (add: boolean, delta: number, dayStreakD: number, taskStreakD: number) => {
       setDoneBy((s) => {
         const n = new Set(s[d])
@@ -199,9 +215,13 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     }
   }
 
-  const dayDate = day === 'today' ? initial.date : initial.previous.date
+  const dayDate = day === 0 ? initial.date : initial.pastDays[day - 1].date
   const todayLabel = initial.isYesterday ? 'Yesterday' : 'Today'
-  const prevLabel = initial.isYesterday ? fmt(initial.previous.date, { weekday: 'short', day: 'numeric' }) : 'Yesterday'
+  // Offset 1 is the literal calendar day before `date` unless the grace period has already
+  // shifted "today" back by one (isYesterday) — same special case the single "fill in
+  // yesterday" link used to handle, just generalized to every offset in the picker.
+  const dayLabel = (offset: number, date: string) =>
+    offset === 1 && !initial.isYesterday ? 'Yesterday' : fmt(date, { weekday: 'short', day: 'numeric' })
 
   const rows = (list: typeof main) =>
     list.map((a) => (
@@ -209,35 +229,50 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
         key={a.id}
         task={tasks.get(a.id)!}
         done={done.has(a.id)}
-        streak={day === 'today' ? (streaksBy[a.id] ?? 0) : 0}
+        streak={day === 0 ? (streaksBy[a.id] ?? 0) : 0}
         onToggle={() => toggle(a.id)}
         reminder={reminderBy.get(a.id)}
         onReminderSaved={(pref) => setReminderBy((m) => new Map(m).set(a.id, pref))}
       />
     ))
 
-  // Shared between both layouts below — identical regardless of which one's showing.
-  const prevDayNotice = day === 'previous' && (
-    <div className="flex items-center justify-between gap-3">
-      <p className="text-caption text-muted-foreground">
-        Forgot something on {fmt(dayDate, { weekday: 'long', day: 'numeric', month: 'short' })}? Tick it here to keep your streak.
-      </p>
-      <Button color="secondary" className="shrink-0" onPress={() => setDay('today')}>
-        Back to {todayLabel.toLowerCase()}
-      </Button>
+  // A persistent date picker: today, plus up to BACKFILL_DAYS days back, so a missed
+  // Aahanik can still be filled in without losing the streak. A small dot flags a past
+  // day that still has something left to tick.
+  const dayPicker = (
+    <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Choose a day to fill in">
+      {Array.from({ length: BACKFILL_DAYS + 1 }, (_, offset) => {
+        const date = offset === 0 ? initial.date : initial.pastDays[offset - 1].date
+        const label = offset === 0 ? todayLabel : dayLabel(offset, date)
+        const flagged = offset !== 0 && day !== offset && leftByOffset(offset) > 0
+        return (
+          <button
+            key={offset}
+            type="button"
+            onClick={() => setDay(offset)}
+            aria-pressed={day === offset}
+            className={cn(
+              'relative shrink-0 rounded-full px-4 py-2 text-caption font-medium transition-colors',
+              day === offset
+                ? 'bg-orange-500 text-white dark:bg-genda'
+                : 'bg-orange-50 text-orange-600 hover:bg-orange-100 dark:bg-surface-elevated dark:text-muted-foreground',
+            )}
+          >
+            {label}
+            {flagged && <span aria-hidden className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-red-500" />}
+          </button>
+        )
+      })}
     </div>
   )
-  const fillInLink = day === 'today' && prevLeft > 0 && (
-    <button
-      type="button"
-      onClick={() => setDay('previous')}
-      className="min-h-11 self-center px-4 text-caption text-muted-foreground underline-offset-4 transition-colors hover:text-ink hover:underline"
-    >
-      Missed something {prevLabel === 'Yesterday' ? 'yesterday' : `on ${prevLabel}`}? Fill it in
-    </button>
+  // Shared between both layouts below — identical regardless of which one's showing.
+  const pastDayNotice = day !== 0 && (
+    <p className="px-1 text-caption text-muted-foreground">
+      Forgot something on {fmt(dayDate, { weekday: 'long', day: 'numeric', month: 'short' })}? Tick it here to keep your streak.
+    </p>
   )
   const mainCard = (
-    <TaskListCard title={day === 'today' ? 'Today’s Aahanik' : `Aahanik on ${fmt(dayDate, { weekday: 'long' })}`} done={count} total={main.length}>
+    <TaskListCard title={day === 0 ? 'Today’s Aahanik' : `Aahanik on ${fmt(dayDate, { weekday: 'long' })}`} done={count} total={main.length}>
       {rows(main)}
     </TaskListCard>
   )
@@ -283,7 +318,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-orange-400 dark:text-genda">{fmt(dayDate, { weekday: 'long', month: 'short', day: 'numeric' })}</p>
             <h1 className="mt-0.5 text-xl font-bold text-orange-900 dark:text-ink">
-              {day === 'today' ? `${greeting(initial.hour)}, ${firstName} 🙏` : 'Aahanik'}
+              {day === 0 ? `${greeting(initial.hour)}, ${firstName} 🙏` : 'Aahanik'}
             </h1>
           </div>
           {/* The sibling's dashboard header has no streak pill here at all — the streak only
@@ -301,7 +336,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
               items={[
                 { icon: SparkleIcon, emoji: '✨', value: totals.rajipo.toLocaleString('en-IN'), label: 'Rajipo', tone: 'amber' },
                 { icon: StreakIcon, emoji: '🔥', value: `${totals.streak}`, suffix: 'd', label: 'Day streak', tone: 'orange' },
-                { icon: StarIcon, emoji: '⭐', value: `${pointsBy[day]}`, suffix: 'pts', label: day === 'today' ? 'Today' : 'That day', tone: 'emerald' },
+                { icon: StarIcon, emoji: '⭐', value: `${pointsBy[day]}`, suffix: 'pts', label: day === 0 ? 'Today' : 'That day', tone: 'emerald' },
               ]}
             />
           </div>
@@ -320,7 +355,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
           const allDone = main.length > 0 && count === main.length
           return (
             <section
-              aria-label={day === 'today' ? 'Today’s progress' : `Progress on ${fmt(dayDate, { weekday: 'long' })}`}
+              aria-label={day === 0 ? 'Today’s progress' : `Progress on ${fmt(dayDate, { weekday: 'long' })}`}
               className={cn(
                 'rounded-3xl border p-5 transition-colors duration-300',
                 allDone
@@ -331,12 +366,12 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <p className={cn('text-caption', allDone ? 'text-white/80' : 'text-muted-foreground')}>
-                    {day === 'today' ? 'Today’s' : `${fmt(dayDate, { weekday: 'long' })}’s`} Progress
+                    {day === 0 ? 'Today’s' : `${fmt(dayDate, { weekday: 'long' })}’s`} Progress
                   </p>
                   <h2 aria-live="polite" className={cn('mt-1 text-balance text-heading', allDone ? 'text-white' : 'text-ink')}>
                     {(() => {
                       const left = main.filter((a) => !done.has(a.id)).map((a) => ({ name: a.name, group: groupOf(a.group) }))
-                      const text = encouragement({ left, total: main.length, hour: initial.hour, day })
+                      const text = encouragement({ left, total: main.length, hour: initial.hour, day: day === 0 ? 'today' : 'previous' })
                       const highlight = nextTaskLabel(left)
                       const at = highlight ? text.indexOf(highlight) : -1
                       if (at < 0) return text
@@ -362,7 +397,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
                 />
               </div>
               <p className="sr-only" aria-live="polite">
-                {count} of {main.length} Aahanik done. {bonusCount} of {bonus.length} bonus done. <span key={pointsBy[day]}>{pointsBy[day]} Rajipo {day === 'today' ? 'today' : 'that day'}.</span>
+                {count} of {main.length} Aahanik done. {bonusCount} of {bonus.length} bonus done. <span key={pointsBy[day]}>{pointsBy[day]} Rajipo {day === 0 ? 'today' : 'that day'}.</span>
               </p>
 
               <WeekStrip days={week} streak={totals.streak} current={dayDate} inverted={allDone} />
@@ -375,9 +410,9 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
       </section>
 
       <div className="flex flex-col gap-3 px-4">
-        {prevDayNotice}
+        {dayPicker}
+        {pastDayNotice}
         {mainCard}
-        {fillInLink}
         {bonusCards}
       </div>
 

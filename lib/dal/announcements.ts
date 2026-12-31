@@ -1,6 +1,11 @@
 import 'server-only'
 import { adminDb, COL, SUBCOL, type AnnouncementDoc } from '@/db'
-import { isAppAdmin, type Actor } from '@/lib/policy'
+import { canModerate, isAppAdmin, moderatedKshetras, type Actor } from '@/lib/policy'
+
+/** Whether actor may create/edit/delete an announcement targeted at this kshetra ('everyone' is app-admin only). */
+function canTarget(actor: Actor, kshetra: string | null): boolean {
+  return kshetra === null ? isAppAdmin(actor) : canModerate(actor, kshetra)
+}
 
 export type Announcement = { id: string; message: string; kshetra: string | null; createdAt: string; seen: boolean }
 
@@ -33,25 +38,46 @@ export async function dismissAnnouncement(actor: Actor, id: string): Promise<voi
     .set({ announcementId: id, seenAt: new Date().toISOString() })
 }
 
+/** App admins see every announcement; a Kshetra admin sees only the ones they could act on:
+ * everyone-wide notices (read-only — they can't create those) plus their own Kshetra's. */
 export async function listAll(actor: Actor): Promise<Announcement[]> {
-  if (!isAppAdmin(actor)) throw new Error('Not authorized')
-  const snap = await adminDb().collection(COL.announcements).orderBy('createdAt', 'desc').limit(100).get()
-  // "seen" is meaningless for the admin composer's own list — it manages the announcements, not its own inbox.
-  return snap.docs.map((d) => view(d.data() as AnnouncementDoc, new Set()))
+  if (isAppAdmin(actor)) {
+    const snap = await adminDb().collection(COL.announcements).orderBy('createdAt', 'desc').limit(100).get()
+    // "seen" is meaningless for the admin composer's own list — it manages the announcements, not its own inbox.
+    return snap.docs.map((d) => view(d.data() as AnnouncementDoc, new Set()))
+  }
+  const scope = moderatedKshetras(actor) ?? []
+  if (scope.length === 0) return []
+  const [everyone, mine] = await Promise.all([
+    adminDb().collection(COL.announcements).where('kshetra', '==', null).orderBy('createdAt', 'desc').limit(50).get(),
+    adminDb().collection(COL.announcements).where('kshetra', 'in', scope.slice(0, 10)).orderBy('createdAt', 'desc').limit(50).get(),
+  ])
+  const all = [...everyone.docs, ...mine.docs].map((d) => d.data() as AnnouncementDoc)
+  all.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+  return all.slice(0, 100).map((d) => view(d, new Set()))
 }
 
 export async function createAnnouncement(actor: Actor, message: string, kshetra: string | null) {
-  if (!isAppAdmin(actor)) throw new Error('Not authorized')
+  if (!canTarget(actor, kshetra)) throw new Error('Not authorized')
   const ref = adminDb().collection(COL.announcements).doc()
   await ref.set({ id: ref.id, message, kshetra, createdBy: actor.id, createdAt: new Date().toISOString() })
 }
 
 export async function updateAnnouncement(actor: Actor, id: string, message: string, kshetra: string | null) {
-  if (!isAppAdmin(actor)) throw new Error('Not authorized')
-  await adminDb().collection(COL.announcements).doc(id).update({ message, kshetra })
+  const ref = adminDb().collection(COL.announcements).doc(id)
+  const existing = (await ref.get()).data() as AnnouncementDoc | undefined
+  if (!existing) throw new Error('Not found')
+  // Must be allowed to act on both where it already is and where it's moving to —
+  // otherwise a Kshetra admin could retarget their own notice to 'everyone', or edit one
+  // that was never theirs to begin with.
+  if (!canTarget(actor, existing.kshetra) || !canTarget(actor, kshetra)) throw new Error('Not authorized')
+  await ref.update({ message, kshetra })
 }
 
 export async function deleteAnnouncement(actor: Actor, id: string) {
-  if (!isAppAdmin(actor)) throw new Error('Not authorized')
-  await adminDb().collection(COL.announcements).doc(id).delete()
+  const ref = adminDb().collection(COL.announcements).doc(id)
+  const existing = (await ref.get()).data() as AnnouncementDoc | undefined
+  if (!existing) return
+  if (!canTarget(actor, existing.kshetra)) throw new Error('Not authorized')
+  await ref.delete()
 }

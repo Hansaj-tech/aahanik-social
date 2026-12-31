@@ -14,7 +14,14 @@ import type { Announcement } from '@/lib/dal/announcements'
 
 const ALL_USERS = 'all'
 
-function EditRow({ a, onDone, onCancel }: { a: Announcement; onDone: () => void; onCancel: () => void }) {
+/** The audience choices a composer may pick from: every Kshetra for an app admin, or
+ * just the ones a Kshetra admin administers — never "All users" for the latter. */
+function audienceItems(allowedKshetras: string[] | null) {
+  if (allowedKshetras === null) return [{ id: ALL_USERS, label: 'All users' }, ...KSHETRAS.map((k) => ({ id: k, label: `${k} only` }))]
+  return allowedKshetras.map((k) => ({ id: k, label: `${k} only` }))
+}
+
+function EditRow({ a, allowedKshetras, onDone, onCancel }: { a: Announcement; allowedKshetras: string[] | null; onDone: () => void; onCancel: () => void }) {
   const [message, setMessage] = useState(a.message)
   const [kshetra, setKshetra] = useState(a.kshetra ?? ALL_USERS)
   const [pending, start] = useTransition()
@@ -31,7 +38,7 @@ function EditRow({ a, onDone, onCancel }: { a: Announcement; onDone: () => void;
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-border p-3">
       <TextArea value={message} onChange={(v) => setMessage(v)} rows={3} maxLength={500} />
-      <Select selectedKey={kshetra} onSelectionChange={(key) => setKshetra(String(key))} items={[{ id: ALL_USERS, label: 'All users' }, ...KSHETRAS.map((k) => ({ id: k, label: `${k} only` }))]}>
+      <Select selectedKey={kshetra} onSelectionChange={(key) => setKshetra(String(key))} items={audienceItems(allowedKshetras)}>
         {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
       </Select>
       <div className="flex justify-end gap-2">
@@ -46,10 +53,10 @@ function EditRow({ a, onDone, onCancel }: { a: Announcement; onDone: () => void;
   )
 }
 
-export function NotificationComposer({ announcements }: { announcements: Announcement[] }) {
+export function NotificationComposer({ announcements, allowedKshetras }: { announcements: Announcement[]; allowedKshetras: string[] | null }) {
   const router = useRouter()
   const [message, setMessage] = useState('')
-  const [kshetra, setKshetra] = useState(ALL_USERS)
+  const [kshetra, setKshetra] = useState(allowedKshetras === null ? ALL_USERS : (allowedKshetras[0] ?? ALL_USERS))
   const [editingId, setEditingId] = useState<string | null>(null)
   const [confirmingId, setConfirmingId] = useState<string | null>(null)
   const [pending, start] = useTransition()
@@ -63,7 +70,7 @@ export function NotificationComposer({ announcements }: { announcements: Announc
       if (res.ok) {
         toast.success('Announcement sent')
         setMessage('')
-        setKshetra(ALL_USERS)
+        setKshetra(allowedKshetras === null ? ALL_USERS : (allowedKshetras[0] ?? ALL_USERS))
         router.refresh()
       } else toast.error(res.error)
     })
@@ -82,17 +89,14 @@ export function NotificationComposer({ announcements }: { announcements: Announc
     <section className="overflow-hidden rounded-[24px] bg-background shadow-card">
       <header className="flex flex-col gap-1 px-6 pt-6">
         <h2 className="font-display text-heading">Announcements</h2>
-        <p className="text-body text-muted-foreground">Broadcast a message to all users, or to a single Kshetra.</p>
+        <p className="text-body text-muted-foreground">
+          {allowedKshetras === null ? 'Broadcast a message to all users, or to a single Kshetra.' : 'Broadcast a message to your Kshetra.'}
+        </p>
       </header>
       <div className="px-6 py-6 flex flex-col gap-4">
         <TextArea label="Message" placeholder="Write an announcement…" value={message} onChange={(v) => setMessage(v)} rows={3} maxLength={500} />
         <div className="flex flex-col gap-2 sm:w-64">
-          <Select
-            label="Audience"
-            selectedKey={kshetra}
-            onSelectionChange={(key) => setKshetra(String(key))}
-            items={[{ id: ALL_USERS, label: "All users" }, ...KSHETRAS.map((k) => ({ id: k, label: `${k} only` }))]}
-          >
+          <Select label="Audience" selectedKey={kshetra} onSelectionChange={(key) => setKshetra(String(key))} items={audienceItems(allowedKshetras)}>
             {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
           </Select>
         </div>
@@ -104,9 +108,12 @@ export function NotificationComposer({ announcements }: { announcements: Announc
           {announcements.length === 0 ? (
             <p className="text-caption text-muted-foreground">No announcements yet.</p>
           ) : (
-            announcements.map((a) =>
-              editingId === a.id ? (
-                <EditRow key={a.id} a={a} onDone={() => (setEditingId(null), router.refresh())} onCancel={() => setEditingId(null)} />
+            announcements.map((a) => {
+              // A Kshetra admin's list includes read-only "everyone" notices for context — only
+              // show the actions on ones they're actually allowed to touch (the server re-checks this too).
+              const canManage = allowedKshetras === null || (a.kshetra !== null && allowedKshetras.includes(a.kshetra))
+              return editingId === a.id ? (
+                <EditRow key={a.id} a={a} allowedKshetras={allowedKshetras} onDone={() => (setEditingId(null), router.refresh())} onCancel={() => setEditingId(null)} />
               ) : (
                 <div key={a.id} className="flex items-start gap-3 rounded-2xl p-3 ring-1 ring-hairline">
                   <span
@@ -120,13 +127,15 @@ export function NotificationComposer({ announcements }: { announcements: Announc
                     <p className="whitespace-pre-wrap text-body text-foreground">{a.message}</p>
                     <p className="mt-1 text-caption text-muted-foreground">{a.kshetra ? `Targeted: ${a.kshetra}` : 'All users'}</p>
                   </div>
-                  <div className="flex shrink-0 gap-1">
-                    <Button color="tertiary" size="sm" onPress={() => setEditingId(a.id)} isDisabled={pending} aria-label="Edit" iconLeading={Pencil} />
-                    <Button color="tertiary-destructive" size="sm" onPress={() => setConfirmingId(a.id)} isDisabled={pending} aria-label="Delete" iconLeading={Trash} />
-                  </div>
+                  {canManage && (
+                    <div className="flex shrink-0 gap-1">
+                      <Button color="tertiary" size="sm" onPress={() => setEditingId(a.id)} isDisabled={pending} aria-label="Edit" iconLeading={Pencil} />
+                      <Button color="tertiary-destructive" size="sm" onPress={() => setConfirmingId(a.id)} isDisabled={pending} aria-label="Delete" iconLeading={Trash} />
+                    </div>
+                  )}
                 </div>
-              ),
-            )
+              )
+            })
           )}
         </div>
       </div>

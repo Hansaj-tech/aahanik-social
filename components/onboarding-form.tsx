@@ -5,13 +5,14 @@ import { AtSign } from '@/components/icons'
 import { Input } from '@/components/base/input/input'
 import { Button } from '@/components/base/buttons/button'
 import { Select } from '@/components/base/select/select'
-import { KSHETRAS, USERNAME_RE } from '@/lib/constants'
+import { BACKFILL_DAYS, GUN_COMMENT_POINTS, GUN_POST_POINTS, GUN_PRAISE_POINTS, KSHETRAS, USERNAME_RE } from '@/lib/constants'
 import { checkUsernameAction, completeOnboardingAction } from '@/app/actions/onboarding'
 
 export function OnboardingForm({ suggestedUsername, suggestedName }: { suggestedUsername: string; suggestedName: string }) {
   const [state, formAction, pending] = useActionState(completeOnboardingAction, undefined)
   const [username, setUsername] = useState(suggestedUsername)
   const [kshetra, setKshetra] = useState('')
+  const [birthDate, setBirthDate] = useState('')
   const [timezone, setTimezone] = useState('Asia/Kolkata')
   useEffect(() => setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone), [])
   const [availability, setAvailability] = useState<{ available: boolean; error?: string } | null>(null)
@@ -35,7 +36,9 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
     }
   }, [username])
 
-  const missing = [availability?.available !== true && 'a free username', !kshetra && 'your Kshetra'].filter(Boolean)
+  const missing = [availability?.available !== true && 'a free username', !kshetra && 'your Kshetra', !birthDate && 'your birthday'].filter(
+    Boolean,
+  )
 
   return (
         <form action={formAction} className="flex flex-col gap-6">
@@ -62,6 +65,17 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
 
           <Input label="Name" id="displayName" name="displayName" defaultValue={suggestedName} maxLength={60} isRequired />
 
+          <Input
+            label="Birthday"
+            id="birthDate"
+            name="birthDate"
+            type="date"
+            value={birthDate}
+            onChange={setBirthDate}
+            isRequired
+            hint="Your Kshetra will see it on the day, so they can wish you."
+          />
+
           <input type="hidden" name="kshetra" value={kshetra} />
           <input type="hidden" name="timezone" value={timezone} />
           <Select
@@ -74,9 +88,18 @@ export function OnboardingForm({ suggestedUsername, suggestedName }: { suggested
             {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
           </Select>
 
+          <p className="rounded-2xl bg-orange-50 p-3 text-caption text-orange-900 dark:bg-surface-elevated dark:text-ink">
+            Earn Rajipo as you go: +{GUN_POST_POINTS} for sharing a ગુણ, +{GUN_COMMENT_POINTS} for commenting, +{GUN_PRAISE_POINTS} for praising one. Your Home
+            screen starts on today's Aahanik, but you can go back up to {BACKFILL_DAYS} days to fill in anything you missed.
+          </p>
+
           {state?.error && <p className="rounded-2xl bg-destructive/10 p-3 text-body text-destructive">{state.error}</p>}
 
-          <Button type="submit" className="h-12 rounded-full text-body font-medium" isDisabled={pending || !kshetra || availability?.available !== true}>
+          <Button
+            type="submit"
+            className="h-12 rounded-full text-body font-medium"
+            isDisabled={pending || !kshetra || !birthDate || availability?.available !== true}
+          >
             {pending ? 'Creating your profile…' : 'Create profile'}</Button>
           {missing.length > 0 && <p className="-mt-3 text-center text-caption text-muted-foreground">Still needed: {missing.join(', ')}</p>}
         </form>

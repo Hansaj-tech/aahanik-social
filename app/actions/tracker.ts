@@ -6,18 +6,26 @@ import { requireUser, toActor } from '@/lib/dal/session'
 import { acknowledgeBadgeCelebration, acknowledgeLogsNotice, setActivity, setTimezone } from '@/lib/dal/tracker'
 import { run, type Result } from '@/lib/dal/result'
 import { isValidTimeZone } from '@/lib/policy'
+import { BACKFILL_DAYS } from '@/lib/constants'
 
 const activityId = z.string().regex(/^[a-z0-9-]{2,40}$/)
 
-/** Tick or untick a task. The server decides which day it counts for. */
+/** Tick or untick a task. The server decides which day it counts for. `daysAgo`: 0 = today,
+ * 1..BACKFILL_DAYS = that many days back (the Home date picker's "fill in a missed day"). */
 export async function toggleActivityAction(
   id: string,
   done: boolean,
-  day: 'today' | 'previous' = 'today',
+  daysAgo: number = 0,
 ): Promise<Result<{ todayPoints: number; rajipo: number; streak: number }>> {
   return run(async () => {
     const me = await requireUser()
-    const result = await setActivity(toActor(me), activityId.parse(id), z.boolean().parse(done), z.enum(['today', 'previous']).parse(day), me.timezone)
+    const result = await setActivity(
+      toActor(me),
+      activityId.parse(id),
+      z.boolean().parse(done),
+      z.number().int().min(0).max(BACKFILL_DAYS).parse(daysAgo),
+      me.timezone,
+    )
     // Ticking is batched (ticksSettledAction, below) so a rapid burst doesn't revalidate on
     // every tap. Un-ticking is a deliberate correction, not part of that burst — revalidate
     // right away so a stale pre-removal snapshot can't resurface it if the page re-renders

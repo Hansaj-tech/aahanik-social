@@ -1,7 +1,7 @@
 import 'server-only'
 import { FieldValue } from 'firebase-admin/firestore'
 import { del } from '@vercel/blob'
-import { adminDb, COL, SUBCOL, type GunCommentDoc, type GunDoc, type UserDoc } from '@/db'
+import { adminDb, COL, SUBCOL, type GunCommentDoc, type GunDoc, type GunOtherPersonType, type UserDoc } from '@/db'
 import { getConfig } from '@/lib/dal/config'
 import {
   canEditGun,
@@ -11,10 +11,12 @@ import {
   displayStreak,
   hotScore,
   moderatedKshetras,
+  utcDateKey,
   type Actor,
   type GunStatus,
 } from '@/lib/policy'
-import type { FeedRange, FeedSort } from '@/lib/constants'
+import { rajipoAwardPatch } from '@/lib/rajipo-period'
+import { GUN_COMMENT_POINTS, GUN_POST_POINTS, GUN_PRAISE_POINTS, type FeedRange, type FeedSort } from '@/lib/constants'
 
 export const PAGE_SIZE = 20
 const DAILY_GUN_LIMIT = 20
@@ -29,6 +31,9 @@ export interface GunPerson {
   displayName: string
   avatarUrl: string | null
   streak: number
+  /** Set when this isn't a real app user — picked by type + a manually-typed name
+   * instead of tagging someone. No profile to link to, no streak. */
+  otherType: GunOtherPersonType | null
 }
 
 export interface GunView {
@@ -50,14 +55,18 @@ export interface GunView {
 }
 
 function toPerson(u: UserDoc | undefined): GunPerson {
-  if (!u) return { username: '', displayName: '[deleted]', avatarUrl: null, streak: 0 }
-  return { username: u.username, displayName: u.displayName, avatarUrl: u.avatarUrl, streak: displayStreak(u.streak, u.lastSubmittedDate) }
+  if (!u) return { username: '', displayName: '[deleted]', avatarUrl: null, streak: 0, otherType: null }
+  return { username: u.username, displayName: u.displayName, avatarUrl: u.avatarUrl, streak: displayStreak(u.streak, u.lastSubmittedDate), otherType: null }
+}
+
+function toOtherPerson(o: { type: GunOtherPersonType; name: string }): GunPerson {
+  return { username: '', displayName: o.name, avatarUrl: null, streak: 0, otherType: o.type }
 }
 
 /** Batch-hydrates raw gun docs into GunViews: live author/subject profile data, and whether `actor` praised each one.
  * One `getAll` per batch, not N parallel `.get()` calls — same reads, a single round trip each. */
 async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
-  const userIds = [...new Set(docs.flatMap((g) => [g.authorId, g.subjectId]))]
+  const userIds = [...new Set(docs.flatMap((g) => [g.authorId, g.subjectId]).filter((id): id is string => !!id))]
   const userRefs = userIds.map((id) => adminDb().collection(COL.users).doc(id))
   const praiseRefs = docs.map((g) => adminDb().collection(COL.guns).doc(g.id).collection(SUBCOL.praises).doc(actor.id))
   const [userDocs, praiseSnaps] = await Promise.all([
@@ -80,15 +89,36 @@ async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
     hashtag: g.hashtag ?? null,
     rejectReason: actor.id === g.authorId || actor.id === g.subjectId || canModerate(actor, g.kshetra) ? g.rejectReason : null,
     author: toPerson(userById.get(g.authorId)),
-    subject: toPerson(userById.get(g.subjectId)),
+    subject: g.subjectId ? toPerson(userById.get(g.subjectId)) : toOtherPerson(g.otherSubject ?? { type: 'Haribhakt', name: '[unknown]' }),
   }))
+}
+
+/** Awards (or, with a negative amount, claws back) Rajipo for a social action on a ગુણ —
+ * posting, commenting, praising — in its own transaction so it never races the same
+ * person's other actions. A no-op if the user doc is somehow gone. */
+async function awardRajipo(userId: string, amount: number): Promise<void> {
+  const ref = adminDb().collection(COL.users).doc(userId)
+  await adminDb().runTransaction(async (tx) => {
+    const snap = await tx.get(ref)
+    const u = snap.data() as UserDoc | undefined
+    if (!u) return
+    tx.update(ref, { rajipo: FieldValue.increment(amount), ...rajipoAwardPatch(u, utcDateKey(new Date()), amount) })
+  })
 }
 
 // ---------- Create ----------
 
 export async function createGun(
   actor: Actor,
-  input: { subjectUsername: string; body: string; photoPath?: string | null; hashtag?: string | null; aiAssisted?: boolean },
+  input: {
+    subjectUsername?: string | null
+    /** Set instead of subjectUsername when the ગુણ is about someone without an app account. */
+    otherSubject?: { type: GunOtherPersonType; name: string } | null
+    body: string
+    photoPath?: string | null
+    hashtag?: string | null
+    aiAssisted?: boolean
+  },
 ): Promise<{ id: string }> {
   // The path came from the client — never trust it points at this actor's own upload
   // without checking. Without this, anyone could attach someone else's already-uploaded
@@ -104,10 +134,23 @@ export async function createGun(
     hashtag = input.hashtag
   }
 
-  const targetSnap = await adminDb().collection(COL.users).where('usernameLower', '==', input.subjectUsername.toLowerCase()).limit(1).get()
-  const target = targetSnap.docs[0]?.data() as UserDoc | undefined
-  if (!target) throw new GunError('Could not find that person')
-  if (target.uid === actor.id) throw new GunError('A ગુણ is about someone else — pick a friend')
+  let subjectId: string | null = null
+  let otherSubject: { type: GunOtherPersonType; name: string } | null = null
+  let kshetra: string
+
+  if (input.otherSubject) {
+    otherSubject = input.otherSubject
+    // No real subject to take a Kshetra from — it goes to the author's own Kshetra admin for review.
+    kshetra = actor.kshetra
+  } else {
+    if (!input.subjectUsername) throw new GunError('Could not find that person')
+    const targetSnap = await adminDb().collection(COL.users).where('usernameLower', '==', input.subjectUsername.toLowerCase()).limit(1).get()
+    const target = targetSnap.docs[0]?.data() as UserDoc | undefined
+    if (!target) throw new GunError('Could not find that person')
+    if (target.uid === actor.id) throw new GunError('A ગુણ is about someone else — pick a friend')
+    subjectId = target.uid
+    kshetra = target.kshetra
+  }
 
   const since = new Date(Date.now() - 86_400_000).toISOString()
   const countSnap = await adminDb().collection(COL.guns).where('authorId', '==', actor.id).where('createdAt', '>=', since).count().get()
@@ -117,11 +160,12 @@ export async function createGun(
   const doc: GunDoc = {
     id: ref.id,
     authorId: actor.id,
-    subjectId: target.uid,
+    subjectId,
+    otherSubject,
     body: input.body,
     photoPath: input.photoPath ?? null,
     hashtag,
-    kshetra: target.kshetra,
+    kshetra,
     status: 'pending',
     praiseCount: 0,
     aiAssisted: !!input.aiAssisted,
@@ -221,6 +265,7 @@ export async function listPending(actor: Actor): Promise<GunView[]> {
 
 export async function reviewGun(actor: Actor, id: string, approve: boolean, reason: string | null): Promise<void> {
   const ref = adminDb().collection(COL.guns).doc(id)
+  let approvedAuthorId: string | null = null
   await adminDb().runTransaction(async (tx) => {
     const snap = await tx.get(ref)
     const g = snap.data() as GunDoc | undefined
@@ -234,7 +279,12 @@ export async function reviewGun(actor: Actor, id: string, approve: boolean, reas
         ? { status: 'approved', approvedAt: new Date().toISOString(), reviewedBy: actor.id, rejectReason: null }
         : { status: 'rejected', reviewedBy: actor.id, rejectReason: reason },
     )
+    if (approve) approvedAuthorId = g.authorId
   })
+  // The author earns Rajipo for sharing a ગુણ only once it clears moderation. Run after the
+  // transaction above commits, not inside it — the gun doc and the author's user doc don't
+  // need to change atomically together, and the status check already rules out a double-award.
+  if (approvedAuthorId) await awardRajipo(approvedAuthorId, GUN_POST_POINTS)
 }
 
 /** The subject can hide an approved Gun about them, or show it again. */
@@ -278,25 +328,50 @@ export async function deleteGun(actor: Actor, id: string): Promise<void> {
 
 // ---------- Praise ----------
 
-/** Toggle praise. Counter and praise doc change together; the doc ID (= actor's uid) makes double-praise impossible. */
+/**
+ * Toggle praise. The doc ID (= actor's uid) makes double-praise from the same person
+ * impossible; the transaction below covers only that actor's own praiseRef/user docs, never
+ * the gun doc itself — on a popular post, many different people can praise it in the same
+ * moment, and none of those requests need to contend with each other over one shared
+ * document (a real failure mode under real concurrent usage, not just a single tester).
+ */
 export async function togglePraise(actor: Actor, id: string, praise: boolean): Promise<{ praiseCount: number; praised: boolean }> {
   const gunRef = adminDb().collection(COL.guns).doc(id)
   const praiseRef = gunRef.collection(SUBCOL.praises).doc(actor.id)
-  return adminDb().runTransaction(async (tx) => {
-    const [gunSnap, praiseSnap] = await Promise.all([tx.get(gunRef), tx.get(praiseRef)])
-    const g = gunSnap.data() as GunDoc | undefined
-    if (!g || g.status !== 'approved') throw new GunError('This ગુણ is not available')
-    let delta = 0
+  const actorRef = adminDb().collection(COL.users).doc(actor.id)
+
+  // Just a gate, read outside the transaction below — keeping the gun doc out of it means
+  // this never contends with anyone else praising the same post at the same time.
+  const gunSnap = await gunRef.get()
+  const g = gunSnap.data() as GunDoc | undefined
+  if (!g || g.status !== 'approved') throw new GunError('This ગુણ is not available')
+
+  const delta = await adminDb().runTransaction(async (tx) => {
+    const [praiseSnap, actorSnap] = await Promise.all([tx.get(praiseRef), tx.get(actorRef)])
+    let d = 0
     if (praise && !praiseSnap.exists) {
       tx.set(praiseRef, { createdAt: new Date().toISOString() })
-      delta = 1
+      d = 1
     } else if (!praise && praiseSnap.exists) {
       tx.delete(praiseRef)
-      delta = -1
+      d = -1
     }
-    if (delta !== 0) tx.update(gunRef, { praiseCount: FieldValue.increment(delta) })
-    return { praiseCount: g.praiseCount + delta, praised: praise }
+    if (d !== 0) {
+      // The person praising earns the Rajipo (and loses it again if they un-praise) — same
+      // toggle, same amount, so spamming praise on/off nets zero instead of farming points.
+      const actorUser = actorSnap.data() as UserDoc | undefined
+      if (actorUser) {
+        const amount = d * GUN_PRAISE_POINTS
+        tx.update(actorRef, { rajipo: FieldValue.increment(amount), ...rajipoAwardPatch(actorUser, utcDateKey(new Date()), amount) })
+      }
+    }
+    return d
   })
+  // A plain atomic increment, applied outside the transaction above — Firestore applies
+  // concurrent increments to the same field without needing snapshot isolation, so this
+  // alone never contends with everyone else praising the same post at the same moment.
+  if (delta !== 0) await gunRef.update({ praiseCount: FieldValue.increment(delta) })
+  return { praiseCount: g.praiseCount + delta, praised: praise }
 }
 
 // ---------- Comments ----------
@@ -331,7 +406,7 @@ export async function addComment(actor: Actor, id: string, body: string): Promis
   if (!g || g.status !== 'approved') throw new GunError('This ગુણ is not available')
   const ref = gunRef.collection(SUBCOL.comments).doc()
   const doc: GunCommentDoc = { id: ref.id, authorId: actor.id, body, createdAt: new Date().toISOString() }
-  await Promise.all([ref.set(doc), gunRef.update({ commentCount: FieldValue.increment(1) })])
+  await Promise.all([ref.set(doc), gunRef.update({ commentCount: FieldValue.increment(1) }), awardRajipo(actor.id, GUN_COMMENT_POINTS)])
   return { id: doc.id, body: doc.body, createdAt: doc.createdAt, author: toPerson(authorSnap.data() as UserDoc | undefined) }
 }
 
@@ -374,14 +449,16 @@ export async function getApprovedGunForShare(id: string): Promise<ShareableGun |
   if (!g || g.status !== 'approved') return null
   const [authorSnap, subjectSnap] = await Promise.all([
     adminDb().collection(COL.users).doc(g.authorId).get(),
-    adminDb().collection(COL.users).doc(g.subjectId).get(),
+    g.subjectId ? adminDb().collection(COL.users).doc(g.subjectId).get() : Promise.resolve(undefined),
   ])
   const author = authorSnap.data() as UserDoc | undefined
-  const subject = subjectSnap.data() as UserDoc | undefined
+  const subject = subjectSnap?.data() as UserDoc | undefined
   return {
     body: g.body,
     author: { displayName: author?.displayName ?? '[deleted]', avatarUrl: author?.avatarUrl ?? null },
-    subject: { displayName: subject?.displayName ?? '[deleted]', avatarUrl: subject?.avatarUrl ?? null },
+    subject: g.otherSubject
+      ? { displayName: g.otherSubject.name, avatarUrl: null }
+      : { displayName: subject?.displayName ?? '[deleted]', avatarUrl: subject?.avatarUrl ?? null },
   }
 }
 

@@ -21,7 +21,7 @@ export default async function AdminPage() {
   const appAdmin = isAppAdmin(actor)
   const [pending, announcements, staff, acts, config, audit, digest, report] = await Promise.all([
     listPending(actor),
-    appAdmin ? listAll(actor) : Promise.resolve([]),
+    listAll(actor),
     appAdmin ? listStaff(actor) : Promise.resolve([]),
     appAdmin ? listActivities('', { includeInactive: true }) : Promise.resolve([]),
     appAdmin ? getConfig() : Promise.resolve({} as AppConfigData),
@@ -42,14 +42,15 @@ export default async function AdminPage() {
           the breakpoint guesswork entirely: every tile always gets about half the screen. */}
       <div className="grid grid-cols-2 gap-3">
         <StatTile icon={Heart} value={pending.length} label="Pending" tone="var(--tone-pooja)" toneSoft="var(--tone-pooja-soft)" />
+        <StatTile icon={NoticeIcon} value={announcements.length} label="Notices" tone="var(--tone-aarti)" toneSoft="var(--tone-aarti-soft)" />
         {appAdmin && <StatTile icon={ShieldCheck} value={staff.length} label="Staff" tone="var(--tone-vanchan)" toneSoft="var(--tone-vanchan-soft)" />}
-        {appAdmin && <StatTile icon={NoticeIcon} value={announcements.length} label="Notices" tone="var(--tone-aarti)" toneSoft="var(--tone-aarti-soft)" />}
         {appAdmin && <StatTile icon={AuditIcon} value={audit.length} label="Audit log" tone="var(--tone-mansi)" toneSoft="var(--tone-mansi-soft)" />}
       </div>
       <AdminTabs
         pending={pending}
         scope={appAdmin ? 'all Kshetras' : me.adminKshetras.join(', ')}
         appAdmin={appAdmin}
+        adminKshetras={me.adminKshetras}
         announcements={announcements}
         staff={staff}
         acts={acts}

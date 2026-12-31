@@ -173,6 +173,8 @@ async function add() {
       longestStreak: Math.max(streak, longestRun(loggedDays)),
       lastSubmittedDate: loggedDays.at(-1) ?? null,
       timezone: 'Asia/Kolkata',
+      birthDate: null,
+      birthMonthDay: null,
       sawLogsNotice: true,
       lastCelebratedBadgeIndex: -1,
       fcmTokens: [],

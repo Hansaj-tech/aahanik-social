@@ -36,6 +36,9 @@ export interface UserDoc {
   longestStreak: number
   lastSubmittedDate: string | null // 'YYYY-MM-DD'
   timezone: string
+  birthDate: string | null // 'YYYY-MM-DD', collected at onboarding; null for members who joined before this existed
+  /** 'MM-DD', denormalized from birthDate so "who's having a birthday today" can be a plain equality filter, not a full scan. */
+  birthMonthDay: string | null
   sawLogsNotice: boolean
   /** Highest badge tier index (into achievementStages) already celebrated — server-tracked so it survives across devices. -1 = none yet. */
   lastCelebratedBadgeIndex: number
@@ -135,11 +138,18 @@ export interface AppConfigDoc {
   updatedBy: string | null
 }
 
+/** One of a gun's fixed non-member subject types, when it's about someone who isn't an app user. */
+export type GunOtherPersonType = 'Sant' | 'Haribhakt' | 'Karyakar' | 'Balak'
+
 /** guns/{id} */
 export interface GunDoc {
   id: string
   authorId: string
-  subjectId: string
+  /** The real app user this ગુણ is about — null when otherSubject is set instead. */
+  subjectId: string | null
+  /** Set instead of subjectId when the ગુણ is about someone without an app account
+   * (picked by type + a manually-typed name, not a search/tag). */
+  otherSubject?: { type: GunOtherPersonType; name: string } | null
   body: string
   kshetra: string
   status: GunStatus

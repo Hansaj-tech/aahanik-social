@@ -71,6 +71,6 @@ export async function exportMyData(actor: Actor): Promise<MyDataExport> {
       .sort((a, b) => a.date.localeCompare(b.date)),
     reminders: remindersSnap.docs.map((d) => d.data() as ReminderPrefDoc),
     gunsReceived: received.map((g) => ({ id: g.id, body: g.body, status: g.status, createdAt: g.createdAt, author: g.author.username })),
-    gunsWritten: written.map((g) => ({ id: g.id, body: g.body, status: g.status, createdAt: g.createdAt, subject: g.subject.username })),
+    gunsWritten: written.map((g) => ({ id: g.id, body: g.body, status: g.status, createdAt: g.createdAt, subject: g.subject.username || g.subject.displayName })),
   }
 }

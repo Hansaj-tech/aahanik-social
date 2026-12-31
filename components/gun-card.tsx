@@ -188,9 +188,15 @@ export function GunCard({
           The sentence still reads naturally even without it. */}
       <p className="mt-1 text-caption text-orange-400 dark:text-muted-foreground">
         took ગુણ of{' '}
-        <TapLink href={`/u/${gun.subject.username}`} className="font-semibold text-orange-600 dark:text-genda">
-          {gun.subject.displayName}
-        </TapLink>
+        {gun.subject.otherType ? (
+          <span className="font-semibold text-orange-600 dark:text-genda">
+            {gun.subject.displayName} <span className="font-normal">({gun.subject.otherType})</span>
+          </span>
+        ) : (
+          <TapLink href={`/u/${gun.subject.username}`} className="font-semibold text-orange-600 dark:text-genda">
+            {gun.subject.displayName}
+          </TapLink>
+        )}
         {gun.subject.streak > 0 && (
           <span className="ml-1.5 inline-flex items-center gap-0.5 tabular-nums">
             <StreakIcon className="inline h-3 w-3 -translate-y-px" />

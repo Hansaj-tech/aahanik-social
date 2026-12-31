@@ -1,6 +1,6 @@
 import 'server-only'
 import { adminDb, adminAuth, COL, type UserDoc, type Role as DocRole } from '@/db'
-import { escapeLike, isAppAdmin, displayStreak, type Actor, type Role } from '@/lib/policy'
+import { canModerate, escapeLike, isAppAdmin, displayStreak, type Actor, type Role } from '@/lib/policy'
 import { monthKey, weekKey } from '@/lib/rajipo-period'
 import { utcDateKey } from '@/lib/policy'
 import { logAction } from '@/lib/dal/audit'
@@ -54,6 +54,7 @@ export interface OnboardingInput {
   displayName: string
   kshetra: string
   timezone: string
+  birthDate: string // 'YYYY-MM-DD'
 }
 
 function bootstrapAdmins(): string[] {
@@ -105,6 +106,8 @@ export async function createUserFromOnboarding(input: OnboardingInput): Promise<
       longestStreak: 0,
       lastSubmittedDate: null,
       timezone: input.timezone,
+      birthDate: input.birthDate,
+      birthMonthDay: input.birthDate.slice(5),
       sawLogsNotice: false,
       lastCelebratedBadgeIndex: -1,
       fcmTokens: [],
@@ -161,6 +164,51 @@ export async function updateProfile(
   })
 }
 
+/**
+ * An admin editing someone else's profile from the admin member-detail view — an app admin
+ * can edit anyone, a Kshetra admin only a member whose Kshetra (current or new) they
+ * moderate. Same fields as self-service updateProfile, but the Kshetra-change cooldown
+ * doesn't apply here: this is a deliberate admin correction, not the self-service loophole
+ * that cooldown guards against.
+ */
+export async function adminUpdateProfile(
+  actor: Actor,
+  targetUsername: string,
+  input: { displayName: string; bio: string | null; kshetra: string; username: string },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const targetSnap = await adminDb().collection(COL.users).where('usernameLower', '==', targetUsername.toLowerCase()).limit(1).get()
+  const targetDoc = targetSnap.docs[0]
+  if (!targetDoc) return { ok: false, error: 'Member not found' }
+  const current = targetDoc.data() as UserDoc
+  if (!canModerate(actor, current.kshetra) || !canModerate(actor, input.kshetra)) throw new Error('Not authorized')
+
+  const usernameLower = input.username.toLowerCase()
+  const userRef = targetDoc.ref
+  const newUsernameRef = adminDb().collection(COL.usernames).doc(usernameLower)
+
+  return adminDb().runTransaction(async (tx) => {
+    const usernameChanged = current.usernameLower !== usernameLower
+    const usernameSnap = usernameChanged ? await tx.get(newUsernameRef) : null
+    if (usernameChanged && usernameSnap!.exists) return { ok: false as const, error: 'That username is taken' }
+
+    const changingKshetra = current.kshetra !== input.kshetra
+    if (usernameChanged) {
+      tx.delete(adminDb().collection(COL.usernames).doc(current.usernameLower))
+      tx.set(newUsernameRef, { uid: current.uid })
+    }
+    tx.update(userRef, {
+      displayName: input.displayName,
+      displayNameLower: input.displayName.toLowerCase(),
+      bio: input.bio,
+      kshetra: input.kshetra,
+      username: input.username,
+      usernameLower,
+      ...(changingKshetra ? { kshetraChangedAt: new Date().toISOString() } : {}),
+    })
+    return { ok: true as const }
+  })
+}
+
 export async function getPublicProfile(username: string): Promise<PublicUser | null> {
   const snap = await adminDb().collection(COL.users).where('usernameLower', '==', username.toLowerCase()).limit(1).get()
   const doc = snap.docs[0]?.data() as UserDoc | undefined
@@ -199,6 +247,19 @@ export async function listKshetraMembers(actor: Actor): Promise<PublicUser[]> {
   return snap.docs
     .map((d) => d.data() as UserDoc)
     .filter((u) => u.uid !== actor.id)
+    .map(toPublic)
+    .sort((a, b) => a.displayName.localeCompare(b.displayName))
+}
+
+/** Members of the actor's own Kshetra whose birthday is today, for the Feed's birthday list.
+ * Reuses the kshetra equality query (same index as listKshetraMembers) and filters in JS —
+ * a Kshetra is small, so no new composite index is needed for the birthMonthDay check. */
+export async function getBirthdaysToday(actor: Actor): Promise<PublicUser[]> {
+  const monthDay = new Date().toISOString().slice(5, 10)
+  const snap = await adminDb().collection(COL.users).where('kshetra', '==', actor.kshetra).get()
+  return snap.docs
+    .map((d) => d.data() as UserDoc)
+    .filter((u) => u.birthMonthDay === monthDay)
     .map(toPublic)
     .sort((a, b) => a.displayName.localeCompare(b.displayName))
 }

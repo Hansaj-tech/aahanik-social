@@ -16,3 +16,21 @@ export function weekKey(dateKey: string): string {
   d.setUTCDate(d.getUTCDate() + delta)
   return d.toISOString().slice(0, 10)
 }
+
+/** Same lazy-reset-when-stale monthly/weekly rollover as the tracker's own scoring, for a
+ * plain Rajipo award outside the daily tracker (sharing/commenting/praising a ગુણ). Doesn't
+ * touch the `rajipo` field itself — the caller applies that with FieldValue.increment. */
+export function rajipoAwardPatch(
+  me: { monthlyRajipo: number; monthlyRajipoMonth: string; weeklyRajipo: number; weeklyRajipoWeek: string },
+  date: string,
+  delta: number,
+) {
+  const mk = monthKey(date)
+  const wk = weekKey(date)
+  return {
+    monthlyRajipo: (me.monthlyRajipoMonth === mk ? me.monthlyRajipo : 0) + delta,
+    monthlyRajipoMonth: mk,
+    weeklyRajipo: (me.weeklyRajipoWeek === wk ? me.weeklyRajipo : 0) + delta,
+    weeklyRajipoWeek: wk,
+  }
+}

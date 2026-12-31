@@ -30,6 +30,7 @@ export function AdminTabs({
   pending,
   scope,
   appAdmin,
+  adminKshetras,
   announcements,
   staff,
   acts,
@@ -41,6 +42,8 @@ export function AdminTabs({
   pending: GunView[]
   scope: string
   appAdmin: boolean
+  /** The Kshetras a non-app-admin may post notifications to — ignored when appAdmin is true. */
+  adminKshetras: string[]
   announcements: Announcement[]
   staff: Staff[]
   acts: Activity[]
@@ -56,6 +59,7 @@ export function AdminTabs({
           { id: 'approvals', label: 'Approvals', badge: pending.length || undefined },
           { id: 'digest', label: 'Digest' },
           { id: 'report', label: 'Report' },
+          { id: 'announcements', label: 'Announcements' },
         ]} />
         <Tabs.Panel id="approvals" className="mt-6">
           <ModerationQueue initial={pending} scope={scope} />
@@ -65,6 +69,9 @@ export function AdminTabs({
         </Tabs.Panel>
         <Tabs.Panel id="report" className="mt-6">
           <KshetraReport rows={report} />
+        </Tabs.Panel>
+        <Tabs.Panel id="announcements" className="mt-6">
+          <NotificationComposer announcements={announcements} allowedKshetras={adminKshetras} />
         </Tabs.Panel>
       </Tabs>
     )
@@ -98,7 +105,7 @@ export function AdminTabs({
         <ContentEditor config={config} />
       </Tabs.Panel>
       <Tabs.Panel id="announcements" className="mt-6">
-        <NotificationComposer announcements={announcements} />
+        <NotificationComposer announcements={announcements} allowedKshetras={null} />
       </Tabs.Panel>
       <Tabs.Panel id="roles" className="mt-6">
         <RoleManager staff={staff} />

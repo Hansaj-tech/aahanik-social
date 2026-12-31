@@ -64,6 +64,8 @@ async function mkUser(name: string, kshetra: string, role: Actor['role'] = 'memb
     longestStreak: 0,
     lastSubmittedDate: null,
     timezone: 'Asia/Kolkata',
+    birthDate: null,
+    birthMonthDay: null,
     sawLogsNotice: true,
     lastCelebratedBadgeIndex: -1,
     fcmTokens: [],
@@ -215,22 +217,22 @@ describe('Aahanik tracker', () => {
     expect(last).toMatchObject({ streak: 1, rajipo: 100, todayPoints: 100 })
   })
 
-  it('lets you fill in a forgotten previous day to keep the streak, but no further back', async () => {
-    for (const id of MAIN) await setActivity(C, id, true, 'previous')
+  it('lets you fill in a forgotten day from yesterday to keep the streak', async () => {
+    for (const id of MAIN) await setActivity(C, id, true, 1)
     const t = await getTracker(C)
-    expect(t.previous.done).toHaveLength(10)
-    expect(t.previous.points).toBe(100)
+    expect(t.pastDays[0].done).toHaveLength(10)
+    expect(t.pastDays[0].points).toBe(100)
     expect(t.streak).toBe(1) // yesterday complete, today not yet started: streak alive
     for (const id of MAIN) await setActivity(C, id, true)
     expect((await getTracker(C)).streak).toBe(2)
-    expect((await setActivity(C, 'pooja', false, 'previous')).streak).toBe(2) // 9 of 10 still counts as a logged day
-    for (const id of MAIN.slice(0, 9)) await setActivity(C, id, false, 'previous')
+    expect((await setActivity(C, 'pooja', false, 1)).streak).toBe(2) // 9 of 10 still counts as a logged day
+    for (const id of MAIN.slice(0, 9)) await setActivity(C, id, false, 1)
     expect((await getTracker(C)).streak).toBe(1) // nothing left on yesterday: the run is broken
   }, 90_000) // 29 sequential round trips to the emulator
 
-  it('refuses one-time tasks on the previous day', async () => {
+  it('refuses one-time tasks on a past day', async () => {
     await mkActivity(`${run}-once2`, { kind: 'bonus', name: 'Event', oneTime: true })
-    await expect(setActivity(C, `${run}-once2`, true, 'previous')).rejects.toThrow(/available today/)
+    await expect(setActivity(C, `${run}-once2`, true, 1)).rejects.toThrow(/available today/)
   })
 
   it('bonus tasks never affect the streak', async () => {
@@ -292,6 +294,7 @@ describe('Users', () => {
       displayName: 'Dup',
       kshetra: 'K1',
       timezone: 'Asia/Kolkata',
+      birthDate: '2000-01-01',
     })
     expect(r).toEqual({ ok: false, error: 'That username is taken' })
   })
@@ -305,6 +308,7 @@ describe('Users', () => {
       displayName: 'Fresh',
       kshetra: 'K1',
       timezone: 'Asia/Kolkata',
+      birthDate: '2000-01-01',
     }
     expect(await createUserFromOnboarding(input)).toEqual({ ok: true })
     expect(await createUserFromOnboarding(input)).toEqual({ ok: true }) // double submit, not a duplicate-username error

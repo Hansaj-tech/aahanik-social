@@ -59,13 +59,23 @@ export const BADGE_TIERS = [
 
 /** Before this local hour, you are still filling in yesterday's Aahanik. */
 export const DAY_START_HOUR = 3
+/** How many days back the Home date picker lets you still fill in a missed Aahanik. */
+export const BACKFILL_DAYS = 3
 
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/
+/** Picked from "Other" in the ગુણ compose flow, for someone without an app account — a type + a manually-typed name instead of a tag. */
+export const GUN_OTHER_PERSON_TYPES = ['Sant', 'Haribhakt', 'Karyakar', 'Balak'] as const
+export const GUN_OTHER_PERSON_NAME_MAX = 60
 export const GUN_MIN = 10
 export const GUN_MAX = 1000
 export const GUN_COMMENT_MAX = 500
 /** Lowercase, no leading '#', letters/numbers/underscore only — enforced on both the admin's preset list and the feed filter. */
 export const HASHTAG_RE = /^[a-z0-9_]{1,30}$/
+
+/** Rajipo awarded to the person who takes the action — sharing, commenting, or praising a ગુણ. Mentioned on the onboarding page. */
+export const GUN_POST_POINTS = 10
+export const GUN_COMMENT_POINTS = 5
+export const GUN_PRAISE_POINTS = 1
 
 export const FEED_SORTS = ['hot', 'new', 'top'] as const
 export type FeedSort = (typeof FEED_SORTS)[number]

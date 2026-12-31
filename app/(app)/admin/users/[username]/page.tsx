@@ -19,7 +19,7 @@ export default async function AdminUserDetailPage({ params }: { params: Promise<
     <div className="flex flex-col gap-4 pb-6">
       <BackLink fallback="/admin/users" />
       <div className="px-4">
-        <MemberDetail member={result.member} viewerUsername={me.username} />
+        <MemberDetail member={result.member} viewerUsername={me.username} viewerIsAppAdmin={me.role === 'admin'} viewerAdminKshetras={me.adminKshetras} />
       </div>
     </div>
   )

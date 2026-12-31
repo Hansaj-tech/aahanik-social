@@ -85,6 +85,13 @@ export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMo
         <h1 className="text-display text-orange-900 dark:text-ink">Feed</h1>
         <div className="flex items-center gap-1">
           <Link
+            href="/birthdays"
+            aria-label="Birthdays today"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg hover:bg-orange-50 dark:hover:bg-muted"
+          >
+            🎂
+          </Link>
+          <Link
             href="/notifications"
             aria-label={unseenCount > 0 ? `Notifications, ${unseenCount} unread` : 'Notifications'}
             className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-orange-900 hover:bg-orange-50 dark:text-ink dark:hover:bg-muted"

@@ -4,13 +4,13 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireUser, toActor } from '@/lib/dal/session'
 import { createAnnouncement, deleteAnnouncement, updateAnnouncement } from '@/lib/dal/announcements'
-import { setRole } from '@/lib/dal/users'
+import { adminUpdateProfile, setRole } from '@/lib/dal/users'
 import { createActivity, moveActivity, saveConfig, updateActivity, updateBonusCategories, updateGunHashtags } from '@/lib/dal/config'
 import { getMemberBreakdown, getMemberLogs, getKshetraReport, type LogMember, type ActivityStat, type DailyLogDay, type KshetraReportRow } from '@/lib/dal/admin-logs'
 import { getMemberGuns, type GunView } from '@/lib/dal/guns'
 import { ACTIVITY_GROUPS, HASHTAG_RE, KSHETRAS } from '@/lib/constants'
 import { run, UserError, type Result } from '@/lib/dal/result'
-import { kshetra, username, docId } from './schemas'
+import { displayName, kshetra, username, docId } from './schemas'
 
 const announceSchema = z.object({ message: z.string().trim().min(1).max(500), kshetra: kshetra.nullable() })
 
@@ -60,6 +60,29 @@ export async function setRoleAction(input: z.input<typeof roleSchema>): Promise<
     const res = await setRole(toActor(me), data.username, data.role, data.adminKshetras)
     if (!res.ok) throw new UserError(res.error)
     revalidatePath('/admin')
+    return undefined
+  })
+}
+
+const adminProfileSchema = z.object({
+  targetUsername: username,
+  username,
+  displayName,
+  kshetra,
+  bio: z.string().trim().max(280, 'Keep the bio under 280 characters').transform((s) => s || null),
+})
+
+/** An admin (any member's profile) or Kshetra admin (only within their own Kshetra) editing
+ * someone else's profile from the admin member-detail view — lib/dal/users.ts's
+ * adminUpdateProfile re-checks the Kshetra authorization itself; this is not a UI-only gate. */
+export async function adminUpdateProfileAction(input: z.input<typeof adminProfileSchema>): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    const data = adminProfileSchema.parse(input)
+    const res = await adminUpdateProfile(toActor(me), data.targetUsername, data)
+    if (!res.ok) throw new UserError(res.error)
+    revalidatePath('/admin/users', 'layout')
+    revalidatePath(`/u/${data.username}`)
     return undefined
   })
 }

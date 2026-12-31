@@ -8,17 +8,41 @@ import { addComment, createGun, deleteComment, deleteGun, editGun, getComments, 
 import { searchUsers, listKshetraMembers, type PublicUser } from '@/lib/dal/users'
 import { uploadGunPhoto } from '@/lib/dal/uploads'
 import { run, UserError, type Result } from '@/lib/dal/result'
+import { GUN_OTHER_PERSON_TYPES } from '@/lib/constants'
 import { feedQuery, gunBody, gunCommentBody, hashtag, username, docId } from './schemas'
 
+/**
+ * BotID makes its own network call to Vercel's bot-protection API on every single
+ * invocation. That's a real external dependency in the hot path of every post/comment/
+ * praise/edit action — and under real concurrent usage (many people acting at the same
+ * moment, each triggering their own call) a transient hiccup there — a slow response, a
+ * rate limit, a cold-start timing issue with the OIDC token — becomes far more likely,
+ * and previously an uncaught failure here was indistinguishable from a real app error.
+ * Bot-blocking is defense in depth, not core functionality, so a verification failure
+ * fails open (allows the request) instead of breaking a legitimate user's action; a
+ * genuine, sustained block (`isBot: true`) still throws.
+ */
 async function assertHuman() {
-  const verification = await checkBotId()
+  let verification: Awaited<ReturnType<typeof checkBotId>>
+  try {
+    verification = await checkBotId()
+  } catch (e) {
+    console.error('[assertHuman] checkBotId failed, allowing the request through', e)
+    return
+  }
   if (verification.isBot) throw new UserError('Request blocked')
 }
 
 // A private Vercel Blob pathname (e.g. "guns/{uid}/169...-ab12cd.jpg"), never a URL —
 // lib/dal/guns.ts's createGun still checks it's actually this actor's own upload.
+// Exactly one of subjectUsername / otherSubject is expected — createGun itself is the
+// source of truth on that (it throws if the real-user path is taken with no username).
 const createSchema = z.object({
-  subjectUsername: username,
+  subjectUsername: username.nullable().optional(),
+  otherSubject: z
+    .object({ type: z.enum(GUN_OTHER_PERSON_TYPES), name: z.string().trim().min(1, 'Enter a name').max(60) })
+    .nullable()
+    .optional(),
   body: gunBody,
   photoPath: z.string().min(1).max(300).nullable().optional(),
   // One of config/app's gunHashtags presets — createGun rejects anything else.

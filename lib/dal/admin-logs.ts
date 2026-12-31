@@ -8,6 +8,7 @@ export interface LogMember {
   username: string
   displayName: string
   avatarUrl: string | null
+  bio: string | null
   kshetra: string
   role: Role
   rajipo: number
@@ -23,6 +24,7 @@ function toMember(u: UserDoc): LogMember {
     username: u.username,
     displayName: u.displayName,
     avatarUrl: u.avatarUrl,
+    bio: u.bio,
     kshetra: u.kshetra,
     role: u.role,
     rajipo: u.rajipo,
@@ -49,15 +51,21 @@ export async function listMembers(actor: Actor): Promise<LogMember[]> {
 export interface KshetraReportRow {
   kshetra: string
   members: number
-  avgRajipo: number
-  avgStreak: number
+  totalRajipo: number
+  gunsWritten: number
   activeRate: number // fraction of members currently on a streak (ticked today or yesterday)
 }
 
 /** Per-Kshetra rollup for the admin "Report" tab — built from the same member list the Users
- * directory already fetches, so it needs no new collection or denormalized counters. */
+ * directory already fetches, so it needs no new collection or denormalized counters. gunsWritten
+ * counts every ગુણ a member authored, any status — it's an activity count, not a moderation one. */
 export async function getKshetraReport(actor: Actor): Promise<KshetraReportRow[]> {
-  const members = await listMembers(actor)
+  const [members, gunsSnap] = await Promise.all([listMembers(actor), adminDb().collection(COL.guns).select('authorId').get()])
+  const gunsByAuthor = new Map<string, number>()
+  for (const d of gunsSnap.docs) {
+    const authorId = (d.data() as { authorId: string }).authorId
+    gunsByAuthor.set(authorId, (gunsByAuthor.get(authorId) ?? 0) + 1)
+  }
   const byKshetra = new Map<string, LogMember[]>()
   for (const m of members) {
     const list = byKshetra.get(m.kshetra)
@@ -68,11 +76,11 @@ export async function getKshetraReport(actor: Actor): Promise<KshetraReportRow[]
     .map(([kshetra, ms]) => ({
       kshetra,
       members: ms.length,
-      avgRajipo: Math.round(ms.reduce((n, m) => n + m.rajipo, 0) / ms.length),
-      avgStreak: Math.round((ms.reduce((n, m) => n + m.streak, 0) / ms.length) * 10) / 10,
+      totalRajipo: ms.reduce((n, m) => n + m.rajipo, 0),
+      gunsWritten: ms.reduce((n, m) => n + (gunsByAuthor.get(m.id) ?? 0), 0),
       activeRate: ms.filter((m) => m.streak > 0).length / ms.length,
     }))
-    .sort((a, b) => b.avgRajipo - a.avgRajipo)
+    .sort((a, b) => b.totalRajipo - a.totalRajipo)
 }
 
 export interface DailyLogDay {

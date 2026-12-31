@@ -8,9 +8,11 @@ import { InputBase, TextField } from '@/components/base/input/input'
 import { Button } from '@/components/base/buttons/button'
 import { UserAvatar } from '@/components/user-avatar'
 import { createGunAction, listKshetraMembersAction, searchUsersAction, uploadGunPhotoAction } from '@/app/actions/guns'
-import { GUN_MAX, GUN_MIN } from '@/lib/constants'
+import { GUN_MAX, GUN_MIN, GUN_OTHER_PERSON_NAME_MAX, GUN_OTHER_PERSON_TYPES } from '@/lib/constants'
 import type { PublicUser } from '@/lib/dal/users'
 import { cn } from '@/lib/utils'
+
+type OtherSubject = { type: (typeof GUN_OTHER_PERSON_TYPES)[number]; name: string }
 
 // Backed by a private Vercel Blob (lib/dal/uploads.ts) — never a public Firebase Storage URL.
 const PHOTO_UPLOAD_ENABLED = true
@@ -45,6 +47,9 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
   const router = useRouter()
   const listId = useId()
   const [subject, setSubject] = useState<PublicUser | null>(preselected)
+  // "Other" — someone without an app account, picked by type + a manually-typed name
+  // instead of tagging. Mutually exclusive with `subject`: setting one clears the other.
+  const [other, setOther] = useState<OtherSubject | null>(null)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<PublicUser[]>([])
   const [searched, setSearched] = useState(false)
@@ -57,7 +62,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
   const [sending, startSending] = useTransition()
 
   useEffect(() => {
-    if (subject || query.trim().length < 1) {
+    if (subject || other || query.trim().length < 1) {
       setResults([])
       setSearched(false)
       return
@@ -68,15 +73,15 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
       setSearched(true)
     }, 250)
     return () => clearTimeout(t)
-  }, [query, subject])
+  }, [query, subject, other])
 
   // A quick pick-list of your own Kshetra's karyakars, alongside search.
   useEffect(() => {
-    if (subject) return
+    if (subject || other) return
     listKshetraMembersAction().then((res) => {
       if (res.ok) setKshetraMembers(res.data)
     })
-  }, [subject])
+  }, [subject, other])
 
   // Keep an unfinished ગુણ. It is only restored for the person it was about.
   const restored = useRef(false)
@@ -84,17 +89,18 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
     if (restored.current) return
     restored.current = true
     try {
-      const d = JSON.parse(window.localStorage.getItem(draftKey) ?? 'null') as { body: string; subject: PublicUser | null } | null
+      const d = JSON.parse(window.localStorage.getItem(draftKey) ?? 'null') as { body: string; subject: PublicUser | null; other?: OtherSubject | null } | null
       if (typeof d?.body !== 'string' || (preselected && d.subject && d.subject.id !== preselected.id)) return
       setBody(d.body)
       if (!preselected && d.subject?.username && d.subject.displayName) setSubject(d.subject)
+      else if (!preselected && d.other && GUN_OTHER_PERSON_TYPES.includes(d.other.type) && typeof d.other.name === 'string') setOther(d.other)
     } catch {
       /* no usable draft */
     }
   }, [draftKey, preselected])
-  const saveDraft = (nextBody: string, nextSubject: PublicUser | null) => {
+  const saveDraft = (nextBody: string, nextSubject: PublicUser | null, nextOther: OtherSubject | null = other) => {
     try {
-      if (nextBody.trim()) window.localStorage.setItem(draftKey, JSON.stringify({ body: nextBody, subject: nextSubject }))
+      if (nextBody.trim()) window.localStorage.setItem(draftKey, JSON.stringify({ body: nextBody, subject: nextSubject, other: nextOther }))
       else window.localStorage.removeItem(draftKey)
     } catch {
       /* storage blocked */
@@ -173,8 +179,21 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
 
   const pick = (u: PublicUser) => {
     setSubject(u)
-    saveDraft(body, u)
+    setOther(null)
+    saveDraft(body, u, null)
     setQuery('')
+  }
+
+  const toggleOther = (checked: boolean) => {
+    if (checked) {
+      setSubject(null)
+      const next = { type: GUN_OTHER_PERSON_TYPES[0], name: '' }
+      setOther(next)
+      saveDraft(body, null, next)
+    } else {
+      setOther(null)
+      saveDraft(body, null, null)
+    }
   }
 
   // Matches lib/dal/uploads.ts's own cap, itself set to stay under Vercel's 4.5MB hard limit
@@ -214,17 +233,24 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
   const length = body.trim().length
   const tooShort = length > 0 && length < GUN_MIN
   const photoReady = !photo || (!!photo.path && !photo.uploading)
-  const canSend = !!subject && length >= GUN_MIN && length <= GUN_MAX && !sending && photoReady
+  const hasSubject = !!subject || (!!other && other.name.trim().length > 0)
+  const canSend = hasSubject && length >= GUN_MIN && length <= GUN_MAX && !sending && photoReady
 
   const submit = () => {
-    if (!subject) return
+    if (!subject && !other) return
     startSending(async () => {
-      const res = await createGunAction({ subjectUsername: subject.username, body, photoPath: photo?.path ?? null, hashtag })
+      const res = await createGunAction(
+        other
+          ? { otherSubject: { type: other.type, name: other.name.trim() }, body, photoPath: photo?.path ?? null, hashtag }
+          : { subjectUsername: subject!.username, body, photoPath: photo?.path ?? null, hashtag },
+      )
       if (res.ok) {
-        saveDraft('', null)
+        saveDraft('', null, null)
         removePhoto()
         setHashtag(null)
-        toast.success('Sent for approval', { description: `It will appear on ${subject.displayName}’s profile once your Kshetra admin approves it.` })
+        toast.success('Sent for approval', {
+          description: other ? 'It will appear once your Kshetra admin approves it.' : `It will appear on ${subject!.displayName}’s profile once your Kshetra admin approves it.`,
+        })
         router.replace(`/gun/${res.data.id}`)
       } else toast.error(res.error)
     })
@@ -251,8 +277,56 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
               Change
             </Button>
           </div>
+        ) : other ? (
+          <div className="mt-3 flex flex-col gap-2.5">
+            <div className="flex flex-wrap gap-2">
+              {GUN_OTHER_PERSON_TYPES.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => {
+                    const next = { ...other, type: t }
+                    setOther(next)
+                    saveDraft(body, null, next)
+                  }}
+                  aria-pressed={other.type === t}
+                  className={cn(
+                    'rounded-full px-3 py-1.5 text-caption font-medium transition-colors',
+                    other.type === t
+                      ? 'bg-orange-500 text-white dark:bg-genda'
+                      : 'bg-orange-50 text-orange-600 hover:bg-orange-100 dark:bg-surface-elevated dark:text-muted-foreground',
+                  )}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            <TextField
+              id="other-name"
+              aria-label="Their name"
+              value={other.name}
+              onChange={(v) => {
+                const next = { ...other, name: v.slice(0, GUN_OTHER_PERSON_NAME_MAX) }
+                setOther(next)
+                saveDraft(body, null, next)
+              }}
+              onFocus={() => setFieldFocused(true)}
+              onBlur={() => setFieldFocused(false)}
+              size="lg"
+            >
+              <InputBase placeholder="Their name" wrapperClassName="min-h-12 rounded-full" autoComplete="off" />
+            </TextField>
+            <label className="flex items-center gap-2 text-caption text-muted-foreground">
+              <input type="checkbox" checked onChange={(e) => toggleOther(e.target.checked)} className="h-4 w-4 rounded" />
+              Other (not on Aahanik) — write their name instead of tagging
+            </label>
+          </div>
         ) : (
           <div className="relative mt-2">
+            <label className="mb-2 flex items-center gap-2 text-caption text-muted-foreground">
+              <input type="checkbox" checked={false} onChange={(e) => toggleOther(e.target.checked)} className="h-4 w-4 rounded" />
+              Other (not on Aahanik) — write their name instead of tagging
+            </label>
             <TextField
               id="who"
               aria-label="Search a friend"
@@ -336,13 +410,21 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
             readOnly={listening}
             onChange={(e) => {
               setBody(e.target.value)
-              saveDraft(e.target.value, subject)
+              saveDraft(e.target.value, subject, other)
             }}
             onFocus={() => setFieldFocused(true)}
             onBlur={() => setFieldFocused(false)}
             maxLength={GUN_MAX}
             rows={6}
-            placeholder={listening ? 'Listening…' : subject ? `What good quality did you notice in ${subject.displayName.split(' ')[0]}?` : 'What good quality did you notice?'}
+            placeholder={
+              listening
+                ? 'Listening…'
+                : subject
+                  ? `What good quality did you notice in ${subject.displayName.split(' ')[0]}?`
+                  : other?.name.trim()
+                    ? `What good quality did you notice in ${other.name.trim().split(' ')[0]}?`
+                    : 'What good quality did you notice?'
+            }
             className={cn(
               'w-full resize-none rounded-2xl border border-orange-100 bg-white py-3 pl-7 pr-12 text-body leading-[1.6] outline-none placeholder:text-muted-foreground/70 focus:border-orange-400 dark:border-hairline dark:bg-background dark:focus:border-genda',
               listening && 'text-muted-foreground',
@@ -452,8 +534,8 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
         className="fixed inset-x-0 z-20 mx-auto flex max-w-lg items-center gap-3 border-t border-orange-100 bg-white px-4 py-3 dark:border-hairline dark:bg-surface"
         style={{ bottom: keyboard > 80 ? keyboard : 'calc(64px + env(safe-area-inset-bottom))' }}
       >
-        <p className={cn('flex-1 text-body', subject && tooShort ? 'text-orange-600 dark:text-genda' : 'text-muted-foreground')}>
-          {!subject
+        <p className={cn('flex-1 text-body', hasSubject && tooShort ? 'text-orange-600 dark:text-genda' : 'text-muted-foreground')}>
+          {!hasSubject
             ? 'Choose who this is about to send it.'
             : tooShort
               ? `Write at least ${GUN_MIN} characters`
