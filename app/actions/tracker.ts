@@ -3,42 +3,28 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireUser, toActor } from '@/lib/dal/session'
-import { acknowledgeBadgeCelebration, acknowledgeLogsNotice, setActivity, setTimezone } from '@/lib/dal/tracker'
+import { acknowledgeBadgeCelebration, acknowledgeLogsNotice, applyTicks, setTimezone, type TickChange, type TickResult } from '@/lib/dal/tracker'
 import { run, type Result } from '@/lib/dal/result'
 import { isValidTimeZone } from '@/lib/policy'
-import { BACKFILL_DAYS } from '@/lib/constants'
 
 const activityId = z.string().regex(/^[a-z0-9-]{2,40}$/)
 
-/** Tick or untick a task. The server decides which day it counts for. `daysAgo`: 0 = today,
- * 1..BACKFILL_DAYS = that many days back (the Home date picker's "fill in a missed day"). */
-export async function toggleActivityAction(
-  id: string,
-  done: boolean,
-  daysAgo: number = 0,
-): Promise<Result<{ todayPoints: number; rajipo: number; streak: number }>> {
+const changes = z.array(z.object({ id: activityId, done: z.boolean(), day: z.enum(['today', 'previous']) })).min(1).max(100)
+
+/** Saves a group of ticks and unticks together. The server decides which date each one counts for. */
+export async function saveTicksAction(input: TickChange[]): Promise<Result<TickResult>> {
   return run(async () => {
     const me = await requireUser()
-    const result = await setActivity(
-      toActor(me),
-      activityId.parse(id),
-      z.boolean().parse(done),
-      z.number().int().min(0).max(BACKFILL_DAYS).parse(daysAgo),
-      me.timezone,
-    )
-    // Ticking is batched (ticksSettledAction, below) so a rapid burst doesn't revalidate on
-    // every tap. Un-ticking is a deliberate correction, not part of that burst — revalidate
-    // right away so a stale pre-removal snapshot can't resurface it if the page re-renders
-    // from the server before the debounce would otherwise have fired.
-    if (!done) revalidatePath('/', 'layout')
-    return result
+    return applyTicks(toActor(me), changes.parse(input), me.timezone)
   })
 }
 
-/** Called once after a burst of ticks: clears remembered pages so the leaderboard and profile catch up. */
-export async function ticksSettledAction(): Promise<Result> {
+/** Called when leaving home after ticking. Saves anything not yet confirmed, then clears remembered
+ * pages, so the leaderboard, the profile and home itself show the new totals. */
+export async function leaveHomeAction(input: TickChange[]): Promise<Result> {
   return run(async () => {
-    await requireUser()
+    const me = await requireUser()
+    if (input.length) await applyTicks(toActor(me), changes.parse(input), me.timezone)
     revalidatePath('/', 'layout')
     return undefined
   })

@@ -20,6 +20,8 @@ export const SUBCOL = {
   activityLogs: 'activityLogs',
   bonusTaskCompletions: 'bonusTaskCompletions',
   perfectDays: 'perfectDays',
+  /** One document, `tracker`: a rebuildable summary of the two above (lib/tracker-summary.ts). */
+  summary: 'summary',
   reminders: 'reminders',
   chaturmasProgress: 'chaturmasProgress',
   praises: 'praises',

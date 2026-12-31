@@ -12,13 +12,14 @@ import { GuruStrip } from '@/components/home/guru-strip'
 import { DailyQuoteCard } from '@/components/home/daily-quote-card'
 import { LogsNotice } from '@/components/home/logs-notice'
 import { BadgeRow } from '@/components/home/badge-row'
-import { ticksSettledAction, toggleActivityAction, acknowledgeBadgeCelebrationAction } from '@/app/actions/tracker'
+import { leaveHomeAction, saveTicksAction, acknowledgeBadgeCelebrationAction } from '@/app/actions/tracker'
+import { callAction } from '@/lib/call-action'
 import { WeekStrip, type WeekDay } from '@/components/home/week-strip'
 import { encouragement, nextTaskLabel } from '@/lib/encouragement'
 import { ACTIVITY_GROUPS, BACKFILL_DAYS, type ActivityGroup } from '@/lib/constants'
 import { tierIndex } from '@/lib/policy'
 import { swaminiVatoLink, vachnamrutLink } from '@/lib/vanchan-links'
-import type { TrackerState } from '@/lib/dal/tracker'
+import type { TickChange, TrackerState } from '@/lib/dal/tracker'
 import type { ReminderPref } from '@/lib/dal/push'
 import type { AppConfigData } from '@/db'
 import { cn } from '@/lib/utils'
@@ -72,27 +73,42 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
   const ackedBadgeIndex = useRef(lastCelebratedBadgeIndex)
   const pendingBadgeTier = useRef<number | null>(null)
   const stages = config.achievementStages ?? []
-  const inFlight = useRef(new Set<string>())
-  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Taps waiting to be saved, newest per task. The first goes straight away; any made while it
+  // is on its way are sent together next, so ticking quickly doesn't queue up one save per tap.
+  const waiting = useRef(new Map<string, TickChange>())
+  const sending = useRef<TickChange[] | null>(null)
+  /** Something was saved, so remembered pages (leaderboard, profile, this one) are out of date. */
+  const changed = useRef(false)
+  const justFinished = useRef(false)
+  /** What the server last confirmed, to go back to if a save fails. */
+  const confirmed = useRef({ doneBy, pointsBy, totals, streaksBy })
 
   // Fresh server data (new day, or after refresh) replaces local state.
   const [seen, setSeen] = useState(initial)
   if (seen !== initial) {
     setSeen(initial)
-    setDoneBy({ 0: new Set(initial.done), ...Object.fromEntries(initial.pastDays.map((p, i) => [i + 1, new Set(p.done)])) })
-    setPointsBy({ 0: initial.todayPoints, ...Object.fromEntries(initial.pastDays.map((p, i) => [i + 1, p.points])) })
+    confirmed.current = {
+      doneBy: { today: new Set(initial.done), previous: new Set(initial.previous.done) },
+      pointsBy: { today: initial.todayPoints, previous: initial.previous.points },
+      totals: { rajipo: initial.rajipo, streak: initial.streak },
+      streaksBy: { ...initial.streaks },
+    }
+    setDoneBy({ today: new Set(initial.done), previous: new Set(initial.previous.done) })
+    setPointsBy({ today: initial.todayPoints, previous: initial.previous.points })
     setTotals({ rajipo: initial.rajipo, streak: initial.streak })
     setStreaksBy({ ...initial.streaks })
   }
-  useEffect(() => {
-    return () => {
-      // Leaving before the timer fired: settle now, so remembered pages are not out of date.
-      if (refreshTimer.current) {
-        clearTimeout(refreshTimer.current)
-        void ticksSettledAction()
-      }
-    }
-  }, [])
+  // Leaving home: let the other pages catch up. Moving to another page makes Next.js drop the answer
+  // to a save still on its way, so anything unconfirmed goes along again (repeating it is harmless).
+  useEffect(
+    () => () => {
+      const unconfirmed = [...(sending.current ?? []), ...waiting.current.values()]
+      waiting.current.clear()
+      if (changed.current || unconfirmed.length) void leaveHomeAction(unconfirmed)
+    },
+    [],
+  )
 
   // Which (non-one-time) tasks were actually available on each backfillable past day —
   // offset 1..BACKFILL_DAYS, keyed the same way as doneBy/pointsBy.
@@ -155,10 +171,57 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     )
   }, [initial.activities, config.vanchan])
 
-  const toggle = async (id: string) => {
-    const key = `${day}:${id}`
-    if (inFlight.current.has(key)) return
-    inFlight.current.add(key)
+  const show = (to: typeof confirmed.current) => {
+    setDoneBy(to.doneBy)
+    setPointsBy(to.pointsBy)
+    setTotals(to.totals)
+    setStreaksBy(to.streaksBy)
+  }
+
+  const save = async () => {
+    if (sending.current) return
+    while (waiting.current.size) {
+      sending.current = [...waiting.current.values()]
+      waiting.current.clear()
+      const res = await callAction(saveTicksAction(sending.current))
+      if (!res.ok) {
+        waiting.current.clear()
+        justFinished.current = false
+        show(confirmed.current)
+        toast.error(res.error)
+        break
+      }
+      changed.current = true
+      const { days, streaks, rajipo, streak, rejected } = res.data
+      const was = confirmed.current
+      confirmed.current = {
+        doneBy: { today: days.today ? new Set(days.today.done) : was.doneBy.today, previous: days.previous ? new Set(days.previous.done) : was.doneBy.previous },
+        pointsBy: { today: days.today?.points ?? was.pointsBy.today, previous: days.previous?.points ?? was.pointsBy.previous },
+        totals: { rajipo, streak },
+        streaksBy: { ...was.streaksBy, ...streaks },
+      }
+      if (rejected.length) toast.error(rejected[0].error)
+      // More taps came in meanwhile: what's on screen is ahead of this answer, so leave it.
+      if (waiting.current.size) continue
+      show(confirmed.current)
+
+      const mainToday = initial.activities.filter((a) => a.kind === 'main')
+      const dayCelebrates = justFinished.current && mainToday.every((a) => confirmed.current.doneBy.today.has(a.id)) && shouldCelebrate(initial.date)
+      justFinished.current = false
+      if (dayCelebrates) setCelebrate(true)
+      const newTier = stages.length ? tierIndex(rajipo, stages) : -1
+      if (newTier > ackedBadgeIndex.current) {
+        ackedBadgeIndex.current = newTier
+        void acknowledgeBadgeCelebrationAction(newTier)
+        // Never stack two celebration modals: the badge one waits for the day's to close.
+        if (dayCelebrates) pendingBadgeTier.current = newTier
+        else setBadgeCelebrate(newTier)
+      }
+    }
+    sending.current = null
+  }
+
+  const toggle = (id: string) => {
     const d = day
     const on = !doneBy[d].has(id)
     const basePts = (initial.activities.find((a) => a.id === id)?.points ?? 0) * (on ? 1 : -1)
@@ -170,49 +233,24 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     // Rajipo number shows too little, then visibly jumps once the slower confirmation lands.
     const bonusDelta = isMain && wasPerfect !== willBePerfect ? (config.perfectDayBonus ?? 0) * (willBePerfect ? 1 : -1) : 0
     const pts = basePts + bonusDelta
-    const completesToday = d === 0 && on && isMain && count === main.length - 1
+    if (d === 'today' && isMain) justFinished.current = on && count === main.length - 1
     // Both predicted the same way the Rajipo delta above is: a day-level streak and a
     // per-task streak are exactly +1 once today's own tick lands, −1 if it's undone — see
     // lib/policy.ts's streakFromDates — so there's no need to wait on the server's slower
     // confirmation before the number on screen moves.
     const dayStreakDelta = isMain && wasPerfect !== willBePerfect ? (willBePerfect ? 1 : -1) : 0
-    const taskStreakDelta = d === 0 && !tasks.get(id)?.oneTime ? (on ? 1 : -1) : 0
-    const apply = (add: boolean, delta: number, dayStreakD: number, taskStreakD: number) => {
-      setDoneBy((s) => {
-        const n = new Set(s[d])
-        if (add) n.add(id)
-        else n.delete(id)
-        return { ...s, [d]: n }
-      })
-      setPointsBy((p) => ({ ...p, [d]: p[d] + delta }))
-      setTotals((t) => ({ rajipo: t.rajipo + delta, streak: Math.max(0, t.streak + dayStreakD) }))
-      if (taskStreakD !== 0) setStreaksBy((s) => ({ ...s, [id]: Math.max(0, (s[id] ?? 0) + taskStreakD) }))
-    }
-    apply(on, pts, dayStreakDelta, taskStreakDelta)
-    const res = await toggleActivityAction(id, on, d)
-    inFlight.current.delete(key)
-    if (res.ok) {
-      setPointsBy((p) => ({ ...p, [d]: res.data.todayPoints }))
-      setTotals((t) => ({ ...t, rajipo: res.data.rajipo, streak: res.data.streak }))
-      const dayCelebrates = completesToday && shouldCelebrate(initial.date)
-      if (dayCelebrates) setCelebrate(true)
-      const newTier = stages.length ? tierIndex(res.data.rajipo, stages) : -1
-      if (newTier > ackedBadgeIndex.current) {
-        ackedBadgeIndex.current = newTier
-        void acknowledgeBadgeCelebrationAction(newTier)
-        // Never stack two celebration modals: the badge one waits for the day's to close.
-        if (dayCelebrates) pendingBadgeTier.current = newTier
-        else setBadgeCelebrate(newTier)
-      }
-      if (refreshTimer.current) clearTimeout(refreshTimer.current)
-      refreshTimer.current = setTimeout(() => {
-        refreshTimer.current = null
-        void ticksSettledAction()
-      }, 2500)
-    } else {
-      apply(!on, -pts, -dayStreakDelta, -taskStreakDelta)
-      toast.error(res.error)
-    }
+    const taskStreakDelta = d === 'today' && !tasks.get(id)?.oneTime ? (on ? 1 : -1) : 0
+    setDoneBy((s) => {
+      const n = new Set(s[d])
+      if (on) n.add(id)
+      else n.delete(id)
+      return { ...s, [d]: n }
+    })
+    setPointsBy((p) => ({ ...p, [d]: p[d] + pts }))
+    setTotals((t) => ({ rajipo: t.rajipo + pts, streak: Math.max(0, t.streak + dayStreakDelta) }))
+    if (taskStreakDelta !== 0) setStreaksBy((s) => ({ ...s, [id]: Math.max(0, (s[id] ?? 0) + taskStreakDelta) }))
+    waiting.current.set(`${d}:${id}`, { id, done: on, day: d })
+    void save()
   }
 
   const dayDate = day === 0 ? initial.date : initial.pastDays[day - 1].date

@@ -1,10 +1,9 @@
 import 'server-only'
-import { FieldValue } from 'firebase-admin/firestore'
 import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type BonusCompletionDoc, type PerfectDayDoc, type UserDoc } from '@/db'
-import { activeDateFor, addDays, isWithinWindow, localDateFor, streakFromDates, type Actor } from '@/lib/policy'
+import { activeDateFor, addDays, isWithinWindow, localDateFor, type Actor } from '@/lib/policy'
 import { monthKey, weekKey } from '@/lib/rajipo-period'
-import { getConfig } from '@/lib/dal/config'
-import { BACKFILL_DAYS } from '@/lib/constants'
+import { getActivities, getConfig } from '@/lib/dal/config'
+import { advance, buildSummary, fullDayStreak, isStale, lastFullDate, taskStreak, type TrackerSummary } from '@/lib/tracker-summary'
 
 export type Activity = ActivityDoc
 
@@ -12,16 +11,9 @@ export class TrackerError extends Error {
   name = 'TrackerError'
 }
 
-/** Tasks shown on a given day: active, and inside their date window. `includeInactive`
- * also drops the window filter, returning every activity that has ever existed —
- * used for historical lookups (streaks), where a since-deactivated task's past
- * ticks must still count. */
-export async function listActivities(date: string, opts: { includeInactive?: boolean } = {}): Promise<Activity[]> {
-  let q = adminDb().collection(COL.activities).orderBy('order').orderBy('name') as FirebaseFirestore.Query
-  if (!opts.includeInactive) q = q.where('active', '==', true)
-  const snap = await q.get()
-  const rows = snap.docs.map((d) => d.data() as Activity)
-  return opts.includeInactive ? rows : rows.filter((a) => isWithinWindow(date, a.startDate, a.endDate))
+/** Tasks shown on a given day: switched on, and inside their date window. */
+export async function listActivities(date: string): Promise<Activity[]> {
+  return (await getActivities()).filter((a) => a.active && isWithinWindow(date, a.startDate, a.endDate))
 }
 
 async function getTimezone(actor: Actor): Promise<string> {
@@ -51,260 +43,267 @@ export interface TrackerState {
   /** The 7 days ending on `date`: how many (currently active) main tasks were done each day,
    * and whether it was an actual recorded 100% day (from perfectDays, not re-derived). */
   week: { date: string; done: number; full: boolean }[]
-  /** The BACKFILL_DAYS days before `date` (most recent first), which can still be filled in to save a streak. */
-  pastDays: { date: string; done: string[]; points: number; available: string[] }[]
+  /** Yesterday, which can still be filled in to save a streak. */
+  previous: { date: string; done: string[]; points: number; available: string[] }
+}
+
+const summaryRef = (uid: string) => adminDb().collection(COL.users).doc(uid).collection(SUBCOL.summary).doc('tracker')
+
+/** Reads someone's whole history once and returns their summary. Runs inside a transaction, so a
+ * tick saved at the same moment can't be missed. */
+async function rebuildSummary(tx: FirebaseFirestore.Transaction, uid: string, rajipo: number, active: string): Promise<TrackerSummary> {
+  const userRef = adminDb().collection(COL.users).doc(uid)
+  const [logs, full, oneTime] = await Promise.all([
+    tx.get(userRef.collection(SUBCOL.activityLogs)),
+    tx.get(userRef.collection(SUBCOL.perfectDays)),
+    tx.get(userRef.collection(SUBCOL.bonusTaskCompletions)),
+  ])
+  return buildSummary({
+    logs: logs.docs.map((d) => {
+      const log = d.data() as ActivityLogDoc
+      return { date: d.id, ids: Object.keys(log.activities), points: log.totalPoints }
+    }),
+    fullDates: full.docs.map((d) => d.id),
+    oneTime: oneTime.docs.map((d) => d.id),
+    rajipo,
+    active,
+  })
+}
+
+/** What is ticked on a day, out of the tasks on offer. One-time tasks count as done ever after. */
+const doneOn = (acts: Activity[], s: TrackerSummary, date: string) => {
+  const ids = new Set(s.days[date]?.ids)
+  return acts.filter((a) => (a.oneTime ? s.oneTime.includes(a.id) : ids.has(a.id))).map((a) => a.id)
 }
 
 /** Pass `knownTz` and `knownUser` when the user doc is already loaded (every page
  * render has it from requireUserPage/getSession already) — skips a second,
  * otherwise-redundant read of the same document on every call. */
 export async function getTracker(actor: Actor, knownTz?: string, knownUser?: Pick<UserDoc, 'rajipo' | 'longestStreak'>): Promise<TrackerState> {
-  const userRef = adminDb().collection(COL.users).doc(actor.id)
   const tz = knownTz ?? (await getTimezone(actor))
   const date = activeDateFor(tz)
   // The literal local calendar date, with no DAY_START_HOUR grace — so "isYesterday"
   // below means "the active day is still the grace-period's previous day", never a
   // false positive from `now` sitting late at night (close to tomorrow in UTC math).
   const calendarToday = localDateFor(tz)
-  const since = addDays(date, -400)
+  const prevDate = addDays(date, -1)
+  const userRef = adminDb().collection(COL.users).doc(actor.id)
 
-  // listActivities and the user-scoped reads don't depend on each other — run them
-  // together rather than waiting on the activities query before starting the rest.
-  const [acts, historySnap, oneTimeSnap, perfectSnap, userSnap] = await Promise.all([
-    listActivities(date),
-    userRef.collection(SUBCOL.activityLogs).where('date', '>=', since).get(),
-    userRef.collection(SUBCOL.bonusTaskCompletions).get(),
-    userRef.collection(SUBCOL.perfectDays).where('date', '>=', since).get(),
-    knownUser ? Promise.resolve(null) : userRef.get(),
-  ])
-  const me = knownUser ?? ((userSnap?.data() as UserDoc | undefined) ?? undefined)
+  const [acts, summarySnap, userSnap] = await Promise.all([listActivities(date), summaryRef(actor.id).get(), knownUser ? null : userRef.get()])
+  const me = knownUser ?? (userSnap?.data() as UserDoc | undefined)
 
-  const activeMainIds = new Set(acts.filter((a) => a.kind === 'main').map((a) => a.id))
-
-  // byActivity[id] = every date that activity was ticked, from the per-day docs.
-  const byActivity = new Map<string, string[]>()
-  let todayPoints = 0
-  for (const doc of historySnap.docs) {
-    const dayLog = doc.data() as ActivityLogDoc
-    for (const id of Object.keys(dayLog.activities)) {
-      if (!byActivity.has(id)) byActivity.set(id, [])
-      byActivity.get(id)!.push(dayLog.date)
-    }
-    if (dayLog.date === date) todayPoints = dayLog.totalPoints
+  let summary = summarySnap.data() as TrackerSummary | undefined
+  // First visit since summaries were added, or something was saved without one.
+  if (!summary || isStale(summary, me?.rajipo ?? 0, date)) {
+    summary = await adminDb().runTransaction(async (tx) => {
+      const fresh = (await tx.get(userRef)).data() as UserDoc | undefined
+      const built = await rebuildSummary(tx, actor.id, fresh?.rajipo ?? 0, date)
+      if (fresh) tx.set(summaryRef(actor.id), built)
+      return built
+    })
   }
-  const perfectDates = perfectSnap.docs.map((d) => d.id) // doc id is the date key
-  const perfectDateSet = new Set(perfectDates)
-  const oneTimeDone = new Set(oneTimeSnap.docs.map((d) => d.id))
-  const done = acts.filter((a) => (a.oneTime ? oneTimeDone.has(a.id) : byActivity.get(a.id)?.includes(date))).map((a) => a.id)
+  const s = summary
+
+  const mainIds = acts.filter((a) => a.kind === 'main').map((a) => a.id)
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(date, i - 6)
-    let n = 0
-    for (const id of activeMainIds) if (byActivity.get(id)?.includes(d)) n++
-    // "full" comes from the actual persisted perfectDays record (set in setActivity against
-    // that day's own active main tasks), not from re-comparing n against today's CURRENT
-    // active-task count — a task added or removed since would otherwise make a genuinely
-    // 100% day look partial, or a genuinely partial one look like a false 100%.
-    return { date: d, done: n, full: perfectDateSet.has(d) }
+    // "full" is the recorded 100% day (set in applyTicks against that day's own main tasks),
+    // not today's task count — a task added or removed since would otherwise make a
+    // genuinely 100% day look partial, or a partial one look like a false 100%.
+    return { date: d, done: mainIds.filter((id) => s.days[d]?.ids.includes(id)).length, full: s.days[d]?.full ?? false }
   })
   const streaks: Record<string, number> = {}
-  for (const a of acts) if (!a.oneTime) streaks[a.id] = streakFromDates(byActivity.get(a.id) ?? [], date)
+  for (const a of acts) if (!a.oneTime) streaks[a.id] = taskStreak(s, a.id, date)
 
   return {
     date,
     isYesterday: date !== calendarToday,
     hour: Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date())),
     activities: acts,
-    done,
+    done: doneOn(acts, s, date),
     streaks,
-    todayPoints,
+    todayPoints: s.days[date]?.points ?? 0,
     rajipo: me?.rajipo ?? 0,
-    // From history, not the saved field, so a broken streak shows as 0 straight away.
-    streak: streakFromDates(perfectDates, date),
+    // From the days themselves, not the saved field, so a broken streak shows as 0 straight away.
+    streak: fullDayStreak(s, date),
     longestStreak: me?.longestStreak ?? 0,
     week,
-    pastDays: Array.from({ length: BACKFILL_DAYS }, (_, i) => {
-      const d = addDays(date, -(i + 1))
-      return {
-        date: d,
-        done: acts.filter((a) => !a.oneTime && byActivity.get(a.id)?.includes(d)).map((a) => a.id),
-        points: historySnap.docs.find((doc) => doc.id === d)?.data()?.totalPoints ?? 0,
-        available: acts.filter((a) => !a.oneTime && isWithinWindow(d, a.startDate, a.endDate)).map((a) => a.id),
-      }
-    }),
+    previous: {
+      date: prevDate,
+      done: doneOn(acts.filter((a) => !a.oneTime), s, prevDate),
+      points: s.days[prevDate]?.points ?? 0,
+      available: acts.filter((a) => !a.oneTime && isWithinWindow(prevDate, a.startDate, a.endDate)).map((a) => a.id),
+    },
   }
+}
+
+export type Day = 'today' | 'previous'
+export interface TickChange {
+  id: string
+  done: boolean
+  day: Day
+}
+export interface TickResult {
+  /** Where each changed day stands now. */
+  days: Partial<Record<Day, { done: string[]; points: number }>>
+  /** Task streaks, for the tasks that changed. */
+  streaks: Record<string, number>
+  rajipo: number
+  streak: number
+  /** Changes that couldn't be made, e.g. an admin has switched the task off. The rest are saved. */
+  rejected: { id: string; error: string }[]
 }
 
 /**
- * Tick or untick a task for the active day (decided here, from the user's
- * timezone). Rajipo changes by exactly the points recorded, and the main
- * streak is recomputed from history (never incremented), so unticking or an
- * admin editing the task list can't leave it wrong.
- *
- * Two Firestore transactions, not one: the first atomically applies the tick
- * to that day's log doc (so a double-tap can't double-count); the second
- * recomputes the user doc's rajipo/streak/longest-streak and the day's
- * "perfect day" status from the result. There's a small staleness window
- * between them (two different main tasks ticked at the exact same instant
- * could race on the streak recompute) — acceptable here since the UI
- * disables the control mid-request and a later tick self-corrects it.
+ * Ticks and unticks tasks, for the active day or the one before it (decided here, from the
+ * user's timezone). Everything — the day, the 100% mark and its bonus, the person's totals and
+ * their summary — is saved in one transaction, so a double-tap can't count twice and the
+ * numbers can't disagree. Repeating a change that is already saved does nothing.
  */
-export async function setActivity(
-  actor: Actor,
-  activityId: string,
-  done: boolean,
-  /** 0 = today, 1..BACKFILL_DAYS = that many days back. */
-  daysAgo: number = 0,
-  knownTz?: string,
-): Promise<{ todayPoints: number; rajipo: number; streak: number }> {
-  if (!Number.isInteger(daysAgo) || daysAgo < 0 || daysAgo > BACKFILL_DAYS) throw new TrackerError('Invalid day')
-  const active = knownTz ? activeDateFor(knownTz) : await activeDate(actor)
-  const date = addDays(active, -daysAgo)
+export async function applyTicks(actor: Actor, changes: TickChange[], knownTz?: string): Promise<TickResult> {
+  const [all, cfg, tz] = await Promise.all([getActivities(), getConfig(), knownTz ?? getTimezone(actor)])
+  const active = activeDateFor(tz)
+  const dateOf: Record<Day, string> = { today: active, previous: addDays(active, -1) }
+  const byId = new Map(all.map((a) => [a.id, a]))
+  const mainIds = all.filter((a) => a.kind === 'main' && a.active).map((a) => a.id)
+
+  const rejected: TickResult['rejected'] = []
+  const valid = changes.filter(({ id, day }) => {
+    const act = byId.get(id)
+    const error =
+      !act || !act.active || !isWithinWindow(dateOf[day], act.startDate, act.endDate)
+        ? 'This task isn’t available today'
+        : act.oneTime && day === 'previous'
+          ? 'One-time tasks can only be ticked on the day'
+          : null
+    if (error) rejected.push({ id, error })
+    return !error
+  })
 
   const db = adminDb()
-  const actSnap = await db.collection(COL.activities).doc(activityId).get()
-  const act = actSnap.data() as ActivityDoc | undefined
-  if (!act || !act.active || !isWithinWindow(date, act.startDate, act.endDate)) throw new TrackerError('This task isn’t available today')
-  if (act.oneTime && daysAgo !== 0) throw new TrackerError('One-time tasks can only be ticked on the day')
-
   const userRef = db.collection(COL.users).doc(actor.id)
-  const dayRef = userRef.collection(SUBCOL.activityLogs).doc(date)
-  const bonusRef = userRef.collection(SUBCOL.bonusTaskCompletions).doc(activityId)
-  const nowIso = new Date().toISOString()
+  const days = [...new Set(changes.map((c) => c.day))]
+  const oneTimeIds = [...new Set(valid.filter((c) => byId.get(c.id)!.oneTime).map((c) => c.id))]
+  const dayRef = (day: Day) => userRef.collection(SUBCOL.activityLogs).doc(dateOf[day])
+  const fullRef = (day: Day) => userRef.collection(SUBCOL.perfectDays).doc(dateOf[day])
+  const oneTimeRef = (id: string) => userRef.collection(SUBCOL.bonusTaskCompletions).doc(id)
 
-  // 1. Apply the tick to the day doc (and the one-time completion marker). The
-  // transaction already computes the day's final activities/totalPoints — returning
-  // them here saves a second, separate read-after-write of the same document below.
-  const { delta, isNewDay, activities: dayActivities, totalPoints: dayTotalPoints } = await db.runTransaction(async (tx) => {
-    const [daySnap, bonusSnap] = await Promise.all([tx.get(dayRef), act.oneTime ? tx.get(bonusRef) : Promise.resolve(null)])
-    const dayDoc = daySnap.data() as ActivityLogDoc | undefined
-    const activities = { ...(dayDoc?.activities ?? {}) }
-    const already = act.oneTime ? bonusSnap!.exists : !!activities[activityId]
-    let delta = 0
-    if (done && !already) {
-      delta = act.points
-      activities[activityId] = { points: act.points, createdAt: nowIso }
-      if (act.oneTime) tx.set(bonusRef, { activityId, points: act.points, createdAt: nowIso, date })
-    } else if (!done && already) {
-      delta = -((act.oneTime ? (bonusSnap!.data() as BonusCompletionDoc) : activities[activityId]).points)
-      delete activities[activityId]
-      if (act.oneTime) tx.delete(bonusRef)
-    }
-    const totalPoints = Object.values(activities).reduce((n, a) => n + a.points, 0)
-    if (delta !== 0) tx.set(dayRef, { date, kshetra: actor.kshetra, activities, totalPoints })
-    return { delta, isNewDay: !daySnap.exists, activities, totalPoints }
-  })
-  // A day only counts once toward the denormalized leaderboard counters (below),
-  // the first time anything is ever logged against it — never on later edits.
-  const dayCountDelta = delta !== 0 && isNewDay ? 1 : 0
-
-  const todayPoints = dayTotalPoints
-
-  // 2. Recompute streak/perfect-day (main tasks only) and apply the Rajipo delta.
-  let streak: number
-  let rajipoAfter: number
-  let bonusDelta = 0
-  if (act.kind === 'main') {
-    // getConfig() used to be fetched separately, later, only on the branches that need a bonus
-    // value — an extra sequential round trip on the single hottest path (the tick that completes
-    // a perfect day). Batched in here instead: one more doc in an already-parallel read costs
-    // nothing, since wall time is bounded by the slowest of the batch, not their sum.
-    const [activeMainSnap, perfectDocSnap, userSnap, cfg] = await Promise.all([
-      db.collection(COL.activities).where('kind', '==', 'main').where('active', '==', true).get(),
-      userRef.collection(SUBCOL.perfectDays).doc(date).get(),
-      userRef.get(),
-      getConfig(),
-    ])
-    const activeMainIds = new Set(activeMainSnap.docs.map((d) => d.id))
+  return db.runTransaction(async (tx) => {
+    const [userSnap, summarySnap, ...rest] = await tx.getAll(userRef, summaryRef(actor.id), ...days.map(dayRef), ...days.map(fullRef), ...oneTimeIds.map(oneTimeRef))
     const me = userSnap.data() as UserDoc
+    const daySnaps = rest.slice(0, days.length)
+    const fullSnaps = rest.slice(days.length, days.length * 2)
+    const oneTimeDone = new Map(oneTimeIds.map((id, i) => [id, rest[days.length * 2 + i].data() as BonusCompletionDoc | undefined]))
 
-    const dayActs = dayActivities
-    const mainDone = Object.keys(dayActs).filter((id) => activeMainIds.has(id)).length
-    const perfectRef = userRef.collection(SUBCOL.perfectDays).doc(date)
-    const wasPerfect = perfectDocSnap.exists
-    const isPerfect = activeMainIds.size > 0 && mainDone >= activeMainIds.size
+    let s = summarySnap.data() as TrackerSummary | undefined
+    s = !s || isStale(s, me.rajipo, active) ? await rebuildSummary(tx, actor.id, me.rajipo, active) : advance(s, active)
 
-    let lastSubmittedDate: string | null
-    let longestStreak: number
+    const nowIso = new Date().toISOString()
+    const user: Partial<UserDoc> = {}
+    const now = () => ({ ...me, ...user })
+    let fullChanged = false
 
-    // The main streak is consecutive perfect days (every active main task done) — not just any main task.
-    if (isPerfect === wasPerfect) {
-      // Today's perfection didn't change (e.g. re-ticking an already-done task) — nothing to recompute.
-      streak = me.streak
-      lastSubmittedDate = me.lastSubmittedDate
-      longestStreak = me.longestStreak
-    } else if (isPerfect && daysAgo === 0) {
-      // Common path: the tick that completes today. O(1) off stored fields — no range scan needed,
-      // since "yesterday was perfect" plus the existing streak fully determines the new one.
-      const bonus = cfg.perfectDayBonus ?? 0
-      await perfectRef.set({ date, createdAt: nowIso, bonusPoints: bonus })
-      bonusDelta = bonus
-      const yesterdayWasPerfect = me.lastSubmittedDate === addDays(date, -1)
-      streak = yesterdayWasPerfect ? me.streak + 1 : 1
-      lastSubmittedDate = date
-      longestStreak = Math.max(me.longestStreak, streak)
-    } else {
-      // Rarer paths that can ripple outside today — editing a past day, or unticking to break a
-      // perfect day — fall back to a full recompute over the perfect-days history.
-      if (isPerfect) {
-        const bonus = cfg.perfectDayBonus ?? 0
-        await perfectRef.set({ date, createdAt: nowIso, bonusPoints: bonus })
-        bonusDelta = bonus
-      } else {
-        bonusDelta = -((perfectDocSnap.data() as PerfectDayDoc | undefined)?.bonusPoints ?? 0)
-        await perfectRef.delete()
+    days.forEach((day, i) => {
+      const date = dateOf[day]
+      const activities = { ...((daySnaps[i].data() as ActivityLogDoc | undefined)?.activities ?? {}) }
+      const mine = valid.filter((c) => c.day === day)
+      let delta = 0
+      for (const { id, done } of mine) {
+        const act = byId.get(id)!
+        const had = act.oneTime ? oneTimeDone.get(id) : activities[id]
+        if (done === !!had) continue
+        if (done) {
+          delta += act.points
+          activities[id] = { points: act.points, createdAt: nowIso }
+        } else {
+          delta -= had!.points
+          delete activities[id]
+        }
+        if (act.oneTime) {
+          const record = done ? { activityId: id, points: act.points, createdAt: nowIso, date } : undefined
+          oneTimeDone.set(id, record)
+          if (record) tx.set(oneTimeRef(id), record)
+          else tx.delete(oneTimeRef(id))
+          s!.oneTime = done ? [...s!.oneTime, id] : s!.oneTime.filter((x) => x !== id)
+        }
       }
-      const perfectSnap = await userRef.collection(SUBCOL.perfectDays).where('date', '>=', addDays(active, -400)).get()
-      const perfectDates = new Set(perfectSnap.docs.map((d) => d.id)) // doc id is the date key
-      if (isPerfect) perfectDates.add(date)
-      else perfectDates.delete(date)
-      streak = streakFromDates(perfectDates, active)
-      lastSubmittedDate = [...perfectDates].sort().at(-1) ?? null
-      longestStreak = Math.max(me.longestStreak, streak)
-    }
-    const perfectCountDelta = (isPerfect ? 1 : 0) - (wasPerfect ? 1 : 0)
 
-    // Two independent documents — used to go one after the other, doubling this tail's
-    // round-trip latency on every perfect-day completion. Fire together instead.
-    await Promise.all([
-      bonusDelta !== 0 ? dayRef.update({ totalPoints: FieldValue.increment(bonusDelta) }) : null,
-      userRef.update({
-        rajipo: FieldValue.increment(delta + bonusDelta),
-        streak,
-        longestStreak,
-        lastSubmittedDate,
-        daysLoggedCount: FieldValue.increment(dayCountDelta),
-        perfectDaysCount: FieldValue.increment(perfectCountDelta),
-        ...rajipoPeriodPatch(me, date, delta + bonusDelta, dayCountDelta, perfectCountDelta),
-      }),
-    ])
-    rajipoAfter = me.rajipo + delta + bonusDelta
-  } else {
-    const userSnap = await userRef.get()
-    const me = userSnap.data() as UserDoc
-    streak = me.streak
-    await userRef.update({
-      rajipo: FieldValue.increment(delta),
-      daysLoggedCount: FieldValue.increment(dayCountDelta),
-      ...rajipoPeriodPatch(me, date, delta, dayCountDelta),
+      // A 100% day is every main task done. Only a change to a main task can make or break one.
+      const wasFull = fullSnaps[i].exists
+      let bonus = (fullSnaps[i].data() as PerfectDayDoc | undefined)?.bonusPoints ?? 0
+      let full = wasFull
+      if (mine.some((c) => byId.get(c.id)!.kind === 'main')) {
+        full = mainIds.length > 0 && mainIds.every((id) => activities[id])
+        if (full && !wasFull) {
+          bonus = cfg.perfectDayBonus ?? 0
+          delta += bonus
+          tx.set(fullRef(day), { date, createdAt: nowIso, bonusPoints: bonus })
+        } else if (!full && wasFull) {
+          delta -= bonus
+          bonus = 0
+          tx.delete(fullRef(day))
+        }
+      }
+      fullChanged ||= full !== wasFull
+
+      const points = Object.values(activities).reduce((n, a) => n + a.points, 0) + bonus
+      s!.days = { ...s!.days, [date]: { ids: Object.keys(activities), points, full } }
+      if (delta === 0 && full === wasFull) return
+      tx.set(dayRef(day), { date, kshetra: actor.kshetra, activities, totalPoints: points })
+      // A day only counts once toward the leaderboard's day counters: the first time
+      // anything is logged against it, never on later edits.
+      const newDay = daySnaps[i].exists ? 0 : 1
+      const fullDelta = (full ? 1 : 0) - (wasFull ? 1 : 0)
+      Object.assign(user, {
+        rajipo: now().rajipo + delta,
+        daysLoggedCount: (now().daysLoggedCount ?? 0) + newDay,
+        perfectDaysCount: (now().perfectDaysCount ?? 0) + fullDelta,
+        ...rajipoPeriodPatch(now(), date, delta, newDay, fullDelta),
+      })
     })
-    rajipoAfter = me.rajipo + delta
-  }
 
-  return { todayPoints: todayPoints + bonusDelta, rajipo: rajipoAfter, streak }
+    const streak = fullDayStreak(s, active)
+    if (fullChanged) Object.assign(user, { streak, longestStreak: Math.max(me.longestStreak, streak), lastSubmittedDate: lastFullDate(s) })
+    if (Object.keys(user).length) tx.update(userRef, user)
+    s.rajipo = now().rajipo
+    tx.set(summaryRef(actor.id), s)
+
+    const offered = (day: Day) => all.filter((a) => a.active && isWithinWindow(dateOf.today, a.startDate, a.endDate) && (day === 'today' || !a.oneTime))
+    return {
+      days: Object.fromEntries(days.map((day) => [day, { done: doneOn(offered(day), s!, dateOf[day]), points: s!.days[dateOf[day]]?.points ?? 0 }])),
+      streaks: Object.fromEntries(valid.map((c) => [c.id, taskStreak(s!, c.id, active)])),
+      rajipo: s.rajipo,
+      streak,
+      rejected,
+    }
+  })
 }
 
-/** Lazily reset the denormalized monthly/weekly leaderboard totals when stale, then apply delta. */
-function rajipoPeriodPatch(me: UserDoc, date: string, delta: number, dayCountDelta = 0, perfectCountDelta = 0) {
+/** One change on its own. */
+export async function setActivity(actor: Actor, activityId: string, done: boolean, day: Day = 'today', knownTz?: string): Promise<{ todayPoints: number; rajipo: number; streak: number }> {
+  const res = await applyTicks(actor, [{ id: activityId, done, day }], knownTz)
+  if (res.rejected.length) throw new TrackerError(res.rejected[0].error)
+  return { todayPoints: res.days[day]!.points, rajipo: res.rajipo, streak: res.streak }
+}
+
+/** Adds to the monthly and weekly leaderboard totals, starting again when a new month or week
+ * begins. A day from a month or week that is already over (yesterday, filled in on the 1st)
+ * leaves the current totals alone. */
+function rajipoPeriodPatch(me: UserDoc, date: string, delta: number, dayCountDelta: number, perfectCountDelta: number): Partial<UserDoc> {
   const mk = monthKey(date)
   const wk = weekKey(date)
-  const sameMonth = me.monthlyRajipoMonth === mk
+  const month = mk === me.monthlyRajipoMonth ? me : { monthlyRajipo: 0, monthlyDaysLoggedCount: 0, monthlyPerfectDaysCount: 0 }
   return {
-    monthlyRajipo: (sameMonth ? me.monthlyRajipo : 0) + delta,
-    monthlyDaysLoggedCount: (sameMonth ? me.monthlyDaysLoggedCount : 0) + dayCountDelta,
-    monthlyPerfectDaysCount: (sameMonth ? me.monthlyPerfectDaysCount : 0) + perfectCountDelta,
-    monthlyRajipoMonth: mk,
-    weeklyRajipo: (me.weeklyRajipoWeek === wk ? me.weeklyRajipo : 0) + delta,
-    weeklyRajipoWeek: wk,
+    ...(mk >= (me.monthlyRajipoMonth ?? '') && {
+      monthlyRajipo: month.monthlyRajipo + delta,
+      monthlyDaysLoggedCount: (month.monthlyDaysLoggedCount ?? 0) + dayCountDelta,
+      monthlyPerfectDaysCount: (month.monthlyPerfectDaysCount ?? 0) + perfectCountDelta,
+      monthlyRajipoMonth: mk,
+    }),
+    ...(wk >= (me.weeklyRajipoWeek ?? '') && {
+      weeklyRajipo: (wk === me.weeklyRajipoWeek ? me.weeklyRajipo : 0) + delta,
+      weeklyRajipoWeek: wk,
+    }),
   }
 }
 

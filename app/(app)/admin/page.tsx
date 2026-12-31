@@ -7,8 +7,7 @@ import { isAppAdmin } from '@/lib/policy'
 import { AdminTabs } from '@/components/admin/admin-tabs'
 import { StatTile } from '@/components/admin/stat-tile'
 import { ShieldCheck, NoticeIcon, Heart, AuditIcon } from '@/components/icons'
-import { listActivities } from '@/lib/dal/tracker'
-import { getConfig } from '@/lib/dal/config'
+import { getFreshConfig, readActivities } from '@/lib/dal/config'
 import { listAuditLog } from '@/lib/dal/audit'
 import { getWeeklyDigest } from '@/lib/dal/leaderboard'
 import { getKshetraReport } from '@/lib/dal/admin-logs'
@@ -23,8 +22,8 @@ export default async function AdminPage() {
     listPending(actor),
     listAll(actor),
     appAdmin ? listStaff(actor) : Promise.resolve([]),
-    appAdmin ? listActivities('', { includeInactive: true }) : Promise.resolve([]),
-    appAdmin ? getConfig() : Promise.resolve({} as AppConfigData),
+    appAdmin ? readActivities() : Promise.resolve([]),
+    appAdmin ? getFreshConfig() : Promise.resolve({} as AppConfigData),
     appAdmin ? listAuditLog(actor) : Promise.resolve([]),
     getWeeklyDigest(actor),
     getKshetraReport(actor),

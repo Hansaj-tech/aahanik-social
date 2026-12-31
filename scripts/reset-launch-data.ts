@@ -79,7 +79,7 @@ async function main() {
     const roleNote = u.role !== 'member' ? ` (${u.role}${u.adminKshetras.length ? `: ${u.adminKshetras.join(', ')}` : ''})` : ''
     console.log(`  ${u.username}${roleNote}`)
 
-    for (const sub of ['activityLogs', 'bonusTaskCompletions', 'perfectDays', 'seenAnnouncements']) {
+    for (const sub of ['activityLogs', 'bonusTaskCompletions', 'perfectDays', 'seenAnnouncements', 'summary']) {
       const subSnap = await userDoc.ref.collection(sub).get()
       if (CONFIRM) for (const d of subSnap.docs) await d.ref.delete()
       subcollectionsCleared += subSnap.size

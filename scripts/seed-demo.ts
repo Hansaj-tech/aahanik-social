@@ -60,7 +60,7 @@ const now = () => new Date().toISOString()
 /** Deletes a user doc, its subcollections, its username reservation, and any guns/praise involving it. */
 async function deleteUserAndRelated(uid: string, username: string) {
   const userRef = db().collection('users').doc(uid)
-  for (const sub of ['activityLogs', 'perfectDays', 'bonusTaskCompletions', 'reminders']) {
+  for (const sub of ['activityLogs', 'perfectDays', 'bonusTaskCompletions', 'reminders', 'summary']) {
     const snap = await userRef.collection(sub).get()
     await Promise.all(snap.docs.map((d) => d.ref.delete()))
   }

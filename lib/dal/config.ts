@@ -3,10 +3,33 @@ import { adminDb, COL, type ActivityDoc, type AppConfigData, type AppConfigDoc }
 import { isAppAdmin, type Actor } from '@/lib/policy'
 import { DEFAULT_ACHIEVEMENT_STAGES, DEFAULT_PERFECT_DAY_BONUS } from '@/lib/constants'
 import { logAction } from '@/lib/dal/audit'
+import { remember } from '@/lib/remember'
 
 const CONFIG_ID = 'app'
 
-export async function getConfig(): Promise<AppConfigData> {
+const FEW_MINUTES = 5 * 60_000
+
+const config = remember(FEW_MINUTES, readConfig)
+/** Remembered for a few minutes. Anything that edits the settings must use getFreshConfig. */
+export const getConfig = config.read
+export const getFreshConfig = readConfig
+
+const tasks = remember(FEW_MINUTES, readActivities)
+/** Every task, including switched-off ones, in order. Remembered for a few minutes. */
+export const getActivities = tasks.read
+
+/** Call after changing tasks or settings. */
+export function forgetSettings() {
+  config.forget()
+  tasks.forget()
+}
+
+export async function readActivities(): Promise<ActivityDoc[]> {
+  const snap = await adminDb().collection(COL.activities).orderBy('order').orderBy('name').get()
+  return snap.docs.map((d) => d.data() as ActivityDoc)
+}
+
+async function readConfig(): Promise<AppConfigData> {
   const snap = await adminDb().collection(COL.config).doc(CONFIG_ID).get()
   const data = (snap.data() as AppConfigDoc | undefined)?.data ?? {}
   return {
@@ -24,6 +47,7 @@ export async function saveConfig(actor: Actor, data: AppConfigData): Promise<voi
     tx.set(ref, { data, updatedBy: actor.id, updatedAt: new Date().toISOString() })
     await logAction(tx, actor, 'save_config', CONFIG_ID, before?.data ?? null, data)
   })
+  forgetSettings()
 }
 
 /** Merges in just the bonus-task category list — unlike saveConfig, never touches the
@@ -37,6 +61,7 @@ export async function updateBonusCategories(actor: Actor, categories: string[]):
     tx.set(ref, { data, updatedBy: actor.id, updatedAt: new Date().toISOString() })
     await logAction(tx, actor, 'save_config', CONFIG_ID, before?.data ?? null, data)
   })
+  forgetSettings()
 }
 
 /** Merges in just the preset ગુણ-hashtag list — like updateBonusCategories, never touches
@@ -50,6 +75,7 @@ export async function updateGunHashtags(actor: Actor, hashtags: string[]): Promi
     tx.set(ref, { data, updatedBy: actor.id, updatedAt: new Date().toISOString() })
     await logAction(tx, actor, 'save_config', CONFIG_ID, before?.data ?? null, data)
   })
+  forgetSettings()
 }
 
 export type ActivityInput = {
@@ -81,6 +107,7 @@ export async function createActivity(actor: Actor, input: ActivityInput): Promis
   const id = `${base}-${Date.now().toString(36).slice(-4)}`
   const doc: ActivityDoc = { id, ...input, order: max + 1, createdAt: new Date().toISOString() }
   await adminDb().collection(COL.activities).doc(id).set(doc)
+  forgetSettings()
 }
 
 export async function updateActivity(actor: Actor, id: string, input: ActivityInput): Promise<void> {
@@ -92,6 +119,7 @@ export async function updateActivity(actor: Actor, id: string, input: ActivityIn
     tx.update(ref, { ...input })
     await logAction(tx, actor, 'update_activity', id, before ?? null, input)
   })
+  forgetSettings()
 }
 
 export async function moveActivity(actor: Actor, id: string, direction: -1 | 1): Promise<void> {
@@ -106,4 +134,5 @@ export async function moveActivity(actor: Actor, id: string, direction: -1 | 1):
   const batch = adminDb().batch()
   all.forEach((activityId, k) => batch.update(adminDb().collection(COL.activities).doc(activityId), { order: k + 1 }))
   await batch.commit()
+  forgetSettings()
 }

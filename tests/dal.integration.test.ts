@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { adminDb, COL, SUBCOL, type ActivityDoc, type UserDoc } from '@/db'
 import { createGun, getFeed, getGun, getProfileCounts, getProfileGuns, listPending, reviewGun, setHidden, togglePraise } from '@/lib/dal/guns'
+import { forgetSettings } from '@/lib/dal/config'
 import { getTracker, setActivity } from '@/lib/dal/tracker'
 import { getLeaderboard } from '@/lib/dal/leaderboard'
 import { createUserFromOnboarding, getMyStats, getPublicProfile, searchUsers, setRole } from '@/lib/dal/users'
@@ -33,6 +34,7 @@ async function mkActivity(id: string, overrides: Partial<ActivityDoc> = {}): Pro
     createdAt: new Date().toISOString(),
   }
   await adminDb().collection(COL.activities).doc(id).set(doc)
+  forgetSettings()
 }
 
 async function mkUser(name: string, kshetra: string, role: Actor['role'] = 'member', adminKshetras: string[] = []): Promise<Actor> {
