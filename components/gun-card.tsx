@@ -21,9 +21,9 @@ import { cn } from '@/lib/utils'
 
 const STATUS_NOTE: Record<GunView['status'], string | null> = {
   approved: null,
-  pending: 'Waiting for your Kshetra admin to approve it. Only you and the person it’s about can see it.',
+  pending: 'Waiting for a Kshetra admin to approve it. Until then, only you and the admin can see it.',
   rejected: 'Your Kshetra admin did not approve this ગુણ.',
-  hidden: 'Hidden from your profile and the feed. Only you and the writer can see it.',
+  hidden: 'Hidden from your profile and the feed. Only you, the writer and your Kshetra admin can see it.',
 }
 
 export function GunCard({

@@ -83,9 +83,9 @@ export function Celebration({
               </ProgressRing>
             </div>
             <Heading slot="title" className="mt-4 text-display font-display">
-              100% Aahanik
+              Super day
             </Heading>
-            <p className="mt-1 text-body text-white/90">All {total} done today. Jai Swaminarayan.</p>
+            <p className="mt-1 text-body text-white/90">100% Aahanik, all {total} done. Jai Swaminarayan.</p>
             {bonus > 0 && (
               <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-body font-medium text-white">
                 +{bonus} bonus Rajipo

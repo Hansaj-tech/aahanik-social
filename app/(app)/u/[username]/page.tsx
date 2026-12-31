@@ -104,7 +104,7 @@ export default async function ProfilePage({
                 items={[
                   { icon: SparkleIcon, value: me.rajipo.toLocaleString('en-IN'), label: 'Rajipo', tone: 'brand' },
                   { icon: StreakIcon, value: `${profile.streak}d`, label: 'Day streak', tone: 'genda' },
-                  { icon: FullDayIcon, value: String(me.perfectDaysCount), label: `100% day${me.perfectDaysCount === 1 ? '' : 's'}`, tone: 'teal' },
+                  { icon: FullDayIcon, value: String(me.perfectDaysCount), label: `Super day${me.perfectDaysCount === 1 ? '' : 's'}`, tone: 'teal' },
                 ]}
               />
             </div>

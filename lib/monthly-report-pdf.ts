@@ -110,7 +110,7 @@ export function generateMonthlyReportPdf(data: MonthlyReportData): void {
   doc.text(wrappedHighlight, marginX + 12, rowStatsY + 30.5)
 
   const secondary: [string, string][] = [
-    ['Perfect days', `${data.perfectDays}/${daysInMonth}`],
+    ['Super days', `${data.perfectDays}/${daysInMonth}`],
     ['Best streak', String(data.bestStreak)],
     ['Avg. complete', `${data.avgCompletion}%`],
   ]

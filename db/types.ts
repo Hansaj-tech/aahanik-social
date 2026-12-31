@@ -57,6 +57,10 @@ export interface ActivityLogDoc {
   kshetra: string // denormalized for kshetra-scoped admin/leaderboard queries
   activities: Record<string, { points: number; createdAt: string }>
   totalPoints: number
+  /** Reported as "No Aahanik": nothing done, but the day still counts for the streak. */
+  none?: boolean
+  /** Already in the person's days-logged count. Missing on older days, which always are. */
+  counted?: boolean
 }
 
 /** users/{uid}/bonusTaskCompletions/{activityId} — one-time bonus ticks */

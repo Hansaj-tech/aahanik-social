@@ -1,3 +1,10 @@
+import { addDays } from '@/lib/policy'
+import { isRecorded } from '@/lib/tracker-summary'
+
+/** Sent like a tick, for "No Aahanik": nothing done that day, but reported. Task ids always end
+ * in random characters or are one of the built-in ones, so none can be called this. */
+export const NO_AAHANIK = 'no-aahanik'
+
 /**
  * Ticks on the phone, before the server has them. The screen always shows
  * `project(what the server last confirmed, taps since then)`, so points and streaks move the
@@ -10,11 +17,23 @@ export interface TickChange {
   date: string
 }
 
+export interface TickDay {
+  /** Shown as done: ticked that day, plus one-time tasks done on any day. */
+  done: string[]
+  /** Ticked on that very day. */
+  ids: string[]
+  points: number
+  none: boolean
+}
+
 export interface TickView {
-  days: Record<string, { done: string[]; points: number }>
+  days: Record<string, TickDay>
   /** Days in a row, per task. */
   streaks: Record<string, number>
   rajipo: number
+  /** Days in a row up to two days ago, which can't change any more. */
+  settled: number
+  /** Days in a row with anything recorded. */
   streak: number
 }
 
@@ -39,6 +58,7 @@ export function project(base: TickView, taps: TickChange[], rules: { today: stri
   for (const { id, done, date } of taps) {
     const task = tasks.get(id)
     const day = view.days[date]
+    if (day && id === NO_AAHANIK) view.days[date] = { ...day, none: done }
     if (!task || !day || day.done.includes(id) === done) continue
     const main = rules.mainOn[date] ?? []
     const isFull = (ids: string[]) => main.length > 0 && main.every((m) => ids.includes(m))
@@ -46,11 +66,14 @@ export function project(base: TickView, taps: TickChange[], rules: { today: stri
     // +1 when this tap completes the day, −1 when it breaks it.
     const full = Number(isFull(next)) - Number(isFull(day.done))
     const points = (done ? task.points : -task.points) + full * rules.fullDayBonus
-    view.days[date] = { done: next, points: day.points + points }
+    view.days[date] = { ...day, done: next, ids: done ? [...day.ids, id] : day.ids.filter((x) => x !== id), points: day.points + points }
     view.rajipo += points
-    view.streak = Math.max(0, view.streak + full)
     if (date === rules.today && !task.oneTime) view.streaks[id] = Math.max(0, (view.streaks[id] ?? 0) + (done ? 1 : -1))
   }
+  // "No Aahanik" only stands while nothing is ticked.
+  for (const [date, day] of Object.entries(view.days)) if (day.none && day.ids.length) view.days[date] = { ...day, none: false }
+  const before = isRecorded(view.days[addDays(rules.today, -1)]) ? view.settled + 1 : 0
+  view.streak = isRecorded(view.days[rules.today]) ? before + 1 : before
   return view
 }
 

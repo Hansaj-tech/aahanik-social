@@ -77,7 +77,7 @@ function Form({
             const v = String(key)
             setD((x) => ({ ...x, kind: v as Draft['kind'], oneTime: v === 'main' ? false : x.oneTime }))
           }}
-          items={[{ id: 'main', label: "Main Aahanik (counts for streak)" }, { id: 'bonus', label: "Bonus Rajipo" }]}
+          items={[{ id: 'main', label: "Main Aahanik (counts for a Super day)" }, { id: 'bonus', label: "Bonus Rajipo" }]}
         >
           {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
         </Select>
@@ -258,7 +258,7 @@ export function ActivitiesEditor({ activities, categories }: { activities: Admin
       <div>
         <h2 className="text-heading font-display">Tasks</h2>
         <p className="mt-1 max-w-[60ch] text-muted-foreground">
-          Main tasks fill the progress ring and count for the streak. Changing points affects new ticks only; past days keep what they earned.
+          Main tasks fill the progress bar, and doing all of them makes a Super day. Any tick keeps the streak. Changing points affects new ticks only; past days keep what they earned.
         </p>
         <div className="mt-3">
           <CategoryManager categories={categories} />

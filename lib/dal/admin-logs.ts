@@ -86,6 +86,8 @@ export async function getKshetraReport(actor: Actor): Promise<KshetraReportRow[]
 export interface DailyLogDay {
   date: string
   items: { name: string; points: number }[]
+  /** Reported as "No Aahanik". */
+  none: boolean
   total: number
 }
 
@@ -104,16 +106,18 @@ export async function getMemberLogs(actor: Actor, username: string, days = 30): 
   ])
   const nameById = new Map(actsSnap.docs.map((d) => [d.id, (d.data() as ActivityDoc).name]))
 
+  const noneOn = new Set<string>()
   const byDate = new Map<string, { name: string; points: number }[]>()
   for (const doc of logsSnap.docs) {
     const log = doc.data() as ActivityLogDoc
     const items = Object.entries(log.activities).map(([id, a]) => ({ name: nameById.get(id) ?? id, points: a.points }))
     byDate.set(log.date, items)
+    if (log.none) noneOn.add(log.date)
   }
   const daysOut: DailyLogDay[] = Array.from({ length: days }, (_, i) => {
     const date = addDays(since, i)
     const items = byDate.get(date) ?? []
-    return { date, items, total: items.reduce((n, it) => n + it.points, 0) }
+    return { date, items, none: noneOn.has(date), total: items.reduce((n, it) => n + it.points, 0) }
   }).reverse()
 
   return { member, days: daysOut }

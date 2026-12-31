@@ -8,6 +8,7 @@ import {
   displayStreak,
   escapeLike,
   isWithinWindow,
+  longestRun,
   streakFromDates,
   tierIndex,
   type Actor,
@@ -28,11 +29,21 @@ describe('moderation', () => {
 
 describe('gun visibility', () => {
   const gun = { authorId: 'x', subjectId: 'y', kshetra: 'K2', status: 'pending' as const }
-  it('pending guns are visible only to author, subject and moderators', () => {
-    expect(canViewGun(member, gun)).toBe(false)
-    expect(canViewGun({ ...member, id: 'x' }, gun)).toBe(true)
-    expect(canViewGun({ ...member, id: 'y' }, gun)).toBe(true)
-    expect(canViewGun(k2Admin, gun)).toBe(true)
+  it('unapproved guns are visible only to their writer and the moderators', () => {
+    for (const status of ['pending', 'rejected'] as const) {
+      expect(canViewGun(member, { ...gun, status })).toBe(false)
+      expect(canViewGun({ ...member, id: 'x' }, { ...gun, status })).toBe(true)
+      expect(canViewGun(k2Admin, { ...gun, status })).toBe(true)
+      expect(canViewGun({ ...member, id: 'y' }, { ...gun, status })).toBe(false)
+      // Not even when the person it is about is an admin.
+      expect(canViewGun({ ...k2Admin, id: 'y' }, { ...gun, status })).toBe(false)
+      expect(canViewGun({ ...admin, id: 'y' }, { ...gun, status })).toBe(false)
+    }
+  })
+  it('the person it is about sees it once approved, and still after hiding it', () => {
+    expect(canViewGun({ ...member, id: 'y' }, { ...gun, status: 'approved' })).toBe(true)
+    expect(canViewGun({ ...member, id: 'y' }, { ...gun, status: 'hidden' })).toBe(true)
+    expect(canViewGun(member, { ...gun, status: 'hidden' })).toBe(false)
   })
   it('only the subject can hide, and only approved/hidden guns', () => {
     expect(canHideGun({ ...member, id: 'y' }, { ...gun, status: 'approved' })).toBe(true)
@@ -67,6 +78,10 @@ describe('streaks', () => {
     expect(streakFromDates(['2026-12-11', '2026-12-13'], '2026-12-14')).toBe(1)
     expect(streakFromDates(['2026-12-10'], '2026-12-14')).toBe(0)
     expect(streakFromDates(['2025-12-31', '2026-01-01'], '2026-01-01')).toBe(2)
+  })
+  it('finds the longest run, in any order', () => {
+    expect(longestRun([])).toBe(0)
+    expect(longestRun(['2026-12-31', '2027-01-01', '2026-12-30', '2026-12-10', '2026-12-11'])).toBe(3)
   })
   it('shows a broken streak as 0', () => {
     const now = new Date('2026-12-14T12:00:00Z')

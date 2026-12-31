@@ -21,7 +21,7 @@ export interface MyDataExport {
     daysLoggedCount: number
     perfectDaysCount: number
   }
-  activityLogs: { date: string; activities: Record<string, { points: number; createdAt: string }>; totalPoints: number }[]
+  activityLogs: { date: string; activities: Record<string, { points: number; createdAt: string }>; totalPoints: number; noAahanik: boolean }[]
   bonusTaskCompletions: { activityId: string; points: number; createdAt: string; date: string }[]
   perfectDays: { date: string; createdAt: string; bonusPoints?: number }[]
   reminders: { activityId: string; enabled: boolean; time: string; daysOfWeek: number[] }[]
@@ -64,7 +64,7 @@ export async function exportMyData(actor: Actor): Promise<MyDataExport> {
     activityLogs: logsSnap.docs
       .map((d) => d.data() as ActivityLogDoc)
       .sort((a, b) => a.date.localeCompare(b.date))
-      .map((l) => ({ date: l.date, activities: l.activities, totalPoints: l.totalPoints })),
+      .map((l) => ({ date: l.date, activities: l.activities, totalPoints: l.totalPoints, noAahanik: l.none ?? false })),
     bonusTaskCompletions: bonusSnap.docs.map((d) => d.data() as BonusCompletionDoc),
     perfectDays: perfectSnap.docs
       .map((d) => d.data() as PerfectDayDoc)

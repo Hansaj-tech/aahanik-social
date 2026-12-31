@@ -10,11 +10,11 @@ import { addDays } from '@/lib/policy'
  * That keeps it the same size however long someone has used the app.
  */
 export interface TrackerSummary {
-  v: 1
+  v: 2
   /** The person's total when this was written. Any tick changes it, so a different total on
    * their user document means something was saved without updating this summary. */
   rajipo: number
-  base: { date: string; runs: Record<string, number>; fullRun: number; lastFull: string | null }
+  base: { date: string; runs: Record<string, number>; recordedRun: number; lastRecorded: string | null }
   days: Record<string, SummaryDay>
   /** One-time tasks ever completed. */
   oneTime: string[]
@@ -24,14 +24,23 @@ export interface SummaryDay {
   points: number
   /** Recorded as a 100% day. */
   full: boolean
+  /** Reported as "No Aahanik". */
+  none: boolean
 }
+
+/** A day counts for the streak once anything is recorded for it, including "No Aahanik". */
+export const isRecorded = (d: { ids: string[]; none: boolean } | undefined) => !!d && (d.none || d.ids.length > 0)
+
+export type DayMark = 'empty' | 'none' | 'some' | 'full'
+/** How a day shows in the week strip. */
+export const dayMark = (d: Omit<SummaryDay, 'points'> | undefined): DayMark => (!d ? 'empty' : d.full ? 'full' : d.ids.length ? 'some' : d.none ? 'none' : 'empty')
 
 /** Days kept in full. Home shows seven; the rest is room for a changed time zone. */
 const KEEP = 9
 const WEEK = 7
 
 export function buildSummary(input: {
-  logs: { date: string; ids: string[]; points: number }[]
+  logs: { date: string; ids: string[]; points: number; none?: boolean }[]
   fullDates: Iterable<string>
   oneTime: string[]
   rajipo: number
@@ -41,46 +50,50 @@ export function buildSummary(input: {
   const dates = [...new Set([...input.logs.map((l) => l.date), ...full])].sort()
   const byDate = new Map(input.logs.map((l) => [l.date, l]))
   const days: TrackerSummary['days'] = {}
-  for (const d of dates) days[d] = { ids: byDate.get(d)?.ids ?? [], points: byDate.get(d)?.points ?? 0, full: full.has(d) }
+  for (const d of dates) days[d] = { ids: byDate.get(d)?.ids ?? [], points: byDate.get(d)?.points ?? 0, full: full.has(d), none: byDate.get(d)?.none ?? false }
   const start = dates.length ? addDays(dates[0], -1) : addDays(input.active, -KEEP)
-  return advance({ v: 1, rajipo: input.rajipo, base: { date: start, runs: {}, fullRun: 0, lastFull: null }, days, oneTime: input.oneTime }, input.active)
+  return advance({ v: 2, rajipo: input.rajipo, base: { date: start, runs: {}, recordedRun: 0, lastRecorded: null }, days, oneTime: input.oneTime }, input.active)
 }
 
 /** Folds days that can no longer change into `base`. Returns a new summary. */
 export function advance(s: TrackerSummary, active: string): TrackerSummary {
   const until = addDays(active, -KEEP)
   const days = { ...s.days }
-  let { date, runs, fullRun, lastFull } = s.base
+  let { date, runs, recordedRun, lastRecorded } = s.base
   while (date < until) {
     date = addDays(date, 1)
     const day = days[date]
     runs = Object.fromEntries((day?.ids ?? []).map((id) => [id, (runs[id] ?? 0) + 1]))
-    fullRun = day?.full ? fullRun + 1 : 0
-    if (day?.full) lastFull = date
+    recordedRun = isRecorded(day) ? recordedRun + 1 : 0
+    if (isRecorded(day)) lastRecorded = date
     delete days[date]
   }
-  return { ...s, base: { date, runs, fullRun, lastFull }, days }
+  return { ...s, base: { date, runs, recordedRun, lastRecorded }, days }
 }
 
 export function isStale(s: TrackerSummary | undefined, rajipo: number, active: string): boolean {
-  return !s || s.v !== 1 || s.rajipo !== rajipo || s.base.date > addDays(active, -WEEK)
+  return !s || s.v !== 2 || s.rajipo !== rajipo || s.base.date > addDays(active, -WEEK)
 }
 
-/** Days in a row up to today, or up to yesterday if today isn't done yet. */
-function run(s: TrackerSummary, active: string, on: (d: SummaryDay) => boolean, before: number): number {
-  const has = (d: string) => !!s.days[d] && on(s.days[d])
-  let day = has(active) ? active : addDays(active, -1)
+/** Days in a row up to and including `day`. */
+function runTo(s: TrackerSummary, day: string, on: (d: SummaryDay) => boolean, before: number): number {
   let n = 0
-  while (day > s.base.date && has(day)) {
+  while (day > s.base.date && s.days[day] && on(s.days[day])) {
     n++
     day = addDays(day, -1)
   }
   return day === s.base.date ? n + before : n
 }
-export const taskStreak = (s: TrackerSummary, id: string, active: string) => run(s, active, (d) => d.ids.includes(id), s.base.runs[id] ?? 0)
-export const fullDayStreak = (s: TrackerSummary, active: string) => run(s, active, (d) => d.full, s.base.fullRun)
+/** Days in a row up to today, or up to yesterday if today isn't done yet. */
+const run = (s: TrackerSummary, active: string, on: (d: SummaryDay) => boolean, before: number) =>
+  runTo(s, s.days[active] && on(s.days[active]) ? active : addDays(active, -1), on, before)
 
-export function lastFullDate(s: TrackerSummary): string | null {
-  const recent = Object.keys(s.days).filter((d) => s.days[d].full).sort()
-  return recent.at(-1) ?? s.base.lastFull
+export const taskStreak = (s: TrackerSummary, id: string, active: string) => run(s, active, (d) => d.ids.includes(id), s.base.runs[id] ?? 0)
+export const recordedStreak = (s: TrackerSummary, active: string) => run(s, active, isRecorded, s.base.recordedRun)
+/** Days in a row up to two days ago: the part of the streak that can no longer change. */
+export const settledStreak = (s: TrackerSummary, active: string) => runTo(s, addDays(active, -2), isRecorded, s.base.recordedRun)
+
+export function lastRecordedDate(s: TrackerSummary): string | null {
+  const recent = Object.keys(s.days).filter((d) => isRecorded(s.days[d])).sort()
+  return recent.at(-1) ?? s.base.lastRecorded
 }

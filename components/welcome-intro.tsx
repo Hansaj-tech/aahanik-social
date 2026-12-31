@@ -23,7 +23,7 @@ function buildSteps(hasHashtags: boolean): Step[] {
       kind: 'info',
       icon: StreakIcon,
       title: 'Rajipo & your streak',
-      body: 'Every task earns Rajipo. Your streak counts the days in a row you complete every one of them — a gold seal marks a 100% day.',
+      body: 'Every task earns Rajipo. Your streak counts the days in a row you record something, even “No Aahanik”. Do every main task and you earn the gold Super day badge.',
     },
     {
       kind: 'info',

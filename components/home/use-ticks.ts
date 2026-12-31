@@ -5,7 +5,7 @@ import { unstable_isUnrecognizedActionError as isOutdatedPage } from 'next/navig
 import { toast } from 'sonner'
 import { leaveHomeAction, saveTicksAction } from '@/app/actions/tracker'
 import type { TrackerState } from '@/lib/dal/tracker'
-import { mergeTicks, project, tickStore, type TickChange, type TickView } from '@/lib/ticks'
+import { mergeTicks, NO_AAHANIK, project, tickStore, type TickChange, type TickDay, type TickView } from '@/lib/ticks'
 
 /** Taps are sent together once nobody has tapped for this long. */
 const GAP = 3000
@@ -13,11 +13,14 @@ const GAP = 3000
 const RETRY = 20_000
 
 const confirmedBy = (t: TrackerState): TickView => ({
-  days: { [t.date]: { done: t.done, points: t.todayPoints }, [t.previous.date]: { done: t.previous.done, points: t.previous.points } },
+  days: { [t.date]: { done: t.done, ids: t.ids, points: t.todayPoints, none: t.none }, [t.previous.date]: t.previous },
   streaks: t.streaks,
   rajipo: t.rajipo,
+  settled: t.settled,
   streak: t.streak,
 })
+
+const isOn = (day: TickDay | undefined, id: string) => !!day && (id === NO_AAHANIK ? day.none : day.done.includes(id))
 
 /**
  * Ticking, phone first: a tap changes the screen straight away and is kept on the phone, and a
@@ -87,7 +90,7 @@ export function useTicks({ initial, fullDayBonus, storageKey, onSaved }: { initi
     if (res.ok) {
       const { days, streaks, rajipo, streak, rejected } = res.data
       changed.current = true
-      setConfirmed((c) => ({ days: { ...c.days, ...days }, streaks: { ...c.streaks, ...streaks }, rajipo, streak }))
+      setConfirmed((c) => ({ ...c, days: { ...c.days, ...days }, streaks: { ...c.streaks, ...streaks }, rajipo, streak }))
       if (rejected.length) toast.error(rejected[0].error)
       latest.current.onSaved(rajipo)
     } else toast.error(res.error)
@@ -97,7 +100,7 @@ export function useTicks({ initial, fullDayBonus, storageKey, onSaved }: { initi
   }
 
   const tick = (id: string, date: string) => {
-    const done = !view.days[date]?.done.includes(id)
+    const done = !isOn(view.days[date], id)
     update({ sending: now.current.sending, waiting: mergeTicks(now.current.waiting, [{ id, done, date }]) })
     sendIn(GAP)
   }
@@ -107,8 +110,8 @@ export function useTicks({ initial, fullDayBonus, storageKey, onSaved }: { initi
 
   useEffect(() => {
     // Taps from last time that never got confirmed, e.g. the app was closed too soon.
-    const open: Record<string, string[]> = { [initial.date]: initial.done, [initial.previous.date]: initial.previous.done }
-    const kept = tickStore.read(storageKey).filter((c) => open[c.date] && open[c.date].includes(c.id) !== c.done)
+    const { days } = confirmedBy(initial)
+    const kept = tickStore.read(storageKey).filter((c) => days[c.date] && isOn(days[c.date], c.id) !== c.done)
     update({ sending: [], waiting: mergeTicks(kept, now.current.waiting) })
     if (kept.length) sendIn(0)
 

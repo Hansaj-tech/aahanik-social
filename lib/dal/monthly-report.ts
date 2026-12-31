@@ -1,24 +1,10 @@
 import 'server-only'
 import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type UserDoc } from '@/db'
-import type { Actor } from '@/lib/policy'
+import { longestRun, type Actor } from '@/lib/policy'
+import { isRecorded } from '@/lib/tracker-summary'
 
 function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate()
-}
-
-function longestRun(dates: string[]): number {
-  if (dates.length === 0) return 0
-  const sorted = [...dates].sort()
-  let best = 1
-  let run = 1
-  for (let i = 1; i < sorted.length; i++) {
-    const prev = new Date(`${sorted[i - 1]}T00:00:00Z`)
-    const cur = new Date(`${sorted[i]}T00:00:00Z`)
-    const diffDays = Math.round((cur.getTime() - prev.getTime()) / 86_400_000)
-    run = diffDays === 1 ? run + 1 : 1
-    best = Math.max(best, run)
-  }
-  return best
 }
 
 export interface MonthlyReportData {
@@ -58,9 +44,11 @@ export async function getMonthlyReportData(actor: Actor, monthKey: string): Prom
   const doneMainByDate = new Map<string, Set<string>>()
   const doneCountByActivity = new Map<string, number>()
   const pointsByActivity = new Map<string, number>()
+  const recorded: string[] = []
   let totalPoints = 0
   for (const doc of logsSnap.docs) {
     const log = doc.data() as ActivityLogDoc
+    if (isRecorded({ ids: Object.keys(log.activities), none: log.none ?? false })) recorded.push(log.date)
     for (const [activityId, entry] of Object.entries(log.activities)) {
       totalPoints += entry.points
       doneCountByActivity.set(activityId, (doneCountByActivity.get(activityId) ?? 0) + 1)
@@ -90,7 +78,6 @@ export async function getMonthlyReportData(actor: Actor, monthKey: string): Prom
     .filter((a) => a.kind === 'bonus')
     .map((a) => ({ name: a.name, done: doneCountByActivity.get(a.id) ?? 0, points: pointsByActivity.get(a.id) ?? 0 }))
 
-  const perfectDates = perfectSnap.docs.map((d) => d.id)
   return {
     month: monthKey,
     displayName: me?.displayName ?? 'Member',
@@ -98,8 +85,8 @@ export async function getMonthlyReportData(actor: Actor, monthKey: string): Prom
     daysInMonth: nDays,
     firstWeekday: new Date(`${start}T00:00:00Z`).getUTCDay(),
     totalPoints,
-    perfectDays: perfectDates.length,
-    bestStreak: longestRun(perfectDates),
+    perfectDays: perfectSnap.size,
+    bestStreak: longestRun(recorded),
     avgCompletion: nDays ? Math.round((completionSum / nDays) * 100) : 0,
     heat,
     activityRows,

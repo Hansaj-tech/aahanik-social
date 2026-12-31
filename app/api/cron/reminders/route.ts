@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
       const date = activeDateFor(user.timezone, now)
       const daySnap = await userRef.collection(SUBCOL.activityLogs).doc(date).get()
       const day = daySnap.data() as ActivityLogDoc | undefined
-      if (day?.activities[r.activityId]) continue
+      if (day?.none || day?.activities[r.activityId]) continue
 
       const { sent: n } = await sendPush(user.uid, { title: 'Aahanik', body: `Don’t forget: ${act.name}`, url: '/' })
       sent += n

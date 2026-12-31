@@ -18,7 +18,7 @@ export const GROUP_LABEL: Record<ActivityGroup, string> = {
 
 /**
  * Default tasks, seeded by migration and then editable by admins.
- * Main tasks fill the progress ring and count for the streak; bonus tasks add Rajipo only.
+ * Main tasks fill the progress bar and make a 100% day; bonus tasks add Rajipo. Either keeps the streak.
  * Activity ids match the live (Firebase) app so history can be imported.
  */
 export const DEFAULT_ACTIVITIES = [

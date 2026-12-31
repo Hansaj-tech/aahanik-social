@@ -87,7 +87,7 @@ async function hydrate(actor: Actor, docs: GunDoc[]): Promise<GunView[]> {
     approvedAt: g.approvedAt,
     editedAt: g.editedAt ?? null,
     hashtag: g.hashtag ?? null,
-    rejectReason: actor.id === g.authorId || actor.id === g.subjectId || canModerate(actor, g.kshetra) ? g.rejectReason : null,
+    rejectReason: actor.id !== g.subjectId && (actor.id === g.authorId || canModerate(actor, g.kshetra)) ? g.rejectReason : null,
     author: toPerson(userById.get(g.authorId)),
     subject: g.subjectId ? toPerson(userById.get(g.subjectId)) : toOtherPerson(g.otherSubject ?? { type: 'Haribhakt', name: '[unknown]' }),
   }))
@@ -242,12 +242,14 @@ export async function getFeed(
   return { items: await hydrate(actor, docs.slice(0, PAGE_SIZE)), hasMore: docs.length > PAGE_SIZE }
 }
 
-/** Guns on a profile. Public sees approved only; the profile owner also sees their pending/hidden/rejected. */
+/** Guns on a profile. Everyone sees approved ones. The owner also sees everything they wrote, and
+ * the ones about them that they hid; pending or rejected ones about them stay out of sight. */
 export async function getProfileGuns(actor: Actor, profileUserId: string, tab: 'received' | 'written'): Promise<GunView[]> {
   const field = tab === 'received' ? 'subjectId' : 'authorId'
   const isOwner = actor.id === profileUserId
   let q = adminDb().collection(COL.guns).where(field, '==', profileUserId) as FirebaseFirestore.Query
   if (!isOwner) q = q.where('status', '==', 'approved')
+  else if (tab === 'received') q = q.where('status', 'in', ['approved', 'hidden'])
   const snap = await q.orderBy('createdAt', 'desc').limit(100).get()
   return hydrate(actor, snap.docs.map((d) => d.data() as GunDoc))
 }
@@ -258,9 +260,10 @@ export async function listPending(actor: Actor): Promise<GunView[]> {
   const ks = moderatedKshetras(actor)
   if (ks !== null && ks.length === 0) return []
   let q = adminDb().collection(COL.guns).where('status', '==', 'pending') as FirebaseFirestore.Query
-  if (ks !== null) q = q.where('kshetra', 'in', ks.length > 10 ? ks.slice(0, 10) : ks) // Firestore 'in' caps at 10 values
+  if (ks !== null) q = q.where('kshetra', 'in', ks) // Firestore 'in' takes 30 values; there are fewer Kshetras than that
   const snap = await q.orderBy('createdAt').limit(100).get()
-  return hydrate(actor, snap.docs.map((d) => d.data() as GunDoc))
+  // Not ones they wrote or that are about them: someone else has to review those.
+  return hydrate(actor, snap.docs.map((d) => d.data() as GunDoc).filter((g) => g.authorId !== actor.id && g.subjectId !== actor.id))
 }
 
 export async function reviewGun(actor: Actor, id: string, approve: boolean, reason: string | null): Promise<void> {
@@ -424,7 +427,7 @@ export async function deleteComment(actor: Actor, gunId: string, commentId: stri
   await Promise.all([commentRef.delete(), gunRef.update({ commentCount: FieldValue.increment(-1) })])
 }
 
-/** All of a member's ગુણ, any status — a Kshetra admin's context when reviewing someone, not just what's public. */
+/** All of a member's ગુણ, any status (except unapproved ones about the admin looking) — a Kshetra admin's context when reviewing someone, not just what's public. */
 export async function getMemberGuns(actor: Actor, username: string, tab: 'received' | 'written'): Promise<GunView[]> {
   const memberSnap = await adminDb().collection(COL.users).where('usernameLower', '==', username.toLowerCase()).limit(1).get()
   const u = memberSnap.docs[0]?.data() as UserDoc | undefined
@@ -432,7 +435,7 @@ export async function getMemberGuns(actor: Actor, username: string, tab: 'receiv
   if (!canModerate(actor, u.kshetra)) throw new GunError('Not authorized')
   const field = tab === 'received' ? 'subjectId' : 'authorId'
   const snap = await adminDb().collection(COL.guns).where(field, '==', u.uid).orderBy('createdAt', 'desc').limit(50).get()
-  return hydrate(actor, snap.docs.map((d) => d.data() as GunDoc))
+  return hydrate(actor, snap.docs.map((d) => d.data() as GunDoc).filter((g) => canViewGun(actor, g)))
 }
 
 export interface ShareableGun {

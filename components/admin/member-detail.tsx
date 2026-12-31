@@ -154,19 +154,19 @@ function DailyLog({ username }: { username: string }) {
             <Bone className="h-14 w-full" />
             <Bone className="h-14 w-full" />
           </div>
-        ) : data.every((d) => d.items.length === 0) ? (
+        ) : data.every((d) => d.items.length === 0 && !d.none) ? (
           <p className="text-body text-muted-foreground">No ticks in the last 30 days.</p>
         ) : (
           <div className="flex flex-col gap-2">
             {data
-              .filter((d) => d.items.length > 0)
+              .filter((d) => d.items.length > 0 || d.none)
               .map((d) => (
                 <div key={d.date} className="rounded-2xl p-3 text-body ring-1 ring-hairline">
                   <div className="flex items-center justify-between">
                     <p className="font-medium">{fmtDay(d.date)}</p>
                     <p className="text-caption text-muted-foreground tabular-nums">{d.total} Rajipo</p>
                   </div>
-                  <p className="mt-0.5 text-caption text-muted-foreground">{d.items.map((i) => i.name).join(', ')}</p>
+                  <p className="mt-0.5 text-caption text-muted-foreground">{d.none ? 'No Aahanik' : d.items.map((i) => i.name).join(', ')}</p>
                 </div>
               ))}
           </div>
@@ -315,7 +315,7 @@ export function MemberDetail({
           <Stat value={member.kshetra} label="Kshetra" />
           <Stat value={String(member.daysLoggedCount)} label="Total days logged" />
           <Stat value={`${member.longestStreak}d`} label="Longest streak" />
-          <Stat value={String(member.perfectDaysCount)} label="100% days" />
+          <Stat value={String(member.perfectDaysCount)} label="Super days" />
         </div>
       </div>
 

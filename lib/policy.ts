@@ -37,9 +37,12 @@ export interface GunAccess {
   status: GunStatus
 }
 
+/** Until it is approved, a gun is between its writer and the moderators. The person it is about
+ * can't see it, or learn that it was rejected, even if they are a moderator themselves. */
 export function canViewGun(actor: Actor, gun: GunAccess): boolean {
   if (gun.status === 'approved') return true
-  if (actor.id === gun.authorId || actor.id === gun.subjectId) return true
+  if (actor.id === gun.authorId) return true
+  if (actor.id === gun.subjectId) return gun.status === 'hidden'
   return canModerate(actor, gun.kshetra)
 }
 
@@ -112,6 +115,19 @@ export function streakFromDates(dates: Iterable<string>, activeDate: string): nu
     day = addDays(day, -1)
   }
   return n
+}
+
+/** The most days in a row anywhere in a set of dates. */
+export function longestRun(dates: Iterable<string>): number {
+  let best = 0
+  let run = 0
+  let prev = ''
+  for (const d of [...new Set(dates)].sort()) {
+    run = prev && addDays(prev, 1) === d ? run + 1 : 1
+    best = Math.max(best, run)
+    prev = d
+  }
+  return best
 }
 
 /** Streak shown publicly: broken if the last day logged is before yesterday (in any timezone). */

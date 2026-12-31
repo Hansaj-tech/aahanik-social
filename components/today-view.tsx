@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/base/buttons/button'
 import { TaskListCard } from '@/components/home/task-list-card'
 import { TaskRow, type TaskData } from '@/components/home/task-row'
+import { NoAahanik } from '@/components/home/no-aahanik'
 import { StarIcon, SparkleIcon, StreakIcon } from '@/components/icons'
 import { StatTiles } from '@/components/stat-tiles'
 import { Celebration, shouldCelebrate } from '@/components/home/celebration'
@@ -19,6 +20,8 @@ import { encouragement, nextTaskLabel } from '@/lib/encouragement'
 import { ACTIVITY_GROUPS, type ActivityGroup } from '@/lib/constants'
 import { tierIndex } from '@/lib/policy'
 import { swaminiVatoLink, vachnamrutLink } from '@/lib/vanchan-links'
+import { dayMark } from '@/lib/tracker-summary'
+import { NO_AAHANIK } from '@/lib/ticks'
 import type { TrackerState } from '@/lib/dal/tracker'
 import type { ReminderPref } from '@/lib/dal/push'
 import type { AppConfigData } from '@/db'
@@ -107,11 +110,10 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
   // past day's mark wrong.
   const week: WeekDay[] = initial.week.map((w) => {
     const isPrev = w.date === initial.previous.date
-    const live = isPrev || w.date === initial.date
+    if (!isPrev && w.date !== initial.date) return w
     const list = isPrev ? prevMain : initial.activities.filter((a) => a.kind === 'main')
-    const n = live ? list.filter((a) => doneBy[isPrev ? 'previous' : 'today'].has(a.id)).length : w.done
-    const full = live ? list.length > 0 && n >= list.length : w.full
-    return { date: w.date, mark: n === 0 ? 'none' : full ? 'full' : 'some' }
+    const full = list.length > 0 && list.every((a) => doneBy[isPrev ? 'previous' : 'today'].has(a.id))
+    return { date: w.date, mark: dayMark({ ...view.days[w.date], full }) }
   })
   const prevLeft = prevMain.filter((a) => !doneBy.previous.has(a.id)).length
 
@@ -182,7 +184,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     <TaskListCard
       key={title}
       title={title}
-      description={title === 'Bonus Rajipo' ? 'Extra seva and smaran. Adds Rajipo, not part of your streak.' : 'Adds Rajipo, not part of your streak.'}
+      description={title === 'Bonus Rajipo' ? 'Extra seva and smaran. Adds Rajipo, not needed for a Super day.' : 'Adds Rajipo, not needed for a Super day.'}
       icon={StarIcon}
       done={list.filter((a) => done.has(a.id)).length}
       total={list.length}
@@ -272,6 +274,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
                   </p>
                   <h2 aria-live="polite" className={cn('mt-1 text-balance text-heading', allDone ? 'text-white' : 'text-ink')}>
                     {(() => {
+                      if (view.days[dayDate].none) return day === 'today' ? 'Recorded: no Aahanik today' : 'Recorded: no Aahanik that day'
                       const left = main.filter((a) => !done.has(a.id)).map((a) => ({ name: a.name, group: groupOf(a.group) }))
                       const text = encouragement({ left, total: main.length, hour: initial.hour, day })
                       const highlight = nextTaskLabel(left)
@@ -316,6 +319,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
         {mainCard}
         {fillInLink}
         {bonusCards}
+        {view.days[dayDate].ids.length === 0 && <NoAahanik on={view.days[dayDate].none} today={day === 'today'} onToggle={() => tick(NO_AAHANIK, dayDate)} />}
       </div>
 
       {celebrationModals}

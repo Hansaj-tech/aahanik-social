@@ -5,9 +5,10 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { adminDb, COL, SUBCOL, type ActivityDoc, type UserDoc } from '@/db'
-import { createGun, getFeed, getGun, getProfileCounts, getProfileGuns, listPending, reviewGun, setHidden, togglePraise } from '@/lib/dal/guns'
+import { createGun, getFeed, getGun, getMemberGuns, getProfileCounts, getProfileGuns, listPending, reviewGun, setHidden, togglePraise } from '@/lib/dal/guns'
 import { forgetSettings } from '@/lib/dal/config'
 import { getTracker, setActivity } from '@/lib/dal/tracker'
+import { exportMyData } from '@/lib/dal/export-data'
 import { getLeaderboard } from '@/lib/dal/leaderboard'
 import { createUserFromOnboarding, getMyStats, getPublicProfile, searchUsers, setRole } from '@/lib/dal/users'
 import type { Actor } from '@/lib/policy'
@@ -140,7 +141,11 @@ describe('Gun lifecycle', () => {
     const feed = await getFeed(K1, { sort: 'new', range: 'all', kshetra: null, page: 0 })
     expect(feed.items.some((g) => g.id === gunId)).toBe(false)
     expect(await getGun(K1, gunId)).toBeNull() // K1 admin does not moderate K2
-    expect(await getGun(B, gunId)).not.toBeNull() // subject can see it
+    // Nor from the person it is about, anywhere they could come across it.
+    expect(await getGun(B, gunId)).toBeNull()
+    expect((await getProfileGuns(B, B.id, 'received')).some((g) => g.id === gunId)).toBe(false)
+    expect((await exportMyData(B)).gunsReceived.some((g) => g.id === gunId)).toBe(false)
+    expect((await getProfileGuns(A, A.id, 'written')).some((g) => g.id === gunId)).toBe(true) // the writer still has it
   })
 
   it('only lets an admin of that Kshetra approve', async () => {
@@ -186,11 +191,31 @@ describe('Gun lifecycle', () => {
     await expect(togglePraise(A, gunId, true)).rejects.toThrow(/not available/)
   })
 
-  it('shows reject reasons only to the people involved', async () => {
+  it('shows reject reasons only to the writer and moderators', async () => {
     const { id } = await createGun(B, { subjectUsername: `${run}_alice`.slice(0, 20), body: 'Alice always greets newcomers warmly.' })
     await reviewGun(K1, id, false, 'Please add more detail')
-    expect((await getGun(A, id))?.rejectReason).toBe('Please add more detail')
+    expect((await getGun(B, id))?.rejectReason).toBe('Please add more detail')
     expect(await getGun(K2, id)).toBeNull()
+    expect(await getGun(A, id)).toBeNull() // Alice is not told that one about her was turned down
+    expect((await getProfileGuns(A, A.id, 'received')).some((g) => g.id === id)).toBe(false)
+  })
+
+  it('keeps a pending Gun about an admin away from that admin, in every admin list', async () => {
+    const { id } = await createGun(A, { subjectUsername: `${run}_k2adm`.slice(0, 20), body: 'Quietly drives everyone home after sabha.' })
+    await adminDb().collection(COL.guns).doc(id).update({ kshetra: 'K2' }) // a Kshetra they look after
+    expect(await getGun(K2, id)).toBeNull()
+    expect((await listPending(K2)).some((g) => g.id === id)).toBe(false)
+    expect((await listPending(ADMIN)).some((g) => g.id === id)).toBe(true)
+    await adminDb().collection(COL.users).doc(A.id).update({ kshetra: 'K2' })
+    expect((await getMemberGuns(K2, `${run}_alice`.slice(0, 20), 'written')).some((g) => g.id === id)).toBe(false)
+    await adminDb().collection(COL.users).doc(A.id).update({ kshetra: 'K1' })
+  })
+
+  it('shows an admin of many Kshetras the pending ones from all of them', async () => {
+    const wide = await mkUser('wide', 'K5', 'kshetra_admin', [...Array.from({ length: 18 }, (_, i) => `Z${i}`), 'K2'])
+    const { id } = await createGun(A, { subjectUsername: bobUsername(), body: 'Bob remembers every child by name.' })
+    expect((await listPending(wide)).some((g) => g.id === id)).toBe(true)
+    await adminDb().collection(COL.guns).doc(id).delete()
   })
 })
 
@@ -209,21 +234,21 @@ describe('Aahanik tracker', () => {
     expect(t.activities.filter((a) => a.kind === 'bonus').length).toBeGreaterThanOrEqual(1)
   })
 
-  it('starts a streak with the first main task of the day, and undoes it on untick', async () => {
+  it('starts a streak with the first task of the day, and undoes it on untick', async () => {
     expect((await setActivity(B, 'pooja', true)).streak).toBe(1)
     expect((await getTracker(B)).streak).toBe(1)
     expect((await setActivity(B, 'pooja', false)).streak).toBe(0)
     expect((await getTracker(B)).streak).toBe(0)
     for (const id of MAIN.slice(0, 9)) await setActivity(B, id, true)
     const last = await setActivity(B, 'pooja', true)
-    expect(last).toMatchObject({ streak: 1, rajipo: 100, todayPoints: 100 })
+    expect(last).toMatchObject({ streak: 1, rajipo: 120, todayPoints: 120 }) // with the 100% bonus
   })
 
   it('lets you fill in a forgotten day from yesterday to keep the streak', async () => {
     for (const id of MAIN) await setActivity(C, id, true, 1)
     const t = await getTracker(C)
-    expect(t.pastDays[0].done).toHaveLength(10)
-    expect(t.pastDays[0].points).toBe(100)
+    expect(t.previous.done).toHaveLength(10)
+    expect(t.previous.points).toBe(120)
     expect(t.streak).toBe(1) // yesterday complete, today not yet started: streak alive
     for (const id of MAIN) await setActivity(C, id, true)
     expect((await getTracker(C)).streak).toBe(2)
@@ -234,11 +259,12 @@ describe('Aahanik tracker', () => {
 
   it('refuses one-time tasks on a past day', async () => {
     await mkActivity(`${run}-once2`, { kind: 'bonus', name: 'Event', oneTime: true })
-    await expect(setActivity(C, `${run}-once2`, true, 1)).rejects.toThrow(/available today/)
+    await expect(setActivity(C, `${run}-once2`, true, 'previous')).rejects.toThrow(/only be ticked on the day/)
   })
 
-  it('bonus tasks never affect the streak', async () => {
-    expect((await setActivity(B, 'bhajan', true)).streak).toBe(1)
+  it('a bonus task alone keeps the streak too', async () => {
+    expect((await setActivity(K1, 'bhajan', true)).streak).toBe(1)
+    expect((await setActivity(B, 'bhajan', true)).streak).toBe(1) // never counts a day twice
   })
 
   it('allows a one-time task only once, ever', async () => {
@@ -260,7 +286,7 @@ describe('Aahanik tracker', () => {
     const monthStart = `${today.slice(0, 7)}-01`
     const k2 = await getLeaderboard(B, 'K2', monthStart)
     expect(k2.kshetra).toBe('K2')
-    expect(k2.monthly.top[0]).toMatchObject({ displayName: 'bob', points: 110, isMe: true, tasks: 11 })
+    expect(k2.monthly.top[0]).toMatchObject({ displayName: 'bob', points: 130, isMe: true, tasks: 1 })
     const sneaky = await getLeaderboard(A, 'K2', monthStart) // A is in K1
     expect(sneaky.kshetra).toBe('K1')
     expect((await getLeaderboard(K2, 'K2', monthStart)).kshetra).toBe('K2') // K2 admin may look
