@@ -71,6 +71,19 @@ export function canChangeTimezone(changedAt: string | null | undefined, now: Dat
   return !changedAt || now.getTime() - new Date(changedAt).getTime() >= TIMEZONE_CHANGE_COOLDOWN_MS
 }
 
+/** Signed-out session cookies, stored as `${expSeconds}:${sha256}` on the user doc. Drops entries
+ * whose cookie has expired anyway (so the list stays short) and adds the new one. */
+export function addRevokedSession(list: string[] | undefined, entry: string, nowSec: number): string[] {
+  return [...(list ?? []).filter((e) => Number(e.split(':')[0]) > nowSec), entry]
+}
+
+export const DAILY_UPLOAD_LIMIT = 30
+/** Today's upload count after one more upload, or null once the daily cap is reached. */
+export function nextUploadCount(day: string | undefined, count: number | undefined, today: string, limit = DAILY_UPLOAD_LIMIT): number | null {
+  const used = day === today ? (count ?? 0) : 0
+  return used >= limit ? null : used + 1
+}
+
 // ---------- Daily Aahanik ----------
 
 export function addDays(dateKey: string, delta: number): string {

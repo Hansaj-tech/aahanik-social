@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { adminAuth } from '@/lib/firebase-admin'
 import { syncGoogleAvatar } from '@/lib/dal/users'
+import { revokeSession } from '@/lib/dal/session'
 
 const SESSION_COOKIE = 'session'
 const EXPIRES_IN = 14 * 24 * 60 * 60 * 1000 // 14 days, matches Firebase's own cap
@@ -41,7 +42,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
+  const cookie = request.cookies.get(SESSION_COOKIE)?.value
+  // Clear the cookie even if revoking fails — signing out must never get stuck.
+  if (cookie) await revokeSession(cookie).catch((err) => console.error('revokeSession failed', err))
   const res = NextResponse.json({ ok: true })
   res.cookies.set(SESSION_COOKIE, '', { maxAge: 0, path: '/' })
   return res

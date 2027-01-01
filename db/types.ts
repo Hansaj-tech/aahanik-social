@@ -44,6 +44,11 @@ export interface UserDoc {
   /** Highest badge tier index (into achievementStages) already celebrated — server-tracked so it survives across devices. -1 = none yet. */
   lastCelebratedBadgeIndex: number
   fcmTokens: string[]
+  /** Signed-out session cookies, `${expSeconds}:${sha256}` — getSession rejects these (lib/dal/session.ts). */
+  revokedSessions?: string[]
+  /** Photo uploads today (uploadDay = UTC date key) — caps lib/dal/uploads.ts at DAILY_UPLOAD_LIMIT. */
+  uploadDay?: string
+  uploadCount?: number
   createdAt: string // ISO datetime
 }
 

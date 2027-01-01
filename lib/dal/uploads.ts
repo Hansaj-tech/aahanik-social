@@ -2,7 +2,8 @@ import 'server-only'
 import { randomUUID } from 'crypto'
 import { put } from '@vercel/blob'
 import { UserError } from '@/lib/dal/result'
-import type { Actor } from '@/lib/policy'
+import { adminDb, COL, type UserDoc } from '@/db'
+import { nextUploadCount, utcDateKey, type Actor } from '@/lib/policy'
 
 // Uploads go through a Server Action, which runs as a Vercel Function — those hard-cap the
 // request body at 4.5MB by default, regardless of what Next's own bodySizeLimit allows (see
@@ -30,6 +31,17 @@ export async function uploadGunPhoto(actor: Actor, bytes: Buffer, contentType: s
   const ext = EXT_BY_TYPE[contentType]
   if (!ext) throw new UserError('Please attach a JPG, PNG, WEBP, or HEIC photo')
   if (bytes.byteLength > MAX_BYTES) throw new UserError('Photo is too large (max 4MB)')
+
+  // Count before uploading, so a blocked request never stores anything. Uploads that never end up
+  // on a ગુણ stay in the store (shortcut: no orphan cleanup; this cap bounds them — add a cleanup cron if storage grows).
+  const userRef = adminDb().collection(COL.users).doc(actor.id)
+  const today = utcDateKey(new Date())
+  await adminDb().runTransaction(async (tx) => {
+    const u = (await tx.get(userRef)).data() as UserDoc | undefined
+    const next = nextUploadCount(u?.uploadDay, u?.uploadCount, today)
+    if (next === null) throw new UserError('You have uploaded many photos today — please try again tomorrow')
+    tx.update(userRef, { uploadDay: today, uploadCount: next })
+  })
 
   const pathname = `guns/${actor.id}/${Date.now()}-${randomUUID().slice(0, 8)}.${ext}`
   const blob = await put(pathname, bytes, { access: 'private', contentType, addRandomSuffix: false })
