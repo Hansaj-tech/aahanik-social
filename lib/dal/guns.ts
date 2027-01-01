@@ -277,14 +277,14 @@ export async function reviewGun(actor: Actor, id: string, approve: boolean, reas
     tx.update(
       ref,
       approve
-        ? { status: 'approved', approvedAt: new Date().toISOString(), reviewedBy: actor.id, rejectReason: null }
+        ? { status: 'approved', approvedAt: new Date().toISOString(), reviewedBy: actor.id, rejectReason: null, postPointsAwarded: true }
         : { status: 'rejected', reviewedBy: actor.id, rejectReason: reason },
     )
-    if (approve) approvedAuthorId = g.authorId
+    if (approve && !g.postPointsAwarded) approvedAuthorId = g.authorId
   })
-  // The author earns Rajipo for sharing a ગુણ only once it clears moderation. Run after the
-  // transaction above commits, not inside it — the gun doc and the author's user doc don't
-  // need to change atomically together, and the status check already rules out a double-award.
+  // The author earns Rajipo for sharing a ગુણ only once it clears moderation, and only the first
+  // time (postPointsAwarded) — an edit sends it back for re-review. Run after the transaction
+  // commits: the gun doc and the author's user doc don't need to change atomically together.
   if (approvedAuthorId) await awardRajipo(approvedAuthorId, GUN_POST_POINTS)
 }
 
@@ -315,7 +315,7 @@ export async function editGun(actor: Actor, id: string, body: string): Promise<{
     tx.update(ref, {
       body,
       editedAt: new Date().toISOString(),
-      ...(g.status === 'approved' ? { status, approvedAt: null, reviewedBy: null } : {}),
+      ...(g.status === 'approved' ? { status, approvedAt: null, reviewedBy: null, postPointsAwarded: true } : {}),
     })
     return { status }
   })
@@ -416,7 +416,14 @@ export async function addComment(actor: Actor, id: string, body: string): Promis
   if (!g || g.status !== 'approved') throw new GunError('This ગુણ is not available')
   const ref = gunRef.collection(SUBCOL.comments).doc()
   const doc: GunCommentDoc = { id: ref.id, authorId: actor.id, body, createdAt: new Date().toISOString() }
-  await Promise.all([ref.set(doc), gunRef.update({ commentCount: FieldValue.increment(1) }), awardRajipo(actor.id, GUN_COMMENT_POINTS)])
+  // Comment points are paid once per person per ગુણ — otherwise spamming comments farms unlimited
+  // Rajipo. create() fails if the marker already exists, so concurrent comments can't both pay.
+  const firstComment = gunRef.collection(SUBCOL.commentRewards).doc(actor.id).create({ createdAt: doc.createdAt }).then(() => true, () => false)
+  await Promise.all([
+    ref.set(doc),
+    gunRef.update({ commentCount: FieldValue.increment(1) }),
+    firstComment.then((first) => (first ? awardRajipo(actor.id, GUN_COMMENT_POINTS) : undefined)),
+  ])
   return { id: doc.id, body: doc.body, createdAt: doc.createdAt, author: toPerson(authorSnap.data() as UserDoc | undefined) }
 }
 

@@ -183,6 +183,8 @@ export async function adminUpdateProfile(
   if (!targetDoc) return { ok: false, error: 'Member not found' }
   const current = targetDoc.data() as UserDoc
   if (!canModerate(actor, current.kshetra) || !canModerate(actor, input.kshetra)) throw new Error('Not authorized')
+  // A Kshetra admin manages members only — never another admin's profile (app admins can edit anyone).
+  if (!isAppAdmin(actor) && current.role !== 'member') throw new Error('Not authorized')
 
   const usernameLower = input.username.toLowerCase()
   const userRef = targetDoc.ref
