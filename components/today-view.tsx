@@ -256,12 +256,12 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, g
           {count} of {main.length} Aahanik done. {bonusCount} of {bonus.length} bonus done. <span key={view.days[dayDate].points}>{view.days[dayDate].points} Rajipo {isToday ? 'today' : 'that day'}.</span>
         </p>
         {showLogsNotice && <LogsNotice />}
-        <StatTilesRow streak={view.streak} rajipo={view.rajipo} points={view.days[dayDate].points} pointsLabel={isToday ? 'Today' : 'That day'} />
         {/* The picture sits 12 from the edge, so its corners are smaller than the card's. */}
         <div className="rounded-2xl border border-hairline bg-background p-3 shadow-card">
           <GuruStrip images={config.guruImages ?? []} />
           <DailyQuoteCard quote={quote} />
         </div>
+        <StatTilesRow streak={view.streak} rajipo={view.rajipo} points={view.days[dayDate].points} pointsLabel={isToday ? 'Today' : 'That day'} />
 
         <MedalRow stats={medalStats} />
       </section>
