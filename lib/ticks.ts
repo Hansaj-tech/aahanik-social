@@ -1,5 +1,4 @@
 import { addDays } from '@/lib/policy'
-import { isRecorded } from '@/lib/tracker-summary'
 
 /** Sent like a tick, for "No Aahanik": nothing done that day, but reported. Task ids always end
  * in random characters or are one of the built-in ones, so none can be called this. */
@@ -69,10 +68,16 @@ export function project(base: TickView, taps: TickChange[], rules: { today: stri
   }
   // "No Aahanik" only stands while nothing is ticked.
   for (const [date, day] of Object.entries(view.days)) if (day.none && day.ids.length) view.days[date] = { ...day, none: false }
-  // Back from today (or yesterday, if today isn't started) until a day with nothing recorded.
-  let date = isRecorded(view.days[rules.today]) ? rules.today : addDays(rules.today, -1)
+  // A day counts for the streak only once every main task on offer that day is done. Reporting
+  // "No Aahanik", or ticking only bonus tasks, keeps a record but doesn't extend the streak.
+  const isFullDay = (date: string) => {
+    const main = rules.mainOn[date] ?? []
+    return main.length > 0 && main.every((id) => view.days[date]?.done.includes(id))
+  }
+  // Back from today (or yesterday, if today isn't a full day yet) until a day that isn't full.
+  let date = isFullDay(rules.today) ? rules.today : addDays(rules.today, -1)
   view.streak = 0
-  while (isRecorded(view.days[date])) {
+  while (isFullDay(date)) {
     view.streak++
     date = addDays(date, -1)
   }

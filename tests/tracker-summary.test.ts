@@ -33,12 +33,12 @@ describe('tracker summary', () => {
           else full.delete(date)
           s = { ...s, days: { ...s.days, [date]: { ids: [...ids], points: ids.size * 10, full: full.has(date), none: none.has(date) } } }
         }
-        const recorded = new Set([...history].filter(([d, i]) => i.size > 0 || none.has(d)).map(([d]) => d))
-        expect(recordedStreak(s, active)).toBe(streakFromDates(recorded, active))
+        // The streak only counts a full day (every main task done), not just anything recorded.
+        expect(recordedStreak(s, active)).toBe(streakFromDates(full, active))
         // A streak ending on the last day that can't be filled in any more, whatever happened since.
         const old = addDays(active, -BACKFILL_DAYS - 1)
-        expect(settledStreak(s, active)).toBe(recorded.has(old) ? streakFromDates([...recorded].filter((d) => d <= old), old) : 0)
-        expect(lastRecordedDate(s)).toBe([...recorded].sort().at(-1) ?? null)
+        expect(settledStreak(s, active)).toBe(full.has(old) ? streakFromDates([...full].filter((d) => d <= old), old) : 0)
+        expect(lastRecordedDate(s)).toBe([...full].sort().at(-1) ?? null)
         const rebuilt = from(active)
         const withAll = (...ids: string[]) => [...history].filter(([, i]) => ids.every((id) => i.has(id))).map(([d]) => d)
         const tally = medalTally(s)

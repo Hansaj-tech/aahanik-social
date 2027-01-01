@@ -5,7 +5,7 @@ import { monthKey, weekKey } from '@/lib/rajipo-period'
 import { getActivities, getConfig } from '@/lib/dal/config'
 import { BACKFILL_DAYS } from '@/lib/constants'
 import { NO_AAHANIK, type TickChange, type TickDay } from '@/lib/ticks'
-import { advance, buildSummary, dayMark, isRecorded, isStale, lastRecordedDate, medalTally, recordedStreak, settledStreak, type DayMark, type MedalTally, type TrackerSummary } from '@/lib/tracker-summary'
+import { advance, buildSummary, dayMark, isStale, lastRecordedDate, medalTally, recordedStreak, settledStreak, type DayMark, type MedalTally, type TrackerSummary } from '@/lib/tracker-summary'
 
 export type Activity = ActivityDoc
 
@@ -68,9 +68,10 @@ async function rebuildSummary(tx: FirebaseFirestore.Transaction, uid: string, ra
     const log = d.data() as ActivityLogDoc
     return { date: d.id, ids: Object.keys(log.activities), points: log.totalPoints, none: log.none ?? false }
   })
+  const fullDates = full.docs.map((d) => d.id)
   return {
-    summary: buildSummary({ logs: days, fullDates: full.docs.map((d) => d.id), oneTime: oneTime.docs.map((d) => d.id), rajipo, active }),
-    longest: longestRun(days.filter(isRecorded).map((d) => d.date)),
+    summary: buildSummary({ logs: days, fullDates, oneTime: oneTime.docs.map((d) => d.id), rajipo, active }),
+    longest: longestRun(fullDates),
   }
 }
 
