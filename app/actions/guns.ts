@@ -9,6 +9,7 @@ import { searchUsers, listKshetraMembers, type PublicUser } from '@/lib/dal/user
 import { uploadGunPhoto } from '@/lib/dal/uploads'
 import { run, UserError, type Result } from '@/lib/dal/result'
 import { GUN_OTHER_PERSON_TYPES } from '@/lib/constants'
+import type { GunStatus } from '@/lib/policy'
 import { feedQuery, gunBody, gunCommentBody, hashtag, username, docId } from './schemas'
 
 /**
@@ -115,16 +116,17 @@ export async function hideGunAction(id: string, hidden: boolean): Promise<Result
 
 const editSchema = z.object({ id: docId, body: gunBody })
 
-export async function editGunAction(input: z.input<typeof editSchema>): Promise<Result> {
+export async function editGunAction(input: z.input<typeof editSchema>): Promise<Result<{ status: GunStatus }>> {
   return run(async () => {
     await assertHuman()
     const me = await requireUser()
     const { id, body } = editSchema.parse(input)
-    await editGun(toActor(me), id, body)
+    const res = await editGun(toActor(me), id, body)
     revalidatePath('/feed')
+    revalidatePath('/admin')
     revalidatePath(`/gun/${id}`)
     revalidatePath(`/u/${me.username}`)
-    return undefined
+    return res
   })
 }
 

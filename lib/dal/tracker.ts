@@ -309,7 +309,7 @@ function rajipoPeriodPatch(me: UserDoc, date: string, delta: number, dayCountDel
 }
 
 export async function setTimezone(actor: Actor, tz: string): Promise<void> {
-  await adminDb().collection(COL.users).doc(actor.id).update({ timezone: tz })
+  await adminDb().collection(COL.users).doc(actor.id).update({ timezone: tz, timezoneChangedAt: new Date().toISOString() })
 }
 
 /** Dismiss the one-time notice that a Kshetra admin can see your daily logs. */
