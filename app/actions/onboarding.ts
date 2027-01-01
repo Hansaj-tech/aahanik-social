@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { adminAuth } from '@/lib/firebase-admin'
 import { getSession } from '@/lib/dal/session'
 import { createUserFromOnboarding, isUsernameAvailable } from '@/lib/dal/users'
-import { dateKey, displayName, kshetra, username } from './schemas'
+import { birthDate, displayName, gender, kshetra, username } from './schemas'
 import { isValidTimeZone } from '@/lib/policy'
 
 export async function checkUsernameAction(raw: string): Promise<{ available: boolean; error?: string }> {
@@ -22,7 +22,8 @@ const onboardingSchema = z.object({
   displayName,
   kshetra,
   timezone: z.string().max(64).catch('Asia/Kolkata').transform((tz) => (isValidTimeZone(tz) ? tz : 'Asia/Kolkata')),
-  birthDate: dateKey.refine((d) => d <= new Date().toISOString().slice(0, 10), 'Enter a valid birthday'),
+  birthDate,
+  gender,
 })
 
 export async function completeOnboardingAction(

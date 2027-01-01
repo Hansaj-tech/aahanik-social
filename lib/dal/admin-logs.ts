@@ -1,6 +1,7 @@
 import 'server-only'
 import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type Role, type UserDoc } from '@/db'
 import { canSeeMembers, memberKshetras, activeDateFor, addDays, displayStreak, type Actor } from '@/lib/policy'
+import type { Gender } from '@/lib/constants'
 import type { ReportRow } from '@/lib/kshetra-report'
 import { monthKey } from '@/lib/rajipo-period'
 
@@ -8,6 +9,7 @@ export interface LogMember {
   id: string
   username: string
   displayName: string
+  gender: Gender | null
   avatarUrl: string | null
   bio: string | null
   kshetra: string
@@ -24,6 +26,7 @@ function toMember(u: UserDoc): LogMember {
     id: u.uid,
     username: u.username,
     displayName: u.displayName,
+    gender: u.gender ?? null,
     avatarUrl: u.avatarUrl,
     bio: u.bio,
     kshetra: u.kshetra,
@@ -56,7 +59,7 @@ function membersOf(actor: Actor): FirebaseFirestore.Query | null {
 }
 
 const REPORT_FIELDS = [
-  'username', 'displayName', 'avatarUrl', 'kshetra', 'streak', 'longestStreak', 'lastSubmittedDate', 'rajipo', 'daysLoggedCount', 'perfectDaysCount',
+  'username', 'displayName', 'gender', 'avatarUrl', 'kshetra', 'streak', 'longestStreak', 'lastSubmittedDate', 'rajipo', 'daysLoggedCount', 'perfectDaysCount',
   'monthlyRajipo', 'monthlyRajipoMonth', 'monthlyDaysLoggedCount', 'monthlyPerfectDaysCount',
 ] as const satisfies (keyof UserDoc)[]
 
@@ -73,6 +76,7 @@ export async function getReportRows(actor: Actor): Promise<{ rows: ReportRow[]; 
     return {
       username: u.username,
       displayName: u.displayName,
+      gender: u.gender ?? null,
       avatarUrl: u.avatarUrl,
       kshetra: u.kshetra,
       streak: displayStreak(u.streak, u.lastSubmittedDate),

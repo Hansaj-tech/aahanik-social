@@ -11,7 +11,8 @@ import { createGunAction, listKshetraMembersAction, searchUsersAction, uploadGun
 import { callAction } from '@/lib/call-action'
 import { GUN_MAX, GUN_MIN, GUN_OTHER_PERSON_NAME_MAX, GUN_OTHER_PERSON_TYPES } from '@/lib/constants'
 import type { PublicUser } from '@/lib/dal/users'
-import { withBhai } from '@/lib/format'
+import { chip } from '@/components/segmented'
+import { politeFirstName, politeName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type OtherSubject = { type: (typeof GUN_OTHER_PERSON_TYPES)[number]; name: string }
@@ -189,16 +190,17 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
     setQuery('')
   }
 
-  const toggleOther = (checked: boolean) => {
-    if (checked) {
-      setSubject(null)
-      const next = { type: GUN_OTHER_PERSON_TYPES[0], name: '' }
-      setOther(next)
-      saveDraft(body, null, next)
-    } else {
-      setOther(null)
-      saveDraft(body, null, null)
-    }
+  /** Someone without an account, starting from whatever was typed in the search. */
+  const writeName = () => {
+    const next = { type: GUN_OTHER_PERSON_TYPES[0], name: query.replace(/^@/, '').slice(0, GUN_OTHER_PERSON_NAME_MAX) }
+    setSubject(null)
+    setQuery('')
+    setOther(next)
+    saveDraft(body, null, next)
+  }
+  const backToSearch = () => {
+    setOther(null)
+    saveDraft(body, null, null)
   }
 
   // Matches lib/dal/uploads.ts's own cap, itself set to stay under Vercel's 4.5MB hard limit
@@ -256,7 +258,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
         removePhoto()
         setHashtag(null)
         toast.success('Sent for approval', {
-          description: other ? 'It will appear once a moderator approves it.' : `It will appear on ${withBhai(subject!.displayName)}’s profile once a moderator approves it.`,
+          description: other ? 'It will appear once a moderator approves it.' : `It will appear on ${politeName(subject!)}’s profile once a moderator approves it.`,
         })
         router.replace(`/gun/${res.data.id}`)
       } else toast.error(res.error)
@@ -265,17 +267,17 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
 
   return (
     <div className="flex flex-col gap-3 p-4 pb-[100px]">
-      <section className="rounded-3xl border border-orange-100 bg-white p-4 shadow-card dark:border-hairline dark:bg-background">
-        <label htmlFor="who" className="text-body font-medium text-orange-400 dark:text-muted-foreground">
+      <section className="rounded-3xl border border-hairline bg-background p-4 shadow-card">
+        <label htmlFor="who" className="text-body font-medium text-muted-foreground">
           About
         </label>
         {subject ? (
           // A plain chip, not a banner — the post itself is where the "ગુણ for" moment
           // belongs; here it's just confirming who's picked.
-          <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-orange-100 bg-orange-50/60 px-3 py-2.5 dark:border-hairline dark:bg-surface-elevated">
+          <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-hairline bg-surface-elevated px-3 py-2.5">
             <UserAvatar name={subject.displayName} src={subject.avatarUrl} className="h-10 w-10 shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-display text-heading leading-tight text-orange-900 dark:text-ink">{withBhai(subject.displayName)}</p>
+              <p className="truncate font-display text-heading leading-tight text-ink">{politeName(subject)}</p>
               <p className="truncate text-caption text-muted-foreground">
                 @{subject.username}, {subject.kshetra}
               </p>
@@ -285,29 +287,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
             </Button>
           </div>
         ) : other ? (
-          <div className="mt-3 flex flex-col gap-2.5">
-            <div className="flex flex-wrap gap-2">
-              {GUN_OTHER_PERSON_TYPES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => {
-                    const next = { ...other, type: t }
-                    setOther(next)
-                    saveDraft(body, null, next)
-                  }}
-                  aria-pressed={other.type === t}
-                  className={cn(
-                    'rounded-full px-3 py-1.5 text-caption font-medium transition-colors',
-                    other.type === t
-                      ? 'bg-orange-500 text-white dark:bg-genda'
-                      : 'bg-orange-50 text-orange-600 hover:bg-orange-100 dark:bg-surface-elevated dark:text-muted-foreground',
-                  )}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
+          <div className="mt-3 flex flex-col gap-3">
             <TextField
               id="other-name"
               aria-label="Their name"
@@ -323,17 +303,29 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
             >
               <InputBase placeholder="Their name" wrapperClassName="min-h-12 rounded-full" autoComplete="off" />
             </TextField>
-            <label className="flex items-center gap-2 text-caption text-muted-foreground">
-              <input type="checkbox" checked onChange={(e) => toggleOther(e.target.checked)} className="h-4 w-4 rounded" />
-              Other (not on Aahanik) — write their name instead of tagging
-            </label>
+            <div className="flex flex-wrap gap-2">
+              {GUN_OTHER_PERSON_TYPES.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => {
+                    const next = { ...other, type: t }
+                    setOther(next)
+                    saveDraft(body, null, next)
+                  }}
+                  aria-pressed={other.type === t}
+                  className={chip(other.type === t)}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            <Button color="tertiary" size="sm" className="-ml-2 self-start" onPress={backToSearch}>
+              Search people on Aahanik
+            </Button>
           </div>
         ) : (
           <div className="relative mt-2">
-            <label className="mb-2 flex items-center gap-2 text-caption text-muted-foreground">
-              <input type="checkbox" checked={false} onChange={(e) => toggleOther(e.target.checked)} className="h-4 w-4 rounded" />
-              Other (not on Aahanik) — write their name instead of tagging
-            </label>
             <TextField
               id="who"
               aria-label="Search a friend"
@@ -360,22 +352,27 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Clear search"
-                className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-orange-400 hover:bg-orange-50 dark:text-muted-foreground dark:hover:bg-muted"
+                className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-surface-elevated"
               >
                 <X className="h-4 w-4" />
               </button>
             )}
             {(results.length > 0 || (searched && query)) && (
-              <ul id={listId} role="listbox" className="absolute z-10 mt-2 w-full overflow-hidden rounded-2xl border border-orange-100 bg-white shadow-[0_12px_32px_-12px_rgba(28,28,30,0.35)] dark:border-hairline dark:bg-background">
+              <ul id={listId} role="listbox" className="absolute z-10 mt-2 w-full overflow-hidden rounded-2xl border border-hairline bg-background shadow-[0_12px_32px_-12px_rgba(28,28,30,0.35)]">
                 {results.length === 0 ? (
-                  <li className="px-4 py-3 text-body text-muted-foreground">No one matches “{query}”. Check the spelling, or ask them for their @username.</li>
+                  <li className="px-4 py-3 text-body text-muted-foreground">
+                    No one matches “{query}”.
+                    <Button color="tertiary" size="sm" className="-ml-2 mt-1 flex" onPress={writeName}>
+                      Not on Aahanik? Use this name
+                    </Button>
+                  </li>
                 ) : (
                   results.map((u) => (
                     <li key={u.id} role="option" aria-selected={false}>
-                      <button type="button" onClick={() => pick(u)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-orange-50 dark:hover:bg-muted">
+                      <button type="button" onClick={() => pick(u)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-elevated">
                         <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-9 w-9" />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium text-orange-900 dark:text-ink">{withBhai(u.displayName)}</span>
+                          <span className="block truncate font-medium text-ink">{politeName(u)}</span>
                           <span className="block truncate text-caption text-muted-foreground">
                             @{u.username}, {u.kshetra}
                           </span>
@@ -388,27 +385,32 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
             )}
             {!query && kshetraMembers.length > 0 && (
               <div className="mt-3">
-                <p className="text-caption text-orange-400 dark:text-muted-foreground">Your Kshetra</p>
+                <p className="text-caption text-muted-foreground">Your Kshetra</p>
                 <div className="mt-2 flex gap-3 overflow-x-auto pb-1">
                   {kshetraMembers.map((u) => (
                     <button key={u.id} type="button" onClick={() => pick(u)} className="flex w-16 shrink-0 flex-col items-center gap-1 text-center">
                       <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-12 w-12" />
-                      <span className="line-clamp-2 text-caption leading-tight text-ink">{withBhai(u.displayName)}</span>
+                      <span className="line-clamp-2 text-caption leading-tight text-ink">{politeName(u)}</span>
                     </button>
                   ))}
                 </div>
               </div>
             )}
+            {!query && (
+              <Button color="tertiary" size="sm" className="-ml-2 mt-2" onPress={writeName}>
+                Someone not on Aahanik
+              </Button>
+            )}
           </div>
         )}
       </section>
 
-      <section className="rounded-3xl border border-orange-100 bg-white p-4 shadow-card dark:border-hairline dark:bg-background">
+      <section className="rounded-3xl border border-hairline bg-background p-4 shadow-card">
         <label htmlFor="body" className="sr-only">
           The prasang
         </label>
         <div className="relative">
-          <span aria-hidden className="pointer-events-none absolute left-3 top-1 font-serif text-3xl font-bold text-orange-200 dark:text-genda-soft">
+          <span aria-hidden className="pointer-events-none absolute left-3 top-1 font-serif text-3xl font-bold text-brand-200">
             &ldquo;
           </span>
           <textarea
@@ -427,13 +429,13 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
               listening
                 ? 'Listening…'
                 : subject
-                  ? `What good quality did you notice in ${withBhai(subject.displayName.split(' ')[0])}?`
+                  ? `What good quality did you notice in ${politeFirstName(subject)}?`
                   : other?.name.trim()
-                    ? `What good quality did you notice in ${withBhai(other.name.trim().split(' ')[0])}?`
+                    ? `What good quality did you notice in ${other.name.trim()}?`
                     : 'What good quality did you notice?'
             }
             className={cn(
-              'w-full resize-none rounded-2xl border border-orange-100 bg-white py-3 pl-7 pr-12 text-body leading-[1.6] outline-none placeholder:text-muted-foreground/70 focus:border-orange-400 dark:border-hairline dark:bg-background dark:focus:border-genda',
+              'w-full resize-none rounded-2xl border border-hairline bg-background py-3 pl-7 pr-12 text-body leading-[1.6] outline-none placeholder:text-muted-foreground/70 focus:border-tint',
               listening && 'text-muted-foreground',
             )}
           />
@@ -445,7 +447,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
               aria-pressed={listening}
               className={cn(
                 'absolute bottom-3 right-3 flex h-8 w-8 items-center justify-center rounded-full transition-colors',
-                listening ? 'animate-pulse bg-orange-500 text-white dark:bg-genda' : 'text-orange-400 hover:bg-orange-50 dark:text-muted-foreground dark:hover:bg-muted',
+                listening ? 'animate-pulse motion-reduce:animate-none bg-brand-700 text-white' : 'text-muted-foreground hover:bg-surface-elevated',
               )}
             >
               <MicIcon weight={listening ? 'fill' : 'regular'} className="h-4.5 w-4.5" />
@@ -521,8 +523,8 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
                 className={cn(
                   'rounded-full px-3 py-1.5 text-caption font-medium transition-colors',
                   hashtag === h
-                    ? 'bg-orange-500 text-white dark:bg-genda'
-                    : 'bg-orange-50 text-orange-600 hover:bg-orange-100 dark:bg-surface-elevated dark:text-muted-foreground',
+                    ? 'bg-brand-700 text-white'
+                    : 'bg-surface-elevated text-tint hover:bg-brand-100',
                 )}
               >
                 #{h}
@@ -539,12 +541,12 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
           the two together covered the text box on a phone; the outer container's own
           pb-[100px] reserves the room for it instead of a separate spacer div. */}
       <section
-        className="fixed inset-x-0 z-20 mx-auto flex max-w-lg items-center gap-3 border-t border-orange-100 bg-white px-4 pt-3 dark:border-hairline dark:bg-surface"
+        className="fixed inset-x-0 z-20 mx-auto flex max-w-lg items-center gap-3 border-t border-hairline bg-background px-4 pt-3"
         style={keyboard > 80 ? { bottom: keyboard, paddingBottom: 12 } : { bottom: 0, paddingBottom: 'calc(12px + env(safe-area-inset-bottom))' }}
       >
-        <p className={cn('flex-1 text-body', hasSubject && tooShort ? 'text-orange-600 dark:text-genda' : 'text-muted-foreground')}>
+        <p className={cn('flex-1 text-body', hasSubject && tooShort ? 'text-tint' : 'text-muted-foreground')}>
           {!hasSubject
-            ? 'Choose who this is about to send it.'
+            ? 'Choose who it’s about first'
             : tooShort
               ? `Write at least ${GUN_MIN} characters`
               : photo?.uploading

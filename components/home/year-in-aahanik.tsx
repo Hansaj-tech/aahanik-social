@@ -1,162 +1,83 @@
 'use client'
 
 import { useState } from 'react'
-import { Heading } from 'react-aria-components'
 import { toast } from 'sonner'
-import { Dialog, Modal, ModalOverlay } from '@/components/application/modals/modal'
+import { Button } from '@/components/base/buttons/button'
 import { PetalShower } from '@/components/home/celebration'
-import { CakeIcon, Heart, PenLine, Share, SparkleIcon, StreakIcon, X, type IconProps } from '@/components/icons'
-import { BADGE_TIERS } from '@/lib/constants'
+import { CakeIcon } from '@/components/icons'
+import { Sheet } from '@/components/sheet'
 import { shareImage } from '@/lib/share-image'
 import type { YearInAahanikData } from '@/lib/dal/year-in-aahanik'
-import { withBhai } from '@/lib/format'
+import { politeFirstName } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-interface Slide {
-  icon: (props: IconProps) => React.JSX.Element
-  kicker: string
-  big?: string
-  bigSuffix?: string
-  headline: string
-  sub: string
-}
+const num = (n: number) => n.toLocaleString('en-IN')
+const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+const plural = (n: number, one: string) => `${num(n)} ${one}${n === 1 ? '' : 's'}`
 
-/** Shown once, the moment a member opens the app on their own birthday (gated server-side in
- * app/(app)/(home)/page.tsx by birthMonthDay + lastCelebratedBirthdayYear, same ratchet pattern
- * as components/home/badge-celebration.tsx) — a tappable, Stories-style recap of their calendar
- * year so far: tap the right of the card to advance, the left to go back. */
-export function YearInAahanikCelebration({ data, firstName, onClose }: { data: YearInAahanikData | null; firstName: string; onClose: () => void }) {
+/** Shown once, when someone opens the app on their birthday (decided in app/(app)/(home)/page.tsx):
+ * their year from the last birthday to this one, one number at a time. */
+export function YearInAahanikCelebration({ data, onClose }: { data: YearInAahanikData; onClose: () => void }) {
   const [i, setI] = useState(0)
   const [sharing, setSharing] = useState(false)
-  if (!data) return null
-  const tier = data.tierIndex >= 0 ? BADGE_TIERS[Math.min(data.tierIndex, BADGE_TIERS.length - 1)] : null
 
-  const slides: Slide[] = [
-    {
-      icon: CakeIcon,
-      kicker: 'Aahanik wishes you a',
-      headline: `Happy Birthday, ${withBhai(firstName)}! 🎉`,
-      sub: 'Here’s your year in Aahanik — one year older, and look how far you’ve come.',
-    },
-    {
-      icon: StreakIcon,
-      kicker: 'You showed up',
-      big: data.tasksCompleted.toLocaleString('en-IN'),
-      bigSuffix: 'tasks',
-      headline: 'Aahanik tasks completed this year',
-      sub: 'Aarti, Mansi, Vanchan and more, ticked off one day at a time.',
-    },
-    {
-      icon: PenLine,
-      kicker: 'You noticed the good in others',
-      big: data.gunsWritten.toLocaleString('en-IN'),
-      bigSuffix: 'ગુણ',
-      headline: 'ગુણ you wrote about people around you',
-      sub: 'Every one of them made someone’s day a little better.',
-    },
-    {
-      icon: Heart,
-      kicker: 'Your Kshetra noticed you back',
-      big: data.gunsReceived.toLocaleString('en-IN'),
-      bigSuffix: 'ગુણ',
-      headline: 'ગુણ written about you this year',
-      sub: `${data.praiseReceived.toLocaleString('en-IN')} ${data.praiseReceived === 1 ? 'person' : 'people'} tapped Praise on them.`,
-    },
-    {
-      icon: StreakIcon,
-      kicker: 'Consistency',
-      big: data.bestStreak.toLocaleString('en-IN'),
-      bigSuffix: data.bestStreak === 1 ? 'day' : 'days',
-      headline: 'Your best streak this year',
-      sub: `Plus ${data.perfectDays} full 100% Aahanik day${data.perfectDays === 1 ? '' : 's'} — every task, done.`,
-    },
-    {
-      icon: SparkleIcon,
-      kicker: 'Rajipo earned',
-      big: data.rajipoEarned.toLocaleString('en-IN'),
-      headline: tier ? `You’re at the ${tier.name} tier ${tier.emoji}` : 'Building toward your first badge',
-      sub: data.kshetraRank ? `#${data.kshetraRank} of ${data.kshetraSize} in ${data.kshetra} by lifetime Rajipo.` : `${data.rajipo.toLocaleString('en-IN')} Rajipo total so far.`,
-    },
-  ]
-
-  const last = i === slides.length - 1
+  const slides = [
+    { big: null, line: `Happy birthday, ${politeFirstName(data)}`, sub: `Your Aahanik since ${day(data.from)}` },
+    { big: data.tasksCompleted, line: 'Aahanik done', sub: data.perfectDays > 0 ? `With ${plural(data.perfectDays, 'Super day')}` : null },
+    { big: data.bestStreak, line: data.bestStreak === 1 ? 'day in a row' : 'days in a row', sub: 'Your longest streak' },
+    { big: data.gunsWritten, line: 'ગુણ you wrote', sub: 'About the good you saw in others' },
+    { big: data.gunsReceived, line: 'ગુણ about you', sub: data.praiseReceived > 0 ? `Praised ${plural(data.praiseReceived, 'time')}` : null },
+    { big: data.rajipoEarned, line: 'Rajipo earned', sub: `#${data.kshetraRank} of ${data.kshetraSize} in ${data.kshetra}, lifetime` },
+    // Nothing is said about what they didn't do.
+  ].filter((s) => s.big !== 0)
   const slide = slides[i]
-  const Icon = slide.icon
+  const last = i === slides.length - 1
 
   const share = async () => {
     setSharing(true)
-    const ok = await shareImage(`/api/share-card/me?variant=wrapped&year=${data.year}`, 'aahanik-year.png', `My year in Aahanik ${data.year}`)
+    const ok = await shareImage(`/api/share-card/me?variant=year&year=${data.year}`, 'aahanik-year.png', 'My year in Aahanik')
     setSharing(false)
     if (!ok) toast.error('Could not share right now')
   }
 
   return (
-    <ModalOverlay isOpen onOpenChange={(open) => !open && onClose()} isDismissable className="bg-black/40 pb-[calc(16px+env(safe-area-inset-bottom))] backdrop-blur-none">
-      <Modal className="max-w-sm overflow-hidden rounded-[24px] [background:var(--gradient-joy)] sm:rounded-[24px]">
-        <Dialog className="relative flex min-h-[70dvh] flex-col p-0 text-center text-white sm:min-h-[560px]">
-          <PetalShower />
-
-          {/* Tap zones sit behind the (non-positioned) slide content below, but behind the
-              (explicitly positioned) header/footer above them — so a tap anywhere on the
-              text advances the story, while the close/share/done buttons still work. */}
-          <div className="absolute inset-0 flex">
-            <button type="button" aria-label="Previous" className="h-full flex-1" onClick={() => setI((n) => Math.max(0, n - 1))} />
-            <button type="button" aria-label="Next" className="h-full flex-[2]" onClick={() => setI((n) => Math.min(slides.length - 1, n + 1))} />
-          </div>
-
-          <div className="relative z-10 flex gap-1 px-4 pt-4">
-            {slides.map((_, idx) => (
-              <div key={idx} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/30">
-                <span className={cn('block h-full rounded-full bg-white', idx < i ? 'w-full' : idx === i ? 'story-bar-fill' : 'w-0')} />
-              </div>
+    <Sheet
+      title="Your year in Aahanik"
+      isOpen
+      onClose={onClose}
+      withX
+      className="[background:var(--gradient-joy)]"
+      action={
+        // Someone with an empty year gets the birthday wish, and a Done.
+        slides.length > 1 && (
+          <Button size="lg" onPress={last ? share : () => setI(i + 1)} isDisabled={sharing} className="w-full">
+            {!last ? 'Next' : sharing ? 'Preparing…' : 'Share my year'}
+          </Button>
+        )
+      }
+    >
+      {i === 0 && <PetalShower />}
+      <div className="relative flex min-h-full flex-col">
+        {slides.length > 1 && (
+          <div role="img" aria-label={`${i + 1} of ${slides.length}`} className="flex gap-1">
+            {slides.map((s, n) => (
+              <span key={s.line} className={cn('h-1 flex-1 rounded-full', n <= i ? 'bg-brand-600' : 'bg-ink/15')} />
             ))}
           </div>
-          <div className="relative z-10 flex items-center justify-between px-4 pt-3">
-            <Heading slot="title" className="text-caption font-semibold text-white/90">
-              Your Year in Aahanik
-            </Heading>
-            <button type="button" onClick={onClose} aria-label="Close" className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20">
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-7 pb-8 pt-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white/15">
-              <Icon className="h-8 w-8" />
-            </div>
-            <p className="text-caption font-semibold uppercase tracking-wide text-white/85">{slide.kicker}</p>
-            {slide.big && (
-              <p className="font-display text-[56px] font-extrabold leading-none tracking-tight tabular-nums">
-                {slide.big}
-                {slide.bigSuffix && <span className="ml-1.5 text-heading font-bold text-white/90">{slide.bigSuffix}</span>}
-              </p>
-            )}
-            <h2 className="max-w-[26ch] text-heading font-display font-bold leading-snug">{slide.headline}</h2>
-            <p className="max-w-[30ch] text-body text-white/90">{slide.sub}</p>
-          </div>
-
-          {last && (
-            <div className="relative z-10 px-6 pb-6">
-              <button
-                type="button"
-                onClick={share}
-                disabled={sharing}
-                className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-body font-medium text-ink outline-white transition-transform duration-150 active:scale-[0.98] disabled:opacity-60"
-              >
-                <Share className="h-[18px] w-[18px]" />
-                {sharing ? 'Preparing…' : 'Share my year'}
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="mt-2 flex h-11 w-full items-center justify-center rounded-full bg-white/15 text-body font-medium text-white transition-transform duration-150 active:scale-[0.98]"
-              >
-                Done
-              </button>
-            </div>
+        )}
+        <div aria-live="polite" key={i} className="story-slide flex flex-1 flex-col items-center justify-center text-center">
+          {slide.big === null ? (
+            <CakeIcon className="mb-4 h-16 w-16 text-brand-600" />
+          ) : (
+            <p className="font-display text-[calc(72*var(--pt))] font-bold leading-none tabular-nums">{num(slide.big)}</p>
           )}
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
+          <p className="mt-2 max-w-[18ch] text-balance font-display text-title font-bold">{slide.line}</p>
+          {slide.sub && <p className="mt-2 text-body text-ink-soft">{slide.sub}</p>}
+        </div>
+        {/* Like a story: tap the left to go back, the rest to go on. The button below does the same job. */}
+        <button type="button" aria-label="Back" disabled={i === 0} onClick={() => setI(i - 1)} className="absolute inset-y-0 left-0 w-1/3" />
+        <button type="button" aria-hidden tabIndex={-1} disabled={last} onClick={() => setI(i + 1)} className="absolute inset-y-0 right-0 w-2/3" />
+      </div>
+    </Sheet>
   )
 }

@@ -6,16 +6,15 @@ const Y = '2026-12-30'
 const task = (id: string, kind: 'main' | 'bonus' = 'main', oneTime = false) => ({ id, points: 10, kind, oneTime })
 const rules = { today: D, tasks: [task('a'), task('b'), task('x', 'bonus'), task('once', 'bonus', true)], mainOn: { [D]: ['a', 'b'], [Y]: ['a', 'b'] }, fullDayBonus: 20 }
 const day = (ids: string[], points: number, none = false) => ({ done: ids, ids, points, none })
-// Yesterday is a full day (both mains done); today has only one of two, so it isn't.
-const base: TickView = { days: { [D]: day(['a'], 10), [Y]: day(['a', 'b'], 40) }, streaks: { a: 5, b: 4 }, rajipo: 500, settled: 3, streak: 4 }
+const base: TickView = { days: { [D]: day(['a'], 10), [Y]: day(['a', 'b'], 40) }, rajipo: 500, settled: 3, streak: 5 }
 const empty: TickView = { ...base, days: { [D]: day([], 0), [Y]: day([], 0) }, streak: 0 }
 const on = (id: string, date = D) => ({ id, done: true, date })
 const off = (id: string, date = D) => ({ id, done: false, date })
 
 describe('ticks on the phone', () => {
-  it('moves points and streaks straight away, with the bonus on the tap that completes the day', () => {
-    expect(project(base, [on('x')], rules)).toMatchObject({ rajipo: 510, streak: 4 }) // bonus alone doesn't make today full
-    expect(project(base, [on('x'), on('b')], rules)).toMatchObject({ rajipo: 540, streak: 5, streaks: { a: 5, b: 5 }, days: { [D]: { points: 50 } } })
+  it('moves points and the streak straight away, with the bonus on the tap that completes the day', () => {
+    expect(project(base, [on('x')], rules)).toMatchObject({ rajipo: 510, streak: 5 })
+    expect(project(base, [on('x'), on('b')], rules)).toMatchObject({ rajipo: 540, streak: 5, days: { [D]: { points: 50 } } })
   })
   it('ends where it started when a tap is undone, or already saved', () => {
     expect(project(base, [on('b'), off('b')], rules)).toEqual({ ...base, days: { ...base.days, [D]: day(['a'], 10) } })
@@ -23,21 +22,26 @@ describe('ticks on the phone', () => {
   })
   it('takes the bonus back when a full day is broken, and leaves the original alone', () => {
     const before = structuredClone(base)
-    expect(project(base, [off('b', Y)], rules)).toMatchObject({ rajipo: 470, streak: 0, days: { [Y]: { done: ['a'], points: 10 } } })
+    expect(project(base, [off('b', Y)], rules)).toMatchObject({ rajipo: 470, streak: 5, days: { [Y]: { done: ['a'], points: 10 } } })
     expect(base).toEqual(before)
   })
-  it('counts a day for the streak only once every main task is done', () => {
-    expect(project(empty, [on('x')], rules).streak).toBe(0) // a bonus task alone isn't enough
-    expect(project(empty, [on('a')], rules).streak).toBe(0) // only one of two main tasks
-    expect(project(empty, [on('a'), on('b')], rules).streak).toBe(1) // both mains: today is full
-    // Filling in both of yesterday's main tasks joins today to the days before it.
-    expect(project(empty, [on('a', Y), on('b', Y)], rules).streak).toBe(4)
-    expect(project(base, [off('a')], rules).streak).toBe(4) // today was never full anyway; yesterday alone carries it
-    expect(project(base, [off('a', Y), off('b', Y)], rules).streak).toBe(0) // yesterday's full day is broken
+  it('counts a day for the streak once anything is ticked, bonus tasks too', () => {
+    expect(project(empty, [on('x')], rules).streak).toBe(1)
+    // Filling in yesterday joins today to the days before it.
+    expect(project(empty, [on('x'), on('a', Y)], rules).streak).toBe(5)
+    expect(project(base, [off('a')], rules).streak).toBe(4) // today can still be done
+    expect(project(base, [off('a', Y), off('b', Y)], rules).streak).toBe(1)
   })
-  it('does not count “No Aahanik” for the streak — only a full day does', () => {
-    expect(project(empty, [on(NO_AAHANIK), on(NO_AAHANIK, Y)], rules)).toMatchObject({ streak: 0, rajipo: 500, days: { [D]: { none: true, points: 0 } } })
-    expect(project(empty, [on(NO_AAHANIK), on('a')], rules)).toMatchObject({ streak: 0, days: { [D]: { none: false, done: ['a'] } } }) // one main still isn't a full day
+  it('joins the streak up again when days further back are filled in', () => {
+    const [D2, D3] = ['2026-12-29', '2026-12-28']
+    const gap: TickView = { ...base, days: { ...base.days, [D2]: day([], 0), [D3]: day(['a'], 10) }, settled: 6, streak: 2 }
+    expect(project(gap, [], rules).streak).toBe(2)
+    expect(project(gap, [on('x', D2)], rules).streak).toBe(10) // today, yesterday, two filled, and the six before
+    expect(project(gap, [on('x', D2), off('a', D3)], rules).streak).toBe(3)
+  })
+  it('counts “No Aahanik” for the streak, for no points, only while nothing is ticked', () => {
+    expect(project(empty, [on(NO_AAHANIK), on(NO_AAHANIK, Y)], rules)).toMatchObject({ streak: 5, rajipo: 500, days: { [D]: { none: true, points: 0 } } })
+    expect(project(empty, [on(NO_AAHANIK), on('a')], rules)).toMatchObject({ streak: 1, days: { [D]: { none: false, done: ['a'] } } })
     expect(project(base, [on(NO_AAHANIK)], rules)).toEqual(base)
     expect(project(project(empty, [on(NO_AAHANIK)], rules), [off(NO_AAHANIK)], rules)).toEqual(empty)
   })

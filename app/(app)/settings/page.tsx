@@ -14,9 +14,9 @@ export default async function SettingsPage() {
     <>
       <BackLink fallback={`/u/${me.username}`} />
       <div className="flex flex-col gap-6 px-4 pb-6 pt-1">
-        <h1 className="text-display font-display">Edit profile</h1>
+        <h1 className="text-display font-display">Settings</h1>
         <section className="rounded-[20px] bg-background p-6 shadow-card">
-          <ProfileForm initial={{ username: me.username, displayName: me.displayName, bio: me.bio, kshetra: me.kshetra, birthDate: me.birthDate }} />
+          <ProfileForm initial={{ username: me.username, displayName: me.displayName, bio: me.bio, kshetra: me.kshetra, birthDate: me.birthDate, gender: me.gender ?? null }} />
         </section>
         <ThemeSection />
         <section className="rounded-[20px] bg-background p-6 shadow-card">

@@ -11,6 +11,8 @@ export interface MyDataExport {
     bio: string | null
     email: string | null
     kshetra: string
+    birthDate: string | null
+    gender: string | null
     role: string
     createdAt: string
   }
@@ -51,6 +53,8 @@ export async function exportMyData(actor: Actor): Promise<MyDataExport> {
       bio: u.bio,
       email: u.email,
       kshetra: u.kshetra,
+      birthDate: u.birthDate,
+      gender: u.gender ?? null,
       role: u.role,
       createdAt: u.createdAt,
     },

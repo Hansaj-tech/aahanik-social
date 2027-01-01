@@ -19,7 +19,7 @@
  *     longestStreak → 0
  *   - monthlyRajipoMonth, weeklyRajipoWeek → '' (lazily recomputed on the next tick)
  *   - lastSubmittedDate → null
- *   - lastCelebratedBadgeIndex → -1 (so badge celebrations replay naturally from a rajipo of 0)
+ *   - seenMedals → none (so medals pop up again as they are earned)
  *
  * Left alone: `activities` (task definitions), `config` (Home-screen content),
  * `usernames` (reservation docs), each user's `reminders` subcollection,
@@ -52,7 +52,7 @@ const USER_RESET_FIELDS = {
   monthlyPerfectDaysCount: 0,
   longestStreak: 0,
   lastSubmittedDate: null,
-  lastCelebratedBadgeIndex: -1,
+  seenMedals: [],
 } as const satisfies Partial<UserDoc>
 
 async function deleteCollection(db: FirebaseFirestore.Firestore, path: string, label: string): Promise<number> {

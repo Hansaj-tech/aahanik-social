@@ -3,6 +3,8 @@
 // the DAL functions that read/write these shapes (lib/dal/*.ts), same as
 // authorization already does.
 
+import type { Gender } from '@/lib/constants'
+
 export type Role = 'member' | 'kshetra_admin' | 'admin'
 export type GunStatus = 'pending' | 'approved' | 'rejected' | 'hidden'
 export type ActivityKind = 'main' | 'bonus'
@@ -40,12 +42,14 @@ export interface UserDoc {
   birthDate: string | null // 'YYYY-MM-DD', collected at onboarding; null for members who joined before this existed
   /** 'MM-DD', denormalized from birthDate so "who's having a birthday today" can be a plain equality filter, not a full scan. */
   birthMonthDay: string | null
+  /** Asked at sign-up, and once of anyone who joined before that. Decides "bhai" or "ben" (lib/format.ts). */
+  gender?: Gender | null
   timezoneChangedAt?: string | null // ISO datetime of the last change; absent on older docs
   sawLogsNotice: boolean
-  /** Highest badge tier index (into achievementStages) already celebrated — server-tracked so it survives across devices. -1 = none yet. */
-  lastCelebratedBadgeIndex: number
   /** Calendar year the "Year in Aahanik" birthday celebration last showed for, so it shows at most once per birthday even across devices. Undefined/null = never shown. */
   lastCelebratedBirthdayYear?: number | null
+  /** Medals (lib/medals.ts) already shown to them when earned, so none pops up twice. Missing until the first. */
+  seenMedals?: string[]
   fcmTokens: string[]
   /** Signed-out session cookies, `${expSeconds}:${sha256}` — getSession rejects these (lib/dal/session.ts). */
   revokedSessions?: string[]
@@ -136,7 +140,6 @@ export interface AppConfigData {
     vatoBeg?: number | null
     vatoIncrement?: number | null
   }
-  achievementStages?: number[]
   perfectDayBonus?: number
   /** Named groupings for bonus tasks (e.g. "Seva"), managed from Admin → Tasks. */
   bonusCategories?: string[]

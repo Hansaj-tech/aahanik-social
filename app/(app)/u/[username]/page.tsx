@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation'
-import { StreakIcon, SparkleIcon, FullDayIcon, Lock, Pencil, PenLine } from '@/components/icons'
+import { StreakIcon, SparkleIcon, FullDayIcon, Lock, SettingsIcon, Compose } from '@/components/icons'
 import { requireUserPage, toActor } from '@/lib/dal/session'
 import { getPublicProfile } from '@/lib/dal/users'
 import { getProfileCounts, getProfileGuns } from '@/lib/dal/guns'
@@ -7,13 +7,13 @@ import { SegmentedLinks } from '@/components/segmented'
 import { Button } from '@/components/base/buttons/button'
 import { UserAvatar } from '@/components/user-avatar'
 import { GunCard } from '@/components/gun-card'
-import { BadgeStrip } from '@/components/badge-strip'
+import { MedalCase } from '@/components/medals/medal-case'
 import { StatTiles } from '@/components/stat-tiles'
 import { MonthlyReportQuickButton } from '@/components/profile/monthly-report-quick-button'
 import { ShareStreakButton } from '@/components/profile/share-streak-button'
-import { getConfig } from '@/lib/dal/config'
+import { getMedalStats } from '@/lib/dal/medals'
 import { USERNAME_RE } from '@/lib/constants'
-import { withBhai } from '@/lib/format'
+import { politeFirstName, politeName } from '@/lib/format'
 
 export default async function ProfilePage({
   params,
@@ -31,25 +31,25 @@ export default async function ProfilePage({
 
   const tab = rawTab === 'written' ? 'written' : 'received'
   const isMe = profile.id === me.uid
-  const [guns, counts, config] = await Promise.all([
+  const [guns, counts, medalStats] = await Promise.all([
     getProfileGuns(toActor(me), profile.id, tab),
     getProfileCounts(profile.id),
-    isMe ? getConfig() : null,
+    isMe ? getMedalStats(me) : null,
   ])
-  const first = profile.displayName.split(' ')[0]
+  const first = politeFirstName(profile)
 
   return (
     <>
       <div className="h-24 [background:var(--gradient-band)]" aria-hidden />
       <section className="px-4">
         <div className="-mt-11 flex items-end justify-between gap-3">
-          <UserAvatar name={profile.displayName} src={profile.avatarUrl} className="h-[88px] w-[88px] text-heading ring-4 ring-white" />
+          <UserAvatar name={profile.displayName} src={profile.avatarUrl} className="h-[88px] w-[88px] ring-4 ring-surface" />
           {!isMe && (
-            <Button className="h-11 translate-y-2 gap-2 rounded-full px-4" href={`/gun/new?to=${profile.username}`} iconLeading={<PenLine data-icon="leading" />}>Write a ગુણ</Button>
+            <Button className="h-11 translate-y-2 gap-2 rounded-full px-4" href={`/gun/new?to=${profile.username}`} iconLeading={<Compose data-icon="leading" />}>Write a ગુણ</Button>
           )}
         </div>
 
-        <h1 className="mt-3 text-display font-display">{withBhai(profile.displayName)}</h1>
+        <h1 className="mt-3 text-display font-display">{politeName(profile)}</h1>
         <p className="text-body text-muted-foreground">
           @{profile.username}, {profile.kshetra}
         </p>
@@ -61,7 +61,7 @@ export default async function ProfilePage({
           // sits entirely on this plain background instead of splitting across the band above.
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <MonthlyReportQuickButton />
-            <Button color="tertiary" className="px-3" href="/settings" iconLeading={<Pencil data-icon="leading" />}>Edit</Button>
+            <Button color="tertiary" className="px-3" href="/settings" iconLeading={<SettingsIcon data-icon="leading" />}>Settings</Button>
           </div>
         )}
 
@@ -88,7 +88,7 @@ export default async function ProfilePage({
           </div>
         </dl>
 
-        {isMe && config && (
+        {isMe && medalStats && (
           <section aria-label="Only you can see this" className="mt-6 rounded-[24px] bg-background p-6 shadow-card">
             <p className="flex items-center gap-2 text-caption text-muted-foreground">
               <Lock className="h-3.5 w-3.5" />
@@ -97,13 +97,13 @@ export default async function ProfilePage({
             <div className="mt-3">
               <StatTiles
                 items={[
-                  { icon: SparkleIcon, value: me.rajipo.toLocaleString('en-IN'), label: 'Rajipo', tone: 'brand' },
+                  { icon: SparkleIcon, value: me.rajipo.toLocaleString('en-IN'), label: 'Rajipo', tone: 'blue' },
                   { icon: StreakIcon, value: `${profile.streak}d`, label: 'Day streak', tone: 'genda' },
-                  { icon: FullDayIcon, value: String(me.perfectDaysCount), label: `Super day${me.perfectDaysCount === 1 ? '' : 's'}`, tone: 'teal' },
+                  { icon: FullDayIcon, value: String(me.perfectDaysCount), label: `Super day${me.perfectDaysCount === 1 ? '' : 's'}`, tone: 'green' },
                 ]}
               />
             </div>
-            <BadgeStrip rajipo={me.rajipo} stages={config.achievementStages ?? []} />
+            <MedalCase stats={medalStats} />
             <ShareStreakButton />
           </section>
         )}
@@ -113,8 +113,8 @@ export default async function ProfilePage({
         label="Profile sections"
         className="mx-4 mt-6"
         items={[
-          { href: `/u/${profile.username}`, label: `About ${isMe ? 'you' : withBhai(first)}`, active: tab === 'received' },
-          { href: `/u/${profile.username}?tab=written`, label: `Written by ${isMe ? 'you' : withBhai(first)}`, active: tab === 'written' },
+          { href: `/u/${profile.username}`, label: `About ${isMe ? 'you' : first}`, active: tab === 'received' },
+          { href: `/u/${profile.username}?tab=written`, label: `Written by ${isMe ? 'you' : first}`, active: tab === 'written' },
         ]}
       />
 
@@ -124,20 +124,20 @@ export default async function ProfilePage({
             {tab === 'received'
               ? isMe
                 ? 'When a friend writes about a good quality they’ve seen in you, it will show up here.'
-                : `No one has written about ${withBhai(first)} yet. Be the first to share what you’ve noticed.`
+                : `No one has written about ${first} yet. Be the first to share what you’ve noticed.`
               : isMe
                 ? 'ગુણ you write about others will show up here.'
-                : `${withBhai(first)} hasn’t written any ગુણ yet.`}
+                : `${first} hasn’t written any ગુણ yet.`}
           </p>
           {tab === 'written' && isMe && (
-            <Button className="mt-4 h-11 gap-2 rounded-full px-6" href="/gun/new" iconLeading={<PenLine data-icon="leading" />}>Write a ગુણ</Button>
+            <Button className="mt-4 h-11 gap-2 rounded-full px-6" href="/gun/new" iconLeading={<Compose data-icon="leading" />}>Write a ગુણ</Button>
           )}
           {tab === 'received' && !isMe && (
-            <Button color="secondary" className="mt-4 h-11 gap-2 rounded-full px-5" href={`/gun/new?to=${profile.username}`} iconLeading={<PenLine data-icon="leading" />}>Write about {withBhai(first)}</Button>
+            <Button color="secondary" className="mt-4 h-11 gap-2 rounded-full px-5" href={`/gun/new?to=${profile.username}`} iconLeading={<Compose data-icon="leading" />}>Write about {first}</Button>
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-3 p-4">
+        <div className="flex flex-col gap-4 p-4">
           {guns.map((g) => (
             <GunCard key={g.id} gun={g} viewerUsername={me.username} />
           ))}

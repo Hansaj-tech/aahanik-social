@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { byKshetra, reportCsv, summarize, type ReportRow } from '@/lib/kshetra-report'
 
 const row = (displayName: string, kshetra: string, streak: number, rajipo: number, superDays = 0): ReportRow => ({
-  username: displayName.toLowerCase(), displayName, avatarUrl: null, kshetra, streak, longestStreak: streak, lastRecorded: '2026-12-31', rajipo: rajipo * 10, days: 9, superDays, month: { rajipo, days: 3, superDays },
+  username: displayName.toLowerCase(), displayName, gender: null, avatarUrl: null, kshetra, streak, longestStreak: streak, lastRecorded: '2026-12-31', rajipo: rajipo * 10, days: 9, superDays, month: { rajipo, days: 3, superDays },
 })
 const rows = [row('Asha', 'K10', 4, 100, 1), row('Bina', 'K2', 0, 50), row('Chirag', 'K10', 1, 25, 2)]
 const opts = { title: 'Aahanik report', date: '2026-12-31', month: 'Dec 2026', order: ['K2', 'K10'] }

@@ -27,7 +27,6 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
     vatoPrakaran: v.vatoPrakaran ? String(v.vatoPrakaran) : '',
     vatoBeg: v.vatoBeg ? String(v.vatoBeg) : '',
     vatoIncrement: String(v.vatoIncrement ?? 5),
-    achievementStages: (config.achievementStages ?? []).join(', '),
     perfectDayBonus: String(config.perfectDayBonus ?? 0),
   })
   const bind = (k: keyof typeof f) => ({
@@ -109,9 +108,8 @@ export function ContentEditor({ config }: { config: AppConfigData }) {
       </fieldset>
 
       <fieldset className="flex flex-col gap-3 rounded-[20px] bg-background p-5 shadow-card">
-        <legend className="mb-1 text-heading font-display">Guru image and badges</legend>
+        <legend className="mb-1 text-heading font-display">Guru image</legend>
         <TextArea label="Image links, one per line (the first is shown next to the greeting)" {...bind('guruImages')} rows={3} placeholder="https://" />
-        <Input label="Badge milestones in Rajipo, comma separated" {...bind('achievementStages')} />
       </fieldset>
 
       <fieldset className="flex flex-col gap-3 rounded-[20px] bg-background p-5 shadow-card">

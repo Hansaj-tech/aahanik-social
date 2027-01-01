@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { FEED_RANGES, FEED_SORTS, GUN_COMMENT_MAX, GUN_MAX, GUN_MIN, HASHTAG_RE, KSHETRAS, USERNAME_RE } from '@/lib/constants'
+import { FEED_RANGES, FEED_SORTS, GENDERS, GUN_COMMENT_MAX, GUN_MAX, GUN_MIN, HASHTAG_RE, KSHETRAS, USERNAME_RE } from '@/lib/constants'
 
 export const username = z
   .string()
@@ -9,6 +9,8 @@ export const username = z
 export const displayName = z.string().trim().min(1, 'Enter your name').max(60, 'Keep your name under 60 characters')
 export const kshetra = z.enum(KSHETRAS, { message: 'Pick your Kshetra' })
 export const dateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+export const birthDate = dateKey.refine((d) => d <= new Date().toISOString().slice(0, 10), 'Enter a valid birthday')
+export const gender = z.enum(GENDERS, { message: 'Pick your gender' })
 /** A Firestore auto-generated document id (20 alphanumeric chars) — not an RFC UUID. */
 export const docId = z
   .string()

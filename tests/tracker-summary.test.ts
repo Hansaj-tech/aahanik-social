@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, streakFromDates } from '@/lib/policy'
-import { advance, buildSummary, dayMark, isStale, lastRecordedDate, recordedStreak, settledStreak, taskStreak, type TrackerSummary } from '@/lib/tracker-summary'
+import { addDays, longestRun, streakFromDates } from '@/lib/policy'
+import { BACKFILL_DAYS } from '@/lib/constants'
+import { advance, buildSummary, dayMark, isStale, lastRecordedDate, medalTally, recordedStreak, settledStreak, type TrackerSummary } from '@/lib/tracker-summary'
 
-const IDS = ['a', 'b', 'c']
+const IDS = ['morning-aarti', 'evening-aarti', 'chesta']
 const START = '2026-01-01'
 
 /** Repeatable random numbers, so a failure can be run again. */
@@ -32,15 +33,18 @@ describe('tracker summary', () => {
           else full.delete(date)
           s = { ...s, days: { ...s.days, [date]: { ids: [...ids], points: ids.size * 10, full: full.has(date), none: none.has(date) } } }
         }
-        for (const id of IDS) expect(taskStreak(s, id, active)).toBe(streakFromDates([...history].filter(([, i]) => i.has(id)).map(([d]) => d), active))
-        // The streak only counts a full day (every task ticked), same set the summary tracks as `full`.
-        expect(recordedStreak(s, active)).toBe(streakFromDates(full, active))
-        // A streak ending exactly two days ago, whatever happened since.
-        const old = addDays(active, -2)
-        expect(settledStreak(s, active)).toBe(full.has(old) ? streakFromDates([...full].filter((d) => d <= old), old) : 0)
-        expect(lastRecordedDate(s)).toBe([...full].sort().at(-1) ?? null)
+        const recorded = new Set([...history].filter(([d, i]) => i.size > 0 || none.has(d)).map(([d]) => d))
+        expect(recordedStreak(s, active)).toBe(streakFromDates(recorded, active))
+        // A streak ending on the last day that can't be filled in any more, whatever happened since.
+        const old = addDays(active, -BACKFILL_DAYS - 1)
+        expect(settledStreak(s, active)).toBe(recorded.has(old) ? streakFromDates([...recorded].filter((d) => d <= old), old) : 0)
+        expect(lastRecordedDate(s)).toBe([...recorded].sort().at(-1) ?? null)
         const rebuilt = from(active)
-        for (const id of IDS) expect(taskStreak(rebuilt, id, active)).toBe(taskStreak(s, id, active))
+        const withAll = (...ids: string[]) => [...history].filter(([, i]) => ids.every((id) => i.has(id))).map(([d]) => d)
+        const tally = medalTally(s)
+        expect(tally.best).toEqual({ full: longestRun(full), aarti: longestRun(withAll('morning-aarti', 'evening-aarti')), mansi: 0 })
+        expect(tally.counts).toMatchObject({ full: full.size, chesta: withAll('chesta').length, 'vachnamrut-vanchan': 0 })
+        expect(medalTally(rebuilt)).toMatchObject({ best: tally.best, counts: tally.counts })
         // Same size however long it runs.
         expect(Object.keys(s.days).length).toBeLessThanOrEqual(9)
       }

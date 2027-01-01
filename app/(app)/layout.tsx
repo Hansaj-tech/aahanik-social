@@ -15,16 +15,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
 async function SignedIn({ children }: { children: React.ReactNode }) {
   const me = await requireUserPage()
-  // Joined before birthDate was collected at onboarding — ask once, on its own page, same
+  // Joined before these were collected at onboarding — ask once, on their own page, same
   // as onboarding itself gates everything else until it's done.
-  if (!me.birthDate) redirect('/fill-birthday')
+  if (!me.birthDate || !me.gender) redirect('/fill-details')
   return (
     <AppShell
       username={me.username}
       me={{
         displayName: me.displayName,
         avatarUrl: me.avatarUrl,
-        kshetra: me.kshetra,
         isAdmin: me.role !== 'member',
         needsAttention: !me.sawLogsNotice,
       }}

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { unstable_isUnrecognizedActionError as isOutdatedPage } from 'next/navigation'
 import { toast } from 'sonner'
 import { leaveHomeAction, saveTicksAction } from '@/app/actions/tracker'
-import type { TrackerState } from '@/lib/dal/tracker'
+import type { TickResult, TrackerState } from '@/lib/dal/tracker'
 import { mergeTicks, NO_AAHANIK, project, tickStore, type TickChange, type TickDay, type TickView } from '@/lib/ticks'
 
 /** Taps are sent together once nobody has tapped for this long. */
@@ -17,7 +17,6 @@ const confirmedBy = (t: TrackerState): TickView => ({
     [t.date]: { done: t.done, ids: t.ids, points: t.todayPoints, none: t.none },
     ...Object.fromEntries(t.pastDays.map((p) => [p.date, p])),
   },
-  streaks: t.streaks,
   rajipo: t.rajipo,
   settled: t.settled,
   streak: t.streak,
@@ -27,9 +26,9 @@ const isOn = (day: TickDay | undefined, id: string) => !!day && (id === NO_AAHAN
 
 /**
  * Ticking, phone first: a tap changes the screen straight away and is kept on the phone, and a
- * group of taps is saved to the server in one go. `onSaved` gets the server's new Rajipo total.
+ * group of taps is saved to the server in one go. `onSaved` gets the server's answer.
  */
-export function useTicks({ initial, fullDayBonus, storageKey, onSaved }: { initial: TrackerState; fullDayBonus: number; storageKey: string; onSaved: (rajipo: number) => void }) {
+export function useTicks({ initial, fullDayBonus, storageKey, onSaved }: { initial: TrackerState; fullDayBonus: number; storageKey: string; onSaved: (saved: TickResult) => void }) {
   const [confirmed, setConfirmed] = useState(() => confirmedBy(initial))
   const [queue, setQueue] = useState<{ sending: TickChange[]; waiting: TickChange[] }>({ sending: [], waiting: [] })
   const [seen, setSeen] = useState(initial)
@@ -95,11 +94,11 @@ export function useTicks({ initial, fullDayBonus, storageKey, onSaved }: { initi
     }
     toldOffline.current = false
     if (res.ok) {
-      const { days, streaks, rajipo, streak, rejected } = res.data
+      const { days, rajipo, streak, rejected } = res.data
       changed.current = true
-      setConfirmed((c) => ({ ...c, days: { ...c.days, ...days }, streaks: { ...c.streaks, ...streaks }, rajipo, streak }))
+      setConfirmed((c) => ({ ...c, days: { ...c.days, ...days }, rajipo, streak }))
       if (rejected.length) toast.error(rejected[0].error)
-      latest.current.onSaved(rajipo)
+      latest.current.onSaved(res.data)
     } else toast.error(res.error)
     // Saved or refused, these are settled. The screen now shows the server's answer plus newer taps.
     update({ sending: [], waiting: now.current.waiting })

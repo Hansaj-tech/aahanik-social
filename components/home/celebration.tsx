@@ -1,13 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { FullDayIcon, StreakIcon } from '@/components/icons'
+import { SuperMedal } from '@/components/home/super-medal'
 import { Heading } from 'react-aria-components'
-import { Dialog, Modal, ModalOverlay } from '@/components/application/modals/modal'
-import { ProgressRing } from '@/components/progress-ring'
+import { Button } from '@/components/base/buttons/button'
+import { Sheet } from '@/components/sheet'
 
 const KEY = 'aahanik-celebrated'
-const PETAL_COLORS = ['#f5a623', '#ffffff', '#fdebc8']
+const PETAL_COLORS = ['#ffb648', '#ff7d92', '#8fa8ff', '#7ed39b', '#ffd84d']
 
 /** A handful of petals, each with its own fall: randomized once per celebration, not re-rolled on re-render. */
 export function PetalShower() {
@@ -23,7 +23,7 @@ export function PetalShower() {
     })),
   )
   return (
-    <div aria-hidden className="petal-shower pointer-events-none absolute inset-0 overflow-hidden rounded-[24px]">
+    <div aria-hidden className="petal-shower pointer-events-none absolute inset-0 overflow-hidden">
       {petals.map((p) => (
         <span
           key={p.id}
@@ -60,54 +60,37 @@ export function shouldCelebrate(date: string): boolean {
 export function Celebration({
   isOpen,
   total,
-  streak,
   bonus,
   onClose,
 }: {
   isOpen: boolean
   total: number
-  streak: number
   /** Extra Rajipo this 100% day earned on top of each task's own points, 0 if none is configured. */
   bonus: number
   onClose: () => void
 }) {
   return (
-    <ModalOverlay isOpen={isOpen} onOpenChange={(open) => !open && onClose()} isDismissable className="bg-black/40 pb-[calc(16px+env(safe-area-inset-bottom))] backdrop-blur-none">
-      <Modal className="max-w-sm rounded-[24px] [background:var(--gradient-joy)] sm:rounded-[24px]">
-        <Dialog className="relative overflow-hidden p-6 text-center text-white">
-          <PetalShower />
-          <div className="relative">
-            <div className="flex justify-center">
-              <ProgressRing value={1} size={112} stroke={10} color="#ffffff">
-                <FullDayIcon className="h-16 w-16 text-genda" />
-              </ProgressRing>
-            </div>
-            <Heading slot="title" className="mt-4 text-display font-display">
-              Super day
-            </Heading>
-            <p className="mt-1 text-body text-white/90">100% Aahanik, all {total} done. Jai Swaminarayan.</p>
-            {bonus > 0 && (
-              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-body font-medium text-white">
-                +{bonus} bonus Rajipo
-              </p>
-            )}
-            <p className="mt-4 inline-flex items-center gap-2 text-body text-white/90">
-              <StreakIcon aria-hidden className="h-4 w-4 text-genda" />
-              <span>
-                <span className="font-medium text-white">{streak}</span> {streak === 1 ? 'day' : 'days'} in a row
-              </span>
-            </p>
-            <button
-              type="button"
-              onClick={onClose}
-              autoFocus
-              className="mt-6 flex h-12 w-full items-center justify-center rounded-full bg-white text-body font-medium text-ink outline-white transition-transform duration-150 active:scale-[0.98]"
-            >
-              Continue
-            </button>
-          </div>
-        </Dialog>
-      </Modal>
-    </ModalOverlay>
+    <Sheet
+      isOpen={isOpen}
+      onClose={onClose}
+      className="[background:var(--gradient-joy)]"
+      action={
+        <Button size="lg" onPress={onClose} className="w-full">
+          Continue
+        </Button>
+      }
+    >
+      <PetalShower />
+      <div className="relative flex min-h-full flex-col items-center justify-center text-center">
+        <Heading slot="title" className="relative z-10 text-[calc(40*var(--pt))] font-bold leading-[1.1] font-display">
+          Super day
+        </Heading>
+        <p className="relative z-10 mt-2 text-body text-ink-soft">
+          All {total} Aahanik done
+          {bonus > 0 && <span className="block font-medium text-brand-900 dark:text-[#ffcda3]">+{bonus} bonus Rajipo</span>}
+        </p>
+        <SuperMedal className="mt-4 h-60 w-60" />
+      </div>
+    </Sheet>
   )
 }

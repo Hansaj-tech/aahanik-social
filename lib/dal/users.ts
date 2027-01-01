@@ -1,5 +1,7 @@
 import 'server-only'
 import { adminDb, adminAuth, COL, type UserDoc, type Role as DocRole } from '@/db'
+import type { Gender } from '@/lib/constants'
+import { birthdaysOn } from '@/lib/birthday'
 import { canModerate, escapeLike, isAppAdmin, displayStreak, type Actor, type Role } from '@/lib/policy'
 import { monthKey, weekKey } from '@/lib/rajipo-period'
 import { utcDateKey } from '@/lib/policy'
@@ -10,6 +12,7 @@ export type PublicUser = {
   id: string
   username: string
   displayName: string
+  gender: Gender | null
   avatarUrl: string | null
   bio: string | null
   kshetra: string
@@ -21,6 +24,7 @@ function toPublic(u: UserDoc): PublicUser {
     id: u.uid,
     username: u.username,
     displayName: u.displayName,
+    gender: u.gender ?? null,
     avatarUrl: u.avatarUrl,
     bio: u.bio,
     kshetra: u.kshetra,
@@ -55,6 +59,7 @@ export interface OnboardingInput {
   kshetra: string
   timezone: string
   birthDate: string // 'YYYY-MM-DD'
+  gender: Gender
 }
 
 function bootstrapAdmins(): string[] {
@@ -108,8 +113,8 @@ export async function createUserFromOnboarding(input: OnboardingInput): Promise<
       timezone: input.timezone,
       birthDate: input.birthDate,
       birthMonthDay: input.birthDate.slice(5),
+      gender: input.gender,
       sawLogsNotice: false,
-      lastCelebratedBadgeIndex: -1,
       fcmTokens: [],
       createdAt: nowIso,
     }
@@ -125,7 +130,7 @@ const KSHETRA_CHANGE_COOLDOWN_DAYS = 30
 
 export async function updateProfile(
   actor: Actor,
-  input: { displayName: string; bio: string | null; kshetra: string; username: string; birthDate: string },
+  input: { displayName: string; bio: string | null; kshetra: string; username: string; birthDate: string; gender: Gender },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const usernameLower = input.username.toLowerCase()
   const userRef = adminDb().collection(COL.users).doc(actor.id)
@@ -160,6 +165,7 @@ export async function updateProfile(
       usernameLower,
       birthDate: input.birthDate,
       birthMonthDay: input.birthDate.slice(5),
+      gender: input.gender,
       ...(changingKshetra ? { kshetraChangedAt: new Date().toISOString() } : {}),
     })
     return { ok: true as const }
@@ -259,11 +265,12 @@ export async function listKshetraMembers(actor: Actor): Promise<PublicUser[]> {
  * reuses the kshetra equality query (same index as listKshetraMembers) and filters in JS — a
  * Kshetra is small, so no new composite index is needed for the birthMonthDay check. 'everyone'
  * queries birthMonthDay directly instead (plain single-field equality, already indexed), since
- * there's no kshetra bound to pull the whole collection into JS against. */
-export async function getBirthdaysToday(actor: Actor, scope: 'kshetra' | 'everyone' = 'kshetra'): Promise<PublicUser[]> {
-  const monthDay = new Date().toISOString().slice(5, 10)
+ * there's no kshetra bound to pull the whole collection into JS against.
+ * `today` is the date where the person looking is. */
+export async function getBirthdaysToday(actor: Actor, today: string, scope: 'kshetra' | 'everyone' = 'kshetra'): Promise<PublicUser[]> {
+  const monthDays = birthdaysOn(today)
   if (scope === 'everyone') {
-    const snap = await adminDb().collection(COL.users).where('birthMonthDay', '==', monthDay).get()
+    const snap = await adminDb().collection(COL.users).where('birthMonthDay', 'in', monthDays).get()
     return snap.docs
       .map((d) => d.data() as UserDoc)
       .map(toPublic)
@@ -272,18 +279,18 @@ export async function getBirthdaysToday(actor: Actor, scope: 'kshetra' | 'everyo
   const snap = await adminDb().collection(COL.users).where('kshetra', '==', actor.kshetra).get()
   return snap.docs
     .map((d) => d.data() as UserDoc)
-    .filter((u) => u.birthMonthDay === monthDay)
+    .filter((u) => u.birthMonthDay && monthDays.includes(u.birthMonthDay))
     .map(toPublic)
     .sort((a, b) => a.displayName.localeCompare(b.displayName))
 }
 
-/** Saves a birthday for an already-onboarded member who joined before this field existed —
- * same storage as onboarding's own birthDate, just a later entry point. */
-export async function setBirthDate(actor: Actor, birthDate: string): Promise<void> {
+/** Saves what an already-onboarded member wasn't asked when they joined — same storage as
+ * onboarding's own fields, just a later entry point. */
+export async function setMissingDetails(actor: Actor, { birthDate, gender }: { birthDate?: string; gender?: Gender }): Promise<void> {
   await adminDb()
     .collection(COL.users)
     .doc(actor.id)
-    .update({ birthDate, birthMonthDay: birthDate.slice(5) })
+    .update({ ...(birthDate && { birthDate, birthMonthDay: birthDate.slice(5) }), ...(gender && { gender }) })
 }
 
 /**

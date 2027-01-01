@@ -80,33 +80,33 @@ export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMo
   }, [hasMore, items.length])
 
   return (
-    <section aria-label="Posts" className="flex flex-col gap-3">
+    <section aria-label="Posts" className="flex flex-col gap-4">
       <header className="flex items-center justify-between gap-3">
-        <h1 className="text-display text-orange-900 dark:text-ink">Feed</h1>
+        <h1 className="text-display text-ink">Feed</h1>
         <div className="flex items-center gap-1">
           <Link
             href="/birthdays"
             aria-label="Birthdays today"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-orange-900 hover:bg-orange-50 dark:text-ink dark:hover:bg-muted"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-surface-elevated"
           >
             <CakeIcon className="h-5 w-5" />
           </Link>
           <Link
             href="/notifications"
             aria-label={unseenCount > 0 ? `Notifications, ${unseenCount} unread` : 'Notifications'}
-            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-orange-900 hover:bg-orange-50 dark:text-ink dark:hover:bg-muted"
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink hover:bg-surface-elevated"
           >
             <BellIcon className="h-5 w-5" />
             {unseenCount > 0 && (
               // Attention red, not the brand accent — same role as the header avatar's dot.
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full border-2 border-white bg-red-500 dark:border-background" aria-hidden />
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full border-2 border-background bg-error-solid" aria-hidden />
             )}
           </Link>
           <FilterMenu
             label={kshetra ?? 'Everyone'}
             sections={[
               {
-                title: 'Posts from',
+                title: 'ગુણ from',
                 value: kshetra ?? 'all',
                 options: [
                   { id: 'all', label: 'Everyone' },
@@ -118,7 +118,7 @@ export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMo
           />
           {hashtags.length > 0 && (
             <Dropdown.Root>
-              <Dropdown.DotsButton aria-label="Filter by hashtag" className="h-10 w-10 shrink-0 rounded-full text-orange-900 hover:bg-orange-50 dark:text-ink dark:hover:bg-muted" />
+              <Dropdown.DotsButton aria-label="Filter by hashtag" className="h-10 w-10 shrink-0 rounded-full text-ink hover:bg-surface-elevated" />
               <Dropdown.Popover placement="bottom end" className="w-48">
                 <Dropdown.Menu
                   aria-label="Filter by hashtag"
@@ -127,7 +127,7 @@ export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMo
                   selectedKeys={[hashtag ?? 'all']}
                   onSelectionChange={(keys) => goTo({ hashtag: String([...keys][0]) === 'all' ? null : String([...keys][0]) })}
                 >
-                  <Dropdown.Item id="all" label="All posts" />
+                  <Dropdown.Item id="all" label="All ગુણ" />
                   {hashtags.map((h) => (
                     <Dropdown.Item key={h} id={h} label={`#${h}`} />
                   ))}
@@ -141,14 +141,14 @@ export function Feed({ kshetra, myKshetra, viewerUsername, initial, initialHasMo
       {notice}
 
       {items.length === 0 ? (
-        <div className="rounded-3xl border border-orange-100 bg-white px-6 py-12 text-center shadow-card dark:border-hairline dark:bg-background">
-          <h2 className="text-heading font-display text-orange-900 dark:text-ink">
+        <div className="rounded-3xl border border-hairline bg-background px-6 py-12 text-center shadow-card">
+          <h2 className="text-heading font-display text-ink">
             No ગુણ{hashtag ? ` tagged #${hashtag}` : kshetra ? ` in ${kshetra}` : ''} yet
           </h2>
           <p className="mx-auto mt-2 max-w-[40ch] text-body text-muted-foreground">
             Seen a friend doing seva quietly, or staying patient when it was hard? Write it down so others can see it too.
           </p>
-          <Link href="/gun/new" className="mt-6 inline-flex h-11 items-center rounded-full bg-orange-500 px-6 text-body font-medium text-white dark:bg-genda">
+          <Link href="/gun/new" className="mt-6 inline-flex h-11 items-center rounded-full bg-brand-700 px-6 text-body font-medium text-white">
             Write the first ગુણ
           </Link>
         </div>

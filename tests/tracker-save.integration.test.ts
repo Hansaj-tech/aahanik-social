@@ -3,10 +3,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { adminDb, COL, SUBCOL, type ActivityDoc, type UserDoc } from '@/db'
 import { forgetSettings } from '@/lib/dal/config'
 import { applyTicks, getTracker, setActivity } from '@/lib/dal/tracker'
+import { getGunCounts, getMedalStats, markMedalsSeen } from '@/lib/dal/medals'
+import { earnedMedals } from '@/lib/medals'
 import { NO_AAHANIK } from '@/lib/ticks'
 import { activeDateFor, addDays, type Actor } from '@/lib/policy'
 import { monthKey, weekKey } from '@/lib/rajipo-period'
-import { DEFAULT_PERFECT_DAY_BONUS as BONUS } from '@/lib/constants'
+import { BACKFILL_DAYS, DEFAULT_PERFECT_DAY_BONUS as BONUS } from '@/lib/constants'
+import { getYearInAahanik } from '@/lib/dal/year-in-aahanik'
 
 const TZ = 'Asia/Kolkata'
 const today = activeDateFor(TZ)
@@ -24,15 +27,14 @@ async function person(name: string, extra: Partial<UserDoc> = {}): Promise<Actor
     birthDate: null, birthMonthDay: null,
     role: 'member', adminKshetras: [], streak: 0, rajipo: 0, monthlyRajipo: 0, monthlyRajipoMonth: monthKey(today), weeklyRajipo: 0, weeklyRajipoWeek: weekKey(today),
     daysLoggedCount: 0, monthlyDaysLoggedCount: 0, perfectDaysCount: 0, monthlyPerfectDaysCount: 0, longestStreak: 0, lastSubmittedDate: null, timezone: TZ,
-    sawLogsNotice: true, lastCelebratedBadgeIndex: -1, fcmTokens: [], createdAt: '', ...extra,
+    sawLogsNotice: true, fcmTokens: [], createdAt: '', ...extra,
   } satisfies UserDoc)
   return { id, role: 'member', kshetra: 'K1', adminKshetras: [] }
 }
 const on = (ids: string[], done = true, date = today) => ids.map((id) => ({ id, done, date }))
 const read = async (a: Actor) => (await user(a.id).get()).data() as UserDoc
 const view = async (a: Actor) => {
-  const { hour: _, ...t } = await getTracker(a, TZ)
-  return t
+  return getTracker(a, TZ)
 }
 
 beforeAll(async () => {
@@ -64,8 +66,8 @@ describe('saving ticks', () => {
   it('takes the bonus back when a 100% day is broken', async () => {
     const a = await person('broken')
     await applyTicks(a, on(MAIN), TZ)
-    expect(await applyTicks(a, on([MAIN[0]], false), TZ)).toMatchObject({ rajipo: 20, streak: 0, days: { [today]: { points: 20 } } }) // no longer a full day
-    expect(await read(a)).toMatchObject({ rajipo: 20, perfectDaysCount: 0, streak: 0, longestStreak: 1, lastSubmittedDate: null })
+    expect(await applyTicks(a, on([MAIN[0]], false), TZ)).toMatchObject({ rajipo: 20, streak: 1, days: { [today]: { points: 20 } } })
+    expect(await read(a)).toMatchObject({ rajipo: 20, perfectDaysCount: 0, streak: 1, longestStreak: 1, lastSubmittedDate: today })
   })
 
   it('keeps the 100% bonus in the day’s points when something else is ticked afterwards', async () => {
@@ -106,14 +108,13 @@ describe('saving ticks', () => {
     expect(res.rajipo).toBe(10)
   })
 
-  it('counts a late save for the day it was made, and refuses anything further back than the backfill window', async () => {
+  it('counts a late save for the day it was made, and refuses anything too old or not here yet', async () => {
     const a = await person('late')
-    const res = await applyTicks(a, [...on([MAIN[0]], true, yesterday), ...on([MAIN[1]], true, addDays(today, -2)), ...on([MAIN[2]], true, addDays(today, 1))], TZ)
-    expect(res.rejected.map((r) => r.id)).toEqual([MAIN[2]])
+    const res = await applyTicks(a, [...on([MAIN[0]], true, yesterday), ...on([MAIN[1]], true, addDays(today, -BACKFILL_DAYS)), ...on([MAIN[1]], true, addDays(today, -BACKFILL_DAYS - 1)), ...on([MAIN[2]], true, addDays(today, 1))], TZ)
+    expect(res.rejected.map((r) => r.id)).toEqual([MAIN[1], MAIN[2]])
     const t = await getTracker(a, TZ)
     expect(t).toMatchObject({ done: [], rajipo: 20 })
-    expect(t.pastDays[0]).toMatchObject({ done: [MAIN[0]], points: 10 })
-    expect(t.pastDays[1]).toMatchObject({ done: [MAIN[1]], points: 10 })
+    expect(t.pastDays.map((d) => d.done)).toEqual([[MAIN[0]], [], [MAIN[1]]])
   })
 
   it('allows a one-time task once, and gives the points back if it is unticked', async () => {
@@ -125,31 +126,63 @@ describe('saving ticks', () => {
   })
 })
 
-describe('the streak is days with every main task done', () => {
-  it('a bonus task alone never starts it; every main task does', async () => {
+describe('medals', () => {
+  it('are earned by the save itself, and lost if it is undone', async () => {
+    const a = await person('medal')
+    expect((await applyTicks(a, on(MAIN, true, yesterday), TZ)).tally).toMatchObject({ best: { full: 1 }, counts: { full: 1 } })
+    const both = await applyTicks(a, on(MAIN), TZ)
+    expect(both).toMatchObject({ longestStreak: 2, tally: { best: { full: 2 }, counts: { full: 2 } } })
+    expect(earnedMedals(await getMedalStats(await read(a)))).toEqual(['first-light', 'super-day'])
+    expect((await applyTicks(a, on([MAIN[0]], false), TZ)).tally).toMatchObject({ best: { full: 1 }, counts: { full: 1 } })
+  })
+
+  it('count the whole history of someone whose saved summary is from before medals', async () => {
+    const a = await person('before', { rajipo: 1200 })
+    await Promise.all(
+      Array.from({ length: 40 }, (_, i) => addDays(today, -i - 1)).map((date) =>
+        user(a.id).collection(SUBCOL.activityLogs).doc(date).set({ date, kshetra: 'K1', activities: Object.fromEntries(['morning-aarti', 'evening-aarti', 'chesta'].map((id) => [id, { points: 10, createdAt: '' }])), totalPoints: 30 }),
+      ),
+    )
+    await user(a.id).collection(SUBCOL.summary).doc('tracker').set({ v: 2, rajipo: 1200, base: { date: addDays(today, -9), runs: {}, recordedRun: 0, lastRecorded: null }, days: {}, oneTime: [] })
+    expect(earnedMedals(await getMedalStats(await read(a)))).toEqual(['first-light', 'streak-7', 'aarti-7', 'rajipo-1k', 'streak-30', 'chesta-30'])
+  })
+
+  it('count ગુણ written but not sent back, and remember what was shown', async () => {
+    const a = await person('writer')
+    const guns = adminDb().collection(COL.guns)
+    const ids = ['pending', 'approved', 'hidden', 'rejected'].map((status) => ({ status, ref: guns.doc(`${run}-${status}`) }))
+    await Promise.all(ids.map(({ status, ref }) => ref.set({ authorId: a.id, status })))
+    expect(await getGunCounts(a.id)).toEqual({ gunsWritten: 3, gunsApproved: 2 })
+    await Promise.all(ids.map(({ ref }) => ref.delete()))
+    await markMedalsSeen(a, ['first-light'])
+    await markMedalsSeen(a, ['first-light', 'gun-1'])
+    expect((await read(a)).seenMedals).toEqual(['first-light', 'gun-1'])
+  })
+})
+
+describe('the streak is days with anything recorded', () => {
+  it('starts with one bonus task, and ends when it is unticked', async () => {
     const a = await person('one')
-    expect((await applyTicks(a, on([EXTRA]), TZ)).streak).toBe(0) // a bonus task alone isn't a full day
-    expect(await read(a)).toMatchObject({ streak: 0, longestStreak: 0, lastSubmittedDate: null, perfectDaysCount: 0 })
-    expect((await applyTicks(a, on(MAIN), TZ)).streak).toBe(1)
-    expect(await read(a)).toMatchObject({ streak: 1, longestStreak: 1, lastSubmittedDate: today, perfectDaysCount: 1 })
-    expect((await applyTicks(a, on([MAIN[0]], false), TZ)).streak).toBe(0)
+    expect((await applyTicks(a, on([EXTRA]), TZ)).streak).toBe(1)
+    expect(await read(a)).toMatchObject({ streak: 1, longestStreak: 1, lastSubmittedDate: today, perfectDaysCount: 0 })
+    expect((await applyTicks(a, on([EXTRA], false), TZ)).streak).toBe(0)
     expect(await read(a)).toMatchObject({ streak: 0, lastSubmittedDate: null })
   })
 
-  it('“No Aahanik” is recorded and earns nothing, but does not extend the streak', async () => {
+  it('“No Aahanik” keeps it, earns nothing, and is not a day of Aahanik on the leaderboard', async () => {
     const a = await person('none')
-    await applyTicks(a, on([MAIN[0]], true, yesterday), TZ) // one of three mains: not a full day
+    await applyTicks(a, on([MAIN[0]], true, yesterday), TZ)
     const res = await applyTicks(a, on([NO_AAHANIK]), TZ)
-    expect(res).toMatchObject({ streak: 0, rajipo: 10, rejected: [], days: { [today]: { none: true, done: [], points: 0 } } })
-    expect(await read(a)).toMatchObject({ streak: 0, lastSubmittedDate: null, rajipo: 10, daysLoggedCount: 1, monthlyDaysLoggedCount: 1, perfectDaysCount: 0 })
-    expect(await view(a)).toMatchObject({ none: true, streak: 0, week: expect.arrayContaining([{ date: today, mark: 'none' }]) })
-    expect((await applyTicks(a, on([NO_AAHANIK], false), TZ)).streak).toBe(0)
+    expect(res).toMatchObject({ streak: 2, rajipo: 10, rejected: [], days: { [today]: { none: true, done: [], points: 0 } } })
+    expect(await read(a)).toMatchObject({ streak: 2, lastSubmittedDate: today, rajipo: 10, daysLoggedCount: 1, monthlyDaysLoggedCount: 1, perfectDaysCount: 0 })
+    expect(await view(a)).toMatchObject({ none: true, streak: 2, week: expect.arrayContaining([{ date: today, mark: 'none' }]) })
+    expect((await applyTicks(a, on([NO_AAHANIK], false), TZ)).streak).toBe(1)
   })
 
   it('ticking something replaces “No Aahanik”, and counts the day once', async () => {
     const a = await person('changed')
     await applyTicks(a, on([NO_AAHANIK]), TZ)
-    expect(await applyTicks(a, on([MAIN[0]]), TZ)).toMatchObject({ streak: 0, days: { [today]: { none: false, done: [MAIN[0]] } } }) // one of three mains still isn't a full day
+    expect(await applyTicks(a, on([MAIN[0]]), TZ)).toMatchObject({ streak: 1, days: { [today]: { none: false, done: [MAIN[0]] } } })
     expect((await read(a)).daysLoggedCount).toBe(1)
     // Refused while something is ticked.
     expect((await applyTicks(a, on([NO_AAHANIK]), TZ)).days[today].none).toBe(false)
@@ -159,10 +192,10 @@ describe('the streak is days with every main task done', () => {
     expect((await read(a)).daysLoggedCount).toBe(1)
   })
 
-  it('can be reported for any backfillable day, but no further back', async () => {
+  it('can be reported for a day that can still be filled in, but no further back', async () => {
     const a = await person('nonelate')
-    expect((await applyTicks(a, on([NO_AAHANIK], true, yesterday), TZ)).streak).toBe(0) // never extends the streak
-    expect((await applyTicks(a, on([NO_AAHANIK], true, addDays(today, -4)), TZ)).rejected).toHaveLength(1)
+    expect((await applyTicks(a, on([NO_AAHANIK], true, yesterday), TZ)).streak).toBe(1)
+    expect((await applyTicks(a, on([NO_AAHANIK], true, addDays(today, -BACKFILL_DAYS - 1)), TZ)).rejected).toHaveLength(1)
   })
 
   it('saves a swap between two tasks worth the same', async () => {
@@ -189,19 +222,16 @@ describe('the summary', () => {
     await w.close()
     return a
   }
-  // m2 missing on the 5th breaks the day-streak there too (not just m2's own task-streak), so the
-  // unbroken run of full days is only the 4 most recent (d1-d4) — the longer 19-day run further
-  // back (d6-d24, broken by d25's gap) is still the longest for longestStreak.
-  const EXPECT = { streak: 4, streaks: { [MAIN[0]]: 24, [MAIN[1]]: 4, [MAIN[2]]: 24, [EXTRA]: 0 } }
+  const EXPECT = { streak: 24 }
 
   it('is made from someone’s existing history on their first visit', async () => {
     const a = await longTime('visit')
     const first = await view(a)
     expect(first).toMatchObject(EXPECT)
-    expect(first.pastDays[0]).toMatchObject({ points: 30 })
+    expect(first.pastDays[0].points).toBe(30)
     expect(first.week.map((d) => d.mark)).toEqual(['full', 'some', 'full', 'full', 'full', 'full', 'empty'])
     // Everyone else sees the same streak, from the person's own document.
-    expect(await read(a)).toMatchObject({ streak: 4, longestStreak: 19, lastSubmittedDate: yesterday })
+    expect(await read(a)).toMatchObject({ streak: 24, longestStreak: 24, lastSubmittedDate: yesterday })
     expect((await user(a.id).collection(SUBCOL.summary).doc('tracker').get()).exists).toBe(true)
     expect(await view(a)).toEqual(first)
   })
@@ -209,8 +239,7 @@ describe('the summary', () => {
   it('is made by their first tick just as well', async () => {
     const a = await longTime('tick')
     const res = await applyTicks(a, on(MAIN), TZ)
-    // Today joins yesterday's 4-day full run (d1-d4); the task streaks are unaffected.
-    expect(res).toMatchObject({ streak: 5, streaks: { [MAIN[0]]: 25, [MAIN[1]]: 5 } })
+    expect(res).toMatchObject({ streak: 25 })
   })
 
   it('matches a fresh reading of the full history after many changes', async () => {
@@ -227,6 +256,34 @@ describe('the summary', () => {
     await getTracker(a, TZ)
     await user(a.id).collection(SUBCOL.activityLogs).doc(today).set({ date: today, kshetra: 'K1', activities: { [MAIN[0]]: { points: 10, createdAt: '' } }, totalPoints: 10 })
     await user(a.id).update({ rajipo: 1200 })
-    expect(await getTracker(a, TZ)).toMatchObject({ done: [MAIN[0]], todayPoints: 10, streaks: { [MAIN[0]]: 25 } })
+    expect(await getTracker(a, TZ)).toMatchObject({ done: [MAIN[0]], todayPoints: 10, streak: 25 })
+  })
+})
+
+describe('the year story', () => {
+  it('counts from the last birthday up to this one, not the calendar year', async () => {
+    const a = await person('birthday', { birthDate: '1999-06-15', birthMonthDay: '06-15', rajipo: 500, kshetra: run })
+    await person('ahead', { rajipo: 900, kshetra: run })
+    const log = (date: string, ids: string[], none = false) =>
+      user(a.id).collection(SUBCOL.activityLogs).doc(date).set({ date, kshetra: run, activities: Object.fromEntries(ids.map((id) => [id, { points: 10, createdAt: '' }])), totalPoints: ids.length * 10, none })
+    await Promise.all([
+      log('2025-06-14', MAIN), // the year before
+      log('2025-06-15', MAIN),
+      log('2025-06-16', [], true), // "No Aahanik" keeps the streak here too
+      log('2025-06-17', [EXTRA]),
+      log('2026-06-14', [EXTRA]),
+      log('2026-06-15', MAIN), // the birthday itself starts the next year
+      user(a.id).collection(SUBCOL.perfectDays).doc('2025-06-15').set({ date: '2025-06-15', createdAt: '', bonusPoints: 20 }),
+      user(a.id).collection(SUBCOL.perfectDays).doc('2026-06-15').set({ date: '2026-06-15', createdAt: '', bonusPoints: 20 }),
+    ])
+    const guns = adminDb().collection(COL.guns)
+    const posts = [['in', a.id, 'x', '2025-06-15T00:30:00.000Z'], ['before', a.id, 'x', '2025-06-14T20:00:00.000Z'], ['about', 'x', a.id, '2026-01-01T00:00:00.000Z']]
+    await Promise.all(posts.map(([id, authorId, subjectId, createdAt]) => guns.doc(`${run}-${id}`).set({ authorId, subjectId, status: 'approved', createdAt, praiseCount: 4 })))
+    const me = { ...(await read(a)), birthMonthDay: '06-15' }
+    expect(await getYearInAahanik(me, 2026)).toMatchObject({
+      from: '2025-06-15', to: '2026-06-15', tasksCompleted: 5, perfectDays: 1, bestStreak: 3, gunsWritten: 1, gunsReceived: 1, praiseReceived: 4,
+      rajipoEarned: 50 + 20 + 10, kshetraRank: 2, kshetraSize: 2,
+    })
+    await Promise.all(posts.map(([id]) => guns.doc(`${run}-${id}`).delete()))
   })
 })

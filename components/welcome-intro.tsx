@@ -17,13 +17,13 @@ function buildSteps(hasHashtags: boolean): Step[] {
       kind: 'info',
       icon: AahanikTab,
       title: 'Your daily Aahanik',
-      body: 'Tick off your daily sadhana — Pooja, Mala, Vanchan and more — each day from the Home tab.',
+      body: 'Tick off your daily sadhana — Pooja, Mansi, Vanchan and more — each day on the home screen.',
     },
     {
       kind: 'info',
       icon: StreakIcon,
       title: 'Rajipo & your streak',
-      body: 'Every task earns Rajipo. Your streak counts the days in a row you record something, even “No Aahanik”. Do every main task and you earn the gold Super day badge.',
+      body: 'Every task earns Rajipo. Your streak counts the days in a row you record something, even “No Aahanik”. Do every main task and you earn the Super day badge.',
     },
     {
       kind: 'info',
@@ -37,16 +37,16 @@ function buildSteps(hasHashtags: boolean): Step[] {
       kind: 'info',
       icon: LeaderboardTab,
       title: 'Your Kshetra',
-      body: 'You belong to a Kshetra community. See how everyone is doing together on the Leaderboard tab.',
+      body: 'You belong to a Kshetra community. See how everyone is doing together on the leaderboard.',
     },
     { kind: 'theme' },
   ]
 }
 
 const THEME_OPTIONS: { id: ThemePref; label: string; swatch: string }[] = [
-  { id: 'light', label: 'Light', swatch: '#F8F5F0' },
-  { id: 'dark', label: 'Dark', swatch: '#0A0B0E' },
-  { id: 'system', label: 'Match device', swatch: 'linear-gradient(135deg, #F8F5F0 50%, #0A0B0E 50%)' },
+  { id: 'light', label: 'Light', swatch: '#F2F2F7' },
+  { id: 'dark', label: 'Dark', swatch: '#000000' },
+  { id: 'system', label: 'Match device', swatch: 'linear-gradient(135deg, #F2F2F7 50%, #000000 50%)' },
 ]
 
 /** The intro's last step: pick Light Luxe or Dark Obsidian Luxe before the first Home view. */
@@ -54,7 +54,7 @@ function ThemeStep() {
   const [pref, choose] = useThemePref()
   return (
     <div className="flex flex-col items-center text-center">
-      <span className="flex h-20 w-20 items-center justify-center rounded-full bg-brand-50 text-brand-600">☾</span>
+      <span className="flex h-20 w-20 items-center justify-center rounded-full bg-brand-50 text-tint">☾</span>
       <h1 className="mt-6 text-display font-display">Make it yours</h1>
       <p className="mt-3 max-w-[40ch] text-body text-muted-foreground">Choose how Aahanik looks. You can change this anytime in Settings.</p>
       <div className="mt-6 flex gap-3">
@@ -65,7 +65,7 @@ function ThemeStep() {
             onClick={() => choose(o.id)}
             className={cn(
               'flex w-24 flex-col items-center gap-2 rounded-2xl border-2 p-3 transition-colors duration-150',
-              pref === o.id ? 'border-brand-700' : 'border-hairline',
+              pref === o.id ? 'border-tint' : 'border-hairline',
             )}
           >
             <span aria-hidden className="h-10 w-10 rounded-full border border-hairline" style={{ background: o.swatch }} />
@@ -92,7 +92,7 @@ export function WelcomeIntro({ hasHashtags = false }: { hasHashtags?: boolean })
         <ThemeStep />
       ) : (
         <div className="flex flex-col items-center text-center">
-          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+          <span className="flex h-20 w-20 items-center justify-center rounded-full bg-brand-50 text-tint">
             <step.icon aria-hidden weight="fill" className="h-10 w-10" />
           </span>
           <h1 className="mt-6 text-display font-display">{step.title}</h1>
@@ -103,7 +103,7 @@ export function WelcomeIntro({ hasHashtags = false }: { hasHashtags?: boolean })
       <div className="flex flex-col items-center gap-6">
         <div className="flex items-center gap-2" aria-hidden>
           {STEPS.map((_, idx) => (
-            <span key={idx} className={cn('h-1.5 rounded-full transition-[width,background-color] duration-200', idx === i ? 'w-6 bg-brand-600' : 'w-1.5 bg-hairline')} />
+            <span key={idx} className={cn('h-1.5 rounded-full transition-[width,background-color] duration-200', idx === i ? 'w-6 bg-tint' : 'w-1.5 bg-hairline')} />
           ))}
         </div>
         <Button

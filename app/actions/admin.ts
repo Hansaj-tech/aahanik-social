@@ -194,10 +194,6 @@ const configSchema = z.object({
   vatoPrakaran: optionalPositiveInt,
   vatoBeg: optionalPositiveInt,
   vatoIncrement: optionalPositiveInt,
-  achievementStages: z
-    .string()
-    .transform((s) => s.split(/[,\s]+/).filter(Boolean).map(Number))
-    .pipe(z.array(z.number().int().positive().max(10_000_000)).min(1).max(12)),
   perfectDayBonus: z.coerce.number().int().min(0).max(1000),
 })
 
@@ -218,7 +214,6 @@ export async function saveConfigAction(input: z.input<typeof configSchema>): Pro
         vatoBeg: c.vatoBeg,
         vatoIncrement: c.vatoIncrement,
       },
-      achievementStages: [...new Set(c.achievementStages)].sort((a, b) => a - b),
       perfectDayBonus: c.perfectDayBonus,
     })
     revalidatePath('/', 'layout')

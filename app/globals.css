@@ -24,108 +24,147 @@
 }
 
 :root {
-  /* Light Luxe (Warm Silk & Saffron) — the owner's Stitch palette. The saffron ramp is
-     --color-brand-* in theme.css; marigold (--genda) stays the streak/bonus accent. */
-  --genda: #f5a623;
-  --genda-soft: #fdebc8;
-  --genda-deep: #8a4b08;
+  /* Apple's system colours (HIG > Color), each with its own light and dark value. One job each:
+     neutrals for surfaces and text, orange for the main action, green for done, yellow for
+     streaks and rewards, red for problems and unread.
+     Orange is --color-brand-* in theme.css for fills; --tint is the orange for text and icons,
+     a touch darker in light mode so small words stay readable on grey. */
+  --tint: #b34a00;
+  --success: #007a2c;
+  --success-fill: #34c759;
+  --success-soft: rgba(52, 199, 89, 0.16);
+  --destructive: #e9152d;
+  --destructive-soft: rgba(255, 56, 60, 0.12);
+  --genda: #ffcc00;
+  --genda-soft: rgba(255, 204, 0, 0.2);
+  --genda-deep: #7a5000;
   /* One hue per section: -soft behind, the plain one for icons, ticks and text. */
-  --tone-aarti: #9a3412;
-  --tone-aarti-soft: #fff1e0;
-  --tone-mansi: #5b21b6;
-  --tone-mansi-soft: #ede9fe;
-  --tone-vanchan: #075985;
-  --tone-vanchan-soft: #e0f2fe;
-  --tone-pooja: #831843;
-  --tone-pooja-soft: #fce7f3;
-  --tone-other: #0f766e;
-  --tone-other-soft: #e0f7f2;
-  /* Gradients, for four places only: the ring, the leaderboard stage, the celebration, the profile band. */
-  --gradient-stage: linear-gradient(170deg, #9a3b00 0%, #c85000 100%);
-  --gradient-joy: linear-gradient(150deg, #7a2e00 0%, #c85000 45%, #f5a623 100%);
-  --gradient-band: #c85000;
-  --ink: #1c120b;
-  --ink-soft: #4a3526;
-  --surface: #f8f5f0;
-  --surface-soft: #fcf9f5;
-  --surface-elevated: #f2ebe1;
-  --hairline: #ede6dc;
-  --divider: #f3ede4;
-
-  /* Card surface, matching the Stitch export's "luxe-card" token exactly: pure white
-     against the warm silk page (--surface), not an off-white — confirmed from the
-     exported Stitch code rather than approximated. */
+  --tone-aarti: #956d51;
+  --tone-aarti-soft: rgba(172, 127, 94, 0.18);
+  --tone-mansi: #564ade;
+  --tone-mansi-soft: rgba(97, 85, 245, 0.14);
+  --tone-vanchan: #0a5bd6;
+  --tone-vanchan-soft: rgba(0, 136, 255, 0.12);
+  --praise: #f23d7c; /* the praise heart: one pink, the same in light and dark */
+  --tone-pooja: #e7124d;
+  --tone-pooja-soft: rgba(255, 45, 85, 0.12);
+  --tone-other: #008198;
+  --tone-other-soft: rgba(0, 195, 208, 0.16);
+  /* Orange areas: the leaderboard stage, the celebration and the profile band. */
+  --gradient-joy: linear-gradient(180deg, #ffc978, #ffe0ae 45%, #ffe9d6 75%, #ffdfd2);
+  --joy-ring: rgba(255, 255, 255, 0.28);
+  --gradient-band: #c55300;
+  /* label, secondaryLabel (solid, so it stays readable on grey), systemGray, separator */
+  --ink: #000000;
+  --ink-soft: #3c3c43;
+  --muted-foreground: #6c6c70;
+  --outline: #8e8e93;
+  --hairline: #e5e5ea;
+  --divider: #e5e5ea;
+  /* The grouped backgrounds: page, card, and a fill inside a card. */
+  --surface: #f2f2f7;
   --background: #ffffff;
+  --surface-elevated: #f2f2f7;
+  --surface-soft: #f2f2f7;
   --foreground: var(--ink);
-  --muted: var(--surface);
-  --muted-foreground: #786557;
-  --destructive: #ba1a1a;
+  --muted: var(--surface-elevated);
   --border: var(--hairline);
 }
 
-/* Dark Obsidian Luxe — same saffron accent, obsidian neutrals. Overriding these custom
-   properties (not swapping classes everywhere) lets every existing brand, ink and surface
-   utility pick the dark palette up for free, since Tailwind's generated utilities all
-   reference var(--color-...), confirmed by reading the compiled CSS. */
+/* Dark: true black page, raised grey cards. Overriding these custom properties (not swapping
+   classes everywhere) lets every existing utility pick the dark palette up for free. */
 .dark {
   color-scheme: dark;
-  /* Brand-700/600 (the saffron itself) stay identical to light — only the tint and the
-     text-on-tint role invert, same as the owner's dark palette. */
-  --color-brand-50: rgba(255, 161, 73, 0.14);
-  --color-brand-800: #ffa149;
-  --genda: #f5a623;
-  --genda-soft: rgba(245, 166, 35, 0.16);
-  --genda-deep: #ffc875;
-  --tone-aarti-soft: rgba(154, 52, 18, 0.22);
-  --tone-mansi-soft: rgba(124, 58, 237, 0.22);
-  --tone-vanchan-soft: rgba(2, 132, 199, 0.22);
-  --tone-pooja-soft: rgba(219, 39, 119, 0.22);
-  --tone-other-soft: rgba(13, 148, 136, 0.22);
-  --gradient-stage: linear-gradient(170deg, #4a1c00 0%, #c85000 100%);
-  --gradient-joy: linear-gradient(150deg, #4a1c00 0%, #c85000 45%, #f5a623 100%);
-  --gradient-band: #c85000;
-  --ink: #f4f1ea;
-  --ink-soft: #c9c3b8;
-  /* Page vs. card used to sit only one step apart (#0a0b0e vs #13151b) — too close to read
-     as "a card on a page" at all, so every card looked like it was floating on nothing.
-     Widened the gap and added a lightened --surface-elevated for popovers/modals, so there
-     are three visibly distinct steps instead of two nearly-identical ones. */
-  --surface: #0b0d11;
-  --surface-soft: #15171c;
-  --surface-elevated: #262a33;
-  --hairline: rgba(255, 255, 255, 0.12);
-  --divider: rgba(255, 255, 255, 0.08);
+  --tint: #ff9230;
+  --color-brand-50: rgba(255, 146, 48, 0.16);
+  --color-brand-100: rgba(255, 146, 48, 0.24);
+  --color-brand-200: rgba(255, 146, 48, 0.4);
+  --success: #30d158;
+  --success-fill: #30d158;
+  --success-soft: rgba(48, 209, 88, 0.18);
+  --destructive: #ff6165;
+  --destructive-soft: rgba(255, 66, 69, 0.18);
+  --genda: #ffd600;
+  --genda-soft: rgba(255, 214, 0, 0.16);
+  --genda-deep: #fedf43;
+  --gradient-joy: linear-gradient(180deg, #6b4014, #4a2f1c 45%, #3b2527 75%, #38222b);
+  --joy-ring: rgba(255, 214, 150, 0.09);
+  --tone-aarti: #dba679;
+  --tone-aarti-soft: rgba(183, 138, 102, 0.24);
+  --tone-mansi: #a7aaff;
+  --tone-mansi-soft: rgba(109, 124, 255, 0.24);
+  --tone-vanchan: #5cb8ff;
+  --tone-vanchan-soft: rgba(0, 145, 255, 0.22);
+  --tone-pooja: #ff8ac4;
+  --tone-pooja-soft: rgba(255, 55, 95, 0.22);
+  --tone-other: #3bddec;
+  --tone-other-soft: rgba(0, 210, 224, 0.2);
+  --ink: #ffffff;
+  --ink-soft: #ebebf5;
+  --muted-foreground: #aeaeb2;
+  --hairline: #38383a;
+  --divider: #38383a;
+  --surface: #000000;
+  --background: #1c1c1e;
+  --surface-elevated: #2c2c2e;
+  --surface-soft: #1c1c1e;
+  /* A dark shadow on black shows nothing, so cards separate by colour alone. */
+  --shadow-card: none;
+}
 
-  --background: #1c1f26;
-  --muted-foreground: #a8a6ab;
-  --destructive: #ff6b6b;
-  /* box-shadow alone is invisible on a near-black page — a dark shadow on a dark background
-     shows nothing. A faint inset top highlight plus a real (not near-zero) drop shadow is
-     what actually reads as "this card sits above the page" in a dark theme. */
-  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 6px 20px rgba(0, 0, 0, 0.45);
+/* Dark mode has two background levels: a sheet or menu in front is one step lighter than the page
+   behind it. In light mode the shadow does this job. */
+.dark .raised {
+  --background: #2c2c2e;
+  --surface: #1c1c1e;
+  --surface-elevated: #3a3a3c;
+  --surface-soft: #2c2c2e;
+  --hairline: #48484a;
+  --divider: #48484a;
+  --muted-foreground: #c7c7cc;
+  --background-color-primary: var(--background);
+  --background-color-primary_hover: var(--surface-elevated);
+  --background-color-secondary: var(--surface);
+  --background-color-tertiary: var(--surface-elevated);
+  --text-color-tertiary: var(--muted-foreground);
+  --text-color-placeholder: var(--muted-foreground);
+  --ring-color-primary: var(--hairline);
+  --ring-color-secondary: var(--divider);
+}
+
+/* The phone's Increase Contrast setting. */
+@media (prefers-contrast: more) {
+  :root { --muted-foreground: var(--ink-soft); --hairline: var(--outline); --divider: var(--outline); }
 }
 
 @theme inline {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, var(--font-gujarati), sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, var(--font-gujarati), sans-serif;
   --color-surface-soft: var(--surface-soft);
   --color-surface-elevated: var(--surface-elevated);
   --color-divider: var(--divider);
 
-  /* The 4-size scale is display/heading/body/caption. hero is a graphic numeral (podium) only.
-     display was 34px — considerably bigger than every real reference (the Stitch export's own
-     page-title H1 is 26px; the original sibling app's equivalent is smaller still, ~20px) —
-     sized down to match what actually ships, not an invented, oversized scale. */
-  --text-hero: 64px;
-  --text-hero--line-height: 1;
-  --text-display: 26px;
-  --text-display--letter-spacing: -0.01em;
-  --text-display--line-height: 1.2;
-  --text-heading: 20px;
-  --text-heading--line-height: 1.3;
-  --text-body: 16px;
-  --text-body--line-height: 1.5;
-  --text-caption: 13px;
-  --text-caption--line-height: 1.4;
+  /* Apple's iOS text styles (HIG > Typography), size/leading at the default setting:
+     display = Title 1 28/34 bold, title = Title 2 22/28 bold, heading = Title 3 20/25 semibold,
+     body = Body 17/22, caption = Footnote 13/18, caption-2 = Caption 2 11/13 (the smallest allowed).
+     Sizes are in --pt (below), so text follows the phone's text size setting.
+     hero is a graphic numeral (podium) only. */
+  --text-display: calc(28 * var(--pt));
+  --text-display--line-height: calc(34 / 28);
+  --text-display--font-weight: 700;
+  --text-title: calc(22 * var(--pt));
+  --text-title--line-height: calc(28 / 22);
+  --text-title--font-weight: 700;
+  --text-heading: calc(20 * var(--pt));
+  --text-heading--line-height: calc(25 / 20);
+  --text-heading--font-weight: 600;
+  --text-body: calc(17 * var(--pt));
+  --text-body--line-height: calc(22 / 17);
+  --text-subhead: calc(15 * var(--pt));
+  --text-subhead--line-height: calc(22 / 15);
+  --text-caption: calc(13 * var(--pt));
+  --text-caption--line-height: calc(18 / 13);
+  --text-caption-2: calc(11 * var(--pt));
+  --text-caption-2--line-height: calc(13 / 11);
   /* The one resting shadow for white cards on the grey page. */
   --shadow-card: 0 1px 2px rgba(28, 28, 30, 0.05);
   --color-genda: var(--genda);
@@ -140,6 +179,11 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-destructive: var(--destructive);
+  --color-tint: var(--tint);
+  --color-success: var(--success);
+  --color-success-fill: var(--success-fill);
+  --color-success-soft: var(--success-soft);
+  --color-outline: var(--outline);
   --color-border: var(--border);
 }
 
@@ -150,20 +194,33 @@
   body {
     @apply bg-background text-foreground;
     font-size: var(--text-body);
-    line-height: 1.5;
+    line-height: calc(22 / 17);
     -webkit-font-smoothing: antialiased;
   }
-  /* Two fonts, fixed weights. Wix Madefor Display 700 for headings, bold text and
-     .font-display; Instrument Sans 400/500 for everything else. */
-  h1, h2, h3, strong, b, .font-display {
+  /* Headings are Haffer, everything else is Inter. Emphasis is semibold; only text-display and
+     text-title are bold. */
+  h1, h2, h3, .font-display {
     font-family: var(--font-display);
-    font-weight: 700;
     letter-spacing: -0.01em;
+  }
+  h1, h2, h3, strong, b, .font-display {
+    font-weight: 600;
   }
   :focus-visible {
     outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
+}
+
+/* One Apple point, scaled by the reader's text size setting: the browser's font size, or on an
+   iPhone the system Text Size, whose default is 17. Held between 0.95 (below 16px, iPhones zoom in
+   on a focused field) and 1.35 (Apple's largest standard size), which the layouts are checked at. */
+:root {
+  --pt: clamp(0.95px, calc(1rem / 16), 1.35px);
+}
+@supports (-webkit-touch-callout: none) {
+  html { font: -apple-system-body; }
+  :root { --pt: clamp(0.95px, calc(1rem / 17), 1.35px); }
 }
 
 /* Mobile baseline: no tap flash, no font inflation, taps fire immediately. */
@@ -181,6 +238,8 @@ button, [role='button'], [role='tab'] {
 
 :root {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* A soft spring: one small overshoot, then it settles. */
+  --spring: linear(0, 0.047, 0.161, 0.31, 0.47, 0.623, 0.757, 0.868, 0.954, 1.015, 1.054, 1.076, 1.083, 1.081, 1.073, 1.061, 1.047, 1.034, 1.023, 1.013, 1.005, 1, 0.996, 0.994, 1);
 }
 
 /* Chunky pressable surface: the lip is a shadow, the press is a transform. */
@@ -211,46 +270,71 @@ button, [role='button'], [role='tab'] {
   from { opacity: 0; transform: scale(0.95); }
 }
 
-/* Leaderboard podium: blocks rise from their base, once, on load. */
-.podium-rise {
-  transform-origin: bottom;
-  animation: podium-rise 400ms var(--ease-out) backwards;
-}
+/* Leaderboard: the blocks rise (3, 2, 1), then the people land, then the crown; one glint crosses the
+   blocks. After that only the two stars and a little gold dust keep moving. --d is each part's delay. */
+.podium { mask-image: linear-gradient(#000 60%, transparent 98%); }
+.podium-rise { animation: podium-rise 700ms var(--spring) var(--d, 0ms) backwards; }
 @keyframes podium-rise {
-  from { opacity: 0; transform: scaleY(0.6); }
+  from { transform: translateY(70%); }
+}
+.podium-person { animation: podium-person 600ms var(--spring) var(--d, 0ms) backwards, celebrate-fade 200ms ease-out var(--d, 0ms) backwards; }
+@keyframes podium-person {
+  from { transform: translateY(-20px) scale(0.7); }
+}
+.podium-crown { rotate: -8deg; animation: podium-crown 700ms var(--spring) 1000ms backwards, celebrate-fade 150ms ease-out 1000ms backwards; }
+@keyframes podium-crown {
+  from { transform: translateY(-36px) rotate(-20deg); }
+}
+.podium-glint { mask-size: 100% 100%; overflow: hidden; }
+.podium-glint::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.65) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: podium-glint 900ms ease-in-out var(--d, 0ms);
+}
+@keyframes podium-glint {
+  to { transform: translateX(100%); }
+}
+.podium-glow { background: radial-gradient(closest-side, rgba(255, 141, 40, 0.28), transparent); }
+.podium-star { animation: podium-star 2600ms ease-in-out var(--d, 0ms) infinite alternate; }
+@keyframes podium-star {
+  to { transform: translateY(-8px) rotate(14deg); }
+}
+.podium-dust { background: #ffb020; opacity: 0; animation: podium-dust 3600ms linear var(--d, 0ms) infinite; }
+@keyframes podium-dust {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  20% { opacity: 1; }
+  60% { opacity: 0.9; }
+  100% { transform: translateY(-120px) scale(1); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .podium-rise { animation: celebrate-fade 200ms ease-out backwards; }
+  .podium-rise, .podium-person, .podium-crown { animation: celebrate-fade 200ms ease-out backwards; }
+  .podium-star { animation: none; }
+  .podium-glint, .podium-dust { display: none; }
 }
 
-/* A ticked task's check pops once, with a soft glow in its section's colour. */
+/* Home: the week card slides out from behind the Rajipo card. */
+.tray-out {
+  animation: tray-out 450ms var(--ease-out) 100ms backwards;
+}
+@keyframes tray-out {
+  from { transform: translateY(-75%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tray-out { animation: celebrate-fade 200ms ease-out backwards; }
+}
+
+/* A ticked task's check pops once. Short and quiet, because it happens ten or more times a day. */
 .tick-pop {
-  animation: tick-pop 360ms var(--ease-out);
+  animation: tick-pop 200ms var(--ease-out);
 }
 @keyframes tick-pop {
-  0% { transform: scale(0.8); box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone, #c2410c) 35%, transparent); }
-  50% { transform: scale(1.15); box-shadow: 0 0 0 6px transparent; }
-  100% { transform: scale(1); }
+  from { transform: scale(0.85); }
 }
 @media (prefers-reduced-motion: reduce) {
   .tick-pop { animation: celebrate-fade 200ms ease-out; }
-}
-
-/* A ticked task also bursts a small ring + a few sparks outward, echoing the praise-heart
-   burst below — only on ticking (not un-ticking), so it reads as a small reward each time. */
-.tick-ring { border: 2px solid var(--spark, #16a34a); opacity: 0; animation: tick-ring 420ms var(--ease-out); }
-@keyframes tick-ring {
-  0% { transform: scale(0.3); opacity: 1; }
-  100% { transform: scale(2.4); opacity: 0; }
-}
-.tick-spark { opacity: 0; animation: tick-spark 420ms var(--ease-out); }
-@keyframes tick-spark {
-  0% { transform: rotate(var(--a)) translateY(-3px) scale(1); opacity: 1; }
-  70% { opacity: 1; }
-  100% { transform: rotate(var(--a)) translateY(-15px) scale(0.2); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tick-ring, .tick-spark { display: none; }
 }
 
 /* The Rajipo number nudges up when it changes. */
@@ -266,22 +350,17 @@ button, [role='button'], [role='tab'] {
   .num-bump { animation: celebrate-fade 200ms ease-out; }
 }
 
-/* Praise: the heart pops while a ring opens and dots fly out. Plays once per tap. */
-.heart-pop { animation: heart-pop 450ms var(--ease-out); }
-@keyframes heart-pop {
-  0% { transform: scale(0); }
-  25% { transform: scale(0.2); }
-  60% { transform: scale(1.3); }
-  80% { transform: scale(0.94); }
-  100% { transform: scale(1); }
+/* Praise: the heart springs in while a ring opens and dots fly out, all ending together. Plays once per tap. */
+.heart-pop { animation: heart-in 600ms var(--spring); }
+@keyframes heart-in {
+  from { scale: 0.5; }
 }
-.heart-ring { border: 3px solid #e11d48; opacity: 0; animation: heart-ring 450ms var(--ease-out); }
+.heart-ring { border: 2px solid var(--praise); opacity: 0; animation: heart-ring 600ms var(--ease-out); }
 @keyframes heart-ring {
-  0% { transform: scale(0.1); opacity: 1; }
-  60% { transform: scale(1.6); opacity: 0.5; }
-  100% { transform: scale(2); opacity: 0; }
+  from { transform: scale(0.5); opacity: 0.8; }
+  to { transform: scale(2); opacity: 0; }
 }
-.heart-dot { opacity: 0; animation: heart-dot 600ms var(--ease-out) 80ms; }
+.heart-dot { opacity: 0; animation: heart-dot 600ms var(--ease-out); }
 @keyframes heart-dot {
   0% { transform: rotate(var(--a)) translateY(-6px) scale(1); opacity: 1; }
   70% { opacity: 1; }
@@ -292,17 +371,32 @@ button, [role='button'], [role='tab'] {
   .heart-ring, .heart-dot { display: none; }
 }
 
-/* Double-tap to praise a ગુણ's text, same gesture as a photo app: a big heart
-   pops over the text and fades, once. */
-.heart-burst { animation: heart-burst 700ms var(--ease-out); }
-@keyframes heart-burst {
-  0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; }
-  20% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
-  40% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
-  100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+/* Double-tap to praise a ગુણ, same gesture as a photo app: a big heart
+   springs in where it was tapped, then drifts up and fades, once. */
+.heart-burst {
+  will-change: scale, translate, opacity;
+  animation: heart-in 600ms var(--spring), celebrate-fade 120ms ease-out, heart-out 400ms ease-in 550ms forwards;
+}
+@keyframes heart-out {
+  to { translate: 0 var(--rise, -16px); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .heart-burst { animation: celebrate-fade 200ms ease-out; }
+  .heart-burst { --rise: 0px; animation: celebrate-fade 120ms ease-out, heart-out 400ms ease-in 550ms forwards; }
+}
+
+/* 100%-day celebration: the medal, its rings and the shadow under it. */
+.medal-rings circle { fill: var(--joy-ring); stroke: var(--joy-ring); }
+.medal-floor { fill: #a4501a; opacity: 0.4; }
+.dark .medal-floor { fill: #000; }
+.medal-in {
+  transform-origin: 50% 45%;
+  animation: medal-in 600ms var(--ease-out) backwards;
+}
+@keyframes medal-in {
+  from { opacity: 0; transform: translateY(24px) scale(0.8) rotate(-14deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .medal-in { animation: celebrate-fade 200ms ease-out backwards; }
 }
 
 /* 100%-day celebration: a handful of petals drift down across the modal, once per open. */
@@ -324,15 +418,5 @@ button, [role='button'], [role='tab'] {
   .petal-shower { display: none; }
 }
 
-/* Year-in-Aahanik story: the active segment of the top progress bar fills left to right,
-   purely decorative — slides still only advance on a tap, never on a timer. */
-.story-bar-fill {
-  animation: story-bar-fill 4500ms linear forwards;
-}
-@keyframes story-bar-fill {
-  from { width: 0%; }
-  to { width: 100%; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .story-bar-fill { animation: none; width: 60%; }
-}
+/* Birthday story: each number fades in as it comes. */
+.story-slide { animation: celebrate-fade 200ms ease-out; }

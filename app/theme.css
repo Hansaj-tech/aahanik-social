@@ -1,36 +1,43 @@
 /* Untitled UI theme (https://www.untitledui.com/react), tuned to Aahanik:
-   Light Luxe / Dark Obsidian Luxe saffron brand, the native system font, and the 4-size type scale.
+   Light Luxe / Dark Obsidian Luxe saffron brand, Inter and Haffer, and Apple's text styles.
    Dark overrides live in globals.css's .dark block, not here — see its comment. */
 @theme {
-    /* FONT FAMILY: the device's own UI font, not a webfont — matches the sibling app and
-       reads as native rather than "designed," confirmed against aahanik.online's own stack. */
-    --font-body: ui-sans-serif, system-ui, -apple-system, var(--font-gujarati), sans-serif;
-    --font-display: ui-sans-serif, system-ui, -apple-system, var(--font-gujarati), sans-serif;
+    /* FONT FAMILY: Inter for the interface, Haffer for headings (loaded in app/layout.tsx). */
+    --font-body: var(--font-inter), ui-sans-serif, system-ui, -apple-system, var(--font-gujarati), sans-serif;
+    --font-display: var(--font-haffer), var(--font-inter), ui-sans-serif, system-ui, -apple-system, var(--font-gujarati), sans-serif;
     --font-mono: var(--font-reddit-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-    /* FONT SIZE: Untitled UI's names mapped onto Aahanik's four sizes (caption 13, body 16, heading 22, display 34). */
-    --text-xs: 13px;
-    --text-xs--line-height: 1.4;
-    --text-sm: 16px;
-    --text-sm--line-height: 1.5;
-    --text-md: 16px;
-    --text-md--line-height: 1.5;
-    --text-lg: 22px;
-    --text-lg--line-height: 1.25;
-    --text-xl: 22px;
-    --text-xl--line-height: 1.25;
-    --text-display-xs: 34px;
-    --text-display-xs--line-height: 1.1;
-    --text-display-sm: 34px;
-    --text-display-sm--line-height: 1.1;
-    --text-display-md: 34px;
-    --text-display-md--line-height: 1.1;
-    --text-display-lg: 34px;
-    --text-display-lg--line-height: 1.1;
-    --text-display-xl: 34px;
-    --text-display-xl--line-height: 1.1;
-    --text-display-2xl: 34px;
-    --text-display-2xl--line-height: 1.1;
+    /* FONT SIZE: Untitled UI's names mapped onto Apple's text styles; see --text-* in globals.css. */
+    --text-xs: calc(13 * var(--pt));
+    --text-xs--line-height: calc(18 / 13);
+    --text-sm: calc(17 * var(--pt));
+    --text-sm--line-height: calc(22 / 17);
+    --text-md: calc(17 * var(--pt));
+    --text-md--line-height: calc(22 / 17);
+    --text-lg: calc(20 * var(--pt));
+    --text-lg--line-height: calc(25 / 20);
+    --text-xl: calc(22 * var(--pt));
+    --text-xl--line-height: calc(28 / 22);
+    --text-2xl: calc(28 * var(--pt));
+    --text-2xl--line-height: calc(34 / 28);
+    --text-display-xs: calc(34 * var(--pt));
+    --text-display-xs--line-height: calc(41 / 34);
+    --text-display-sm: calc(34 * var(--pt));
+    --text-display-sm--line-height: calc(41 / 34);
+    --text-display-md: calc(34 * var(--pt));
+    --text-display-md--line-height: calc(41 / 34);
+    --text-display-lg: calc(34 * var(--pt));
+    --text-display-lg--line-height: calc(41 / 34);
+    --text-display-xl: calc(34 * var(--pt));
+    --text-display-xl--line-height: calc(41 / 34);
+    --text-display-2xl: calc(34 * var(--pt));
+    --text-display-2xl--line-height: calc(41 / 34);
+
+    /* FONT WEIGHT: Apple's scale has one step of emphasis at reading sizes, semibold. */
+    --font-weight-medium: 600;
+
+    /* SPACING: fixed, so a larger text setting grows the words and not every gap. */
+    --spacing: 4px;
 
     /* MAX WIDTH */
     --max-width-container: 1280px;
@@ -96,17 +103,17 @@
     --color-alpha-white: rgb(255 255 255);
     --color-alpha-black: rgb(0 0 0);
 
-    --color-brand-50: #fff4e5;
-    --color-brand-100: #ffe7c7;
-    --color-brand-200: #ffd199;
-    --color-brand-300: #ffb66b;
-    --color-brand-400: #f99a42;
-    --color-brand-500: #e86a17;
-    --color-brand-600: #d85c0e;
-    --color-brand-700: #c85000;
-    --color-brand-800: #9a3b00;
-    --color-brand-900: #7a2e00;
-    --color-brand-950: #4a1c00;
+    --color-brand-50: #fff3e9;
+    --color-brand-100: #ffe6d1;
+    --color-brand-200: #ffcda3;
+    --color-brand-300: #ffb57a;
+    --color-brand-400: #ffa056;
+    --color-brand-500: #ff8d28;
+    --color-brand-600: #e07010;
+    --color-brand-700: #c55300;
+    --color-brand-800: #a84600;
+    --color-brand-900: #7d3400;
+    --color-brand-950: #4a1f00;
 
     /* LIGHT MODE VARIABLES */
 
@@ -137,8 +144,8 @@
     --color-utility-brand-500_alt: var(--color-brand-500);
     --color-utility-brand-600: var(--color-brand-600);
     --color-utility-brand-600_alt: var(--color-brand-600);
-    --color-utility-brand-700: var(--color-brand-700);
-    --color-utility-brand-700_alt: var(--color-brand-700);
+    --color-utility-brand-700: var(--tint);
+    --color-utility-brand-700_alt: var(--tint);
     --color-utility-brand-800: var(--color-brand-800);
     --color-utility-brand-800_alt: var(--color-brand-800);
     --color-utility-brand-900: var(--color-brand-900);
@@ -266,58 +273,58 @@
     /* TEXT COLORS. primary/secondary route through --ink so default control text stays
        legible against the Dark Obsidian palette instead of near-black-on-near-black. */
     --color-text-primary: var(--ink);
-    --color-text-tertiary: var(--color-zinc-600);
-    --color-text-error-primary: var(--color-red-600);
-    --color-text-warning-primary: var(--color-yellow-600);
-    --color-text-success-primary: var(--color-green-600);
+    --color-text-tertiary: var(--muted-foreground);
+    --color-text-error-primary: var(--destructive);
+    --color-text-warning-primary: var(--genda-deep);
+    --color-text-success-primary: var(--success);
     --color-text-secondary: var(--ink-soft);
     --color-text-secondary_hover: var(--ink);
-    --color-text-tertiary_hover: var(--color-zinc-700);
-    --color-text-brand-secondary: var(--color-brand-800);
-    --color-text-placeholder: var(--color-zinc-500);
-    --color-text-brand-tertiary: var(--color-brand-700);
+    --color-text-tertiary_hover: var(--ink);
+    --color-text-brand-secondary: var(--tint);
+    --color-text-placeholder: var(--muted-foreground);
+    --color-text-brand-tertiary: var(--tint);
     --color-text-editor-icon-fg: var(--color-zinc-400);
     --color-text-editor-icon-fg_active: var(--color-zinc-500);
-    --color-text-quaternary: var(--color-zinc-500);
-    --color-text-brand-primary: var(--color-brand-900);
+    --color-text-quaternary: var(--muted-foreground);
+    --color-text-brand-primary: var(--tint);
     --color-text-primary_on-brand: var(--color-white);
     --color-text-secondary_on-brand: var(--color-brand-200);
     --color-text-tertiary_on-brand: var(--color-brand-200);
     --color-text-quaternary_on-brand: var(--color-brand-300);
-    --color-text-brand-tertiary_alt: var(--color-brand-700);
-    --color-text-error-primary_hover: var(--color-red-700);
-    --color-text-brand-secondary_hover: var(--color-brand-900);
+    --color-text-brand-tertiary_alt: var(--tint);
+    --color-text-error-primary_hover: var(--destructive);
+    --color-text-brand-secondary_hover: var(--tint);
 
     /* BORDER COLORS */
     --color-border-primary: var(--hairline);
     --color-border-secondary: var(--divider);
     --color-border-secondary_alt: rgb(0 0 0 / 0.1);
-    --color-border-tertiary: var(--color-zinc-100);
-    --color-border-error: var(--color-red-500);
+    --color-border-tertiary: var(--divider);
+    --color-border-error: var(--destructive);
     --color-border-error_subtle: var(--color-red-300);
-    --color-border-brand: var(--color-brand-500);
-    --color-border-brand_alt: var(--color-brand-700);
+    --color-border-brand: var(--tint);
+    --color-border-brand_alt: var(--tint);
 
     /* FOREGROUND COLORS */
-    --color-fg-secondary: var(--color-zinc-700);
-    --color-fg-warning-primary: var(--color-yellow-600);
-    --color-fg-success-primary: var(--color-green-600);
+    --color-fg-secondary: var(--ink-soft);
+    --color-fg-warning-primary: var(--genda-deep);
+    --color-fg-success-primary: var(--success);
     --color-fg-white: var(--color-white);
-    --color-fg-success-secondary: var(--color-green-500);
+    --color-fg-success-secondary: var(--success-fill);
     --color-fg-secondary_hover: var(--ink);
     --color-fg-primary: var(--ink);
-    --color-fg-brand-secondary: var(--color-brand-500);
-    --color-fg-brand-primary: var(--color-brand-700);
-    --color-fg-quaternary: var(--color-zinc-400);
-    --color-fg-quaternary_hover: var(--color-zinc-500);
-    --color-fg-error-primary: var(--color-red-600);
-    --color-fg-warning-secondary: var(--color-yellow-500);
-    --color-fg-error-secondary: var(--color-red-500);
-    --color-fg-tertiary: var(--color-zinc-600);
-    --color-fg-tertiary_hover: var(--color-zinc-700);
+    --color-fg-brand-secondary: var(--tint);
+    --color-fg-brand-primary: var(--tint);
+    --color-fg-quaternary: var(--outline);
+    --color-fg-quaternary_hover: var(--muted-foreground);
+    --color-fg-error-primary: var(--destructive);
+    --color-fg-warning-secondary: var(--genda);
+    --color-fg-error-secondary: var(--destructive);
+    --color-fg-tertiary: var(--muted-foreground);
+    --color-fg-tertiary_hover: var(--ink);
     --color-fg-brand-primary_alt: var(--color-fg-brand-primary);
     --color-fg-brand-secondary_alt: var(--color-fg-brand-secondary);
-    --color-fg-brand-secondary_hover: var(--color-brand-700);
+    --color-fg-brand-secondary_hover: var(--tint);
 
     /* BACKGROUND COLORS. primary/secondary/tertiary route through the app's own surface
        tokens (globals.css), not literal Tailwind greys, so every base/application
@@ -326,31 +333,31 @@
     --color-bg-primary: var(--background);
     --color-bg-tertiary: var(--surface-elevated);
     --color-bg-brand-primary: var(--color-brand-50);
-    --color-bg-error-secondary: var(--color-red-100);
-    --color-bg-warning-primary: var(--color-yellow-50);
-    --color-bg-warning-secondary: var(--color-yellow-100);
-    --color-bg-success-primary: var(--color-green-50);
-    --color-bg-success-secondary: var(--color-green-100);
+    --color-bg-error-secondary: var(--destructive-soft);
+    --color-bg-warning-primary: var(--genda-soft);
+    --color-bg-warning-secondary: var(--genda-soft);
+    --color-bg-success-primary: var(--success-soft);
+    --color-bg-success-secondary: var(--success-soft);
     --color-bg-brand-solid: var(--color-brand-700);
     --color-bg-secondary-solid: var(--color-zinc-600);
-    --color-bg-error-solid: var(--color-red-600);
+    --color-bg-error-solid: #e9152d;
     --color-bg-warning-solid: var(--color-yellow-600);
     --color-bg-success-solid: var(--color-green-600);
     --color-bg-secondary_hover: var(--surface-elevated);
     --color-bg-primary_hover: var(--surface);
-    --color-bg-brand-solid_hover: var(--color-brand-800);
-    --color-bg-error-primary: var(--color-red-50);
+    --color-bg-brand-solid_hover: #a84600;
+    --color-bg-error-primary: var(--destructive-soft);
     --color-bg-brand-secondary: var(--color-brand-100);
     --color-bg-secondary: var(--surface);
-    --color-bg-quaternary: var(--color-zinc-200);
+    --color-bg-quaternary: var(--hairline);
     --color-bg-primary_alt: var(--background);
     --color-bg-brand-primary_alt: var(--color-brand-50);
     --color-bg-secondary_alt: var(--surface);
-    --color-bg-overlay: var(--color-zinc-950);
+    --color-bg-overlay: #000000;
     --color-bg-brand-section: var(--color-brand-900);
     --color-bg-brand-section_subtle: var(--color-brand-800);
     --color-bg-primary-solid: var(--color-zinc-950);
-    --color-bg-error-solid_hover: var(--color-red-700);
+    --color-bg-error-solid_hover: #c91226;
 
     /* COMPONENT COLORS */
     --color-app-store-badge-border: 166 166 166 1;
@@ -360,17 +367,17 @@
     --color-featured-icon-light-fg-gray: var(--color-zinc-500);
     --color-featured-icon-light-fg-success: var(--color-green-600);
     --color-featured-icon-light-fg-warning: var(--color-yellow-600);
-    --color-focus-ring-error: var(--color-red-500);
-    --color-focus-ring: var(--color-brand-500);
+    --color-focus-ring-error: var(--destructive);
+    --color-focus-ring: var(--tint);
     --color-footer-button-fg: var(--color-brand-200);
     --color-footer-button-fg_hover: var(--color-white);
-    --color-icon-fg-brand: var(--color-brand-700);
+    --color-icon-fg-brand: var(--tint);
     --color-icon-fg-brand_on-brand: var(--color-brand-200);
     --color-screen-mockup-border: var(--color-zinc-900);
 
     --color-slider-handle-bg: var(--color-white);
     --color-slider-handle-border: var(--color-brand-700);
-    --color-toggle-border: var(--color-zinc-300);
+    --color-toggle-border: var(--outline);
     --color-toggle-slim-border_pressed-hover: var(--color-bg-brand-solid_hover);
     --color-toggle-slim-border_pressed: var(--color-bg-brand-solid);
     --color-tooltip-supporting-text: var(--color-zinc-300);

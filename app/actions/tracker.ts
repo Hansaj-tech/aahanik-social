@@ -3,7 +3,9 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireUser, toActor } from '@/lib/dal/session'
-import { acknowledgeBadgeCelebration, acknowledgeLogsNotice, acknowledgeYearInAahanik, applyTicks, setTimezone, type TickResult } from '@/lib/dal/tracker'
+import { acknowledgeLogsNotice, acknowledgeYearInAahanik, applyTicks, setTimezone, type TickResult } from '@/lib/dal/tracker'
+import { markMedalsSeen } from '@/lib/dal/medals'
+import { MEDAL_IDS, type MedalId } from '@/lib/medals'
 import type { TickChange } from '@/lib/ticks'
 import { dateKey } from './schemas'
 import { run, type Result } from '@/lib/dal/result'
@@ -53,10 +55,10 @@ export async function acknowledgeLogsNoticeAction(): Promise<Result> {
   })
 }
 
-export async function acknowledgeBadgeCelebrationAction(index: number): Promise<Result> {
+export async function markMedalsSeenAction(ids: MedalId[]): Promise<Result> {
   return run(async () => {
     const me = await requireUser()
-    await acknowledgeBadgeCelebration(toActor(me), z.number().int().min(0).max(20).parse(index))
+    await markMedalsSeen(toActor(me), z.array(z.enum(MEDAL_IDS)).min(1).max(MEDAL_IDS.length).parse(ids))
     return undefined
   })
 }

@@ -35,10 +35,10 @@ const reminderSchema = z.object({
   daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7),
 })
 
-export async function saveReminderAction(input: z.input<typeof reminderSchema>): Promise<Result> {
+export async function saveRemindersAction(input: z.input<typeof reminderSchema>[]): Promise<Result> {
   return run(async () => {
     const me = await requireUser()
-    await saveReminder(toActor(me), reminderSchema.parse(input))
+    await Promise.all(z.array(reminderSchema).max(50).parse(input).map((pref) => saveReminder(toActor(me), pref)))
     return undefined
   })
 }

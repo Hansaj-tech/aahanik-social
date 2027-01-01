@@ -32,7 +32,7 @@ export function PushToggle() {
       if (on) {
         if (Notification.permission === 'default') await Notification.requestPermission()
         if (Notification.permission !== 'granted') {
-          toast.error('Notifications were blocked')
+          toast.error('Notifications are blocked. Allow them for Aahanik in your browser settings.')
           return
         }
         const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js')

@@ -8,7 +8,7 @@ import { Select } from '@/components/base/select/select'
 import { ChevronRight, Search, StreakIcon } from '@/components/icons'
 import { chip } from '@/components/segmented'
 import { KSHETRAS } from '@/lib/constants'
-import { withBhai } from '@/lib/format'
+import { politeName } from '@/lib/format'
 import type { LogMember } from '@/lib/dal/admin-logs'
 import { cn } from '@/lib/utils'
 
@@ -83,11 +83,11 @@ export function UsersDirectory({ members }: { members: LogMember[] }) {
                 <TapLink href={`/admin/users/${u.username}`} className="flex items-center gap-3 px-4 py-3 active:bg-surface">
                   <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-9 w-9 shrink-0" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body font-medium">{withBhai(u.displayName)}</span>
+                    <span className="block truncate text-body font-medium">{politeName(u)}</span>
                     <span className="block truncate text-caption text-muted-foreground">@{u.username}, {u.kshetra}</span>
                   </span>
                   <span className="flex shrink-0 items-center gap-1 text-caption tabular-nums text-muted-foreground" title="Streak">
-                    <StreakIcon className={cn('h-3.5 w-3.5', u.streak ? 'text-genda' : 'text-zinc-300')} />
+                    <StreakIcon className={cn('h-3.5 w-3.5', u.streak ? 'text-genda' : 'text-muted-foreground/40')} />
                     {u.streak}
                   </span>
                   <span className="w-20 shrink-0 text-right font-display text-body tabular-nums">{u.rajipo.toLocaleString('en-IN')}</span>

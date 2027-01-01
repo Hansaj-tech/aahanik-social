@@ -1,31 +1,33 @@
+import type { Viewport } from 'next'
 import { Suspense } from 'react'
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
+import { SignInArt } from '@/components/auth/sign-in-art'
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#000000' },
+  ],
+}
 
 export default function SignInPage() {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-surface px-6 py-10">
-      <div className="w-full max-w-sm">
-        <div className="flex flex-col items-center text-center">
-          <img src="/icon.svg" alt="" className="h-20 w-20 rounded-[20px] shadow-lg" />
-          <h1 className="mt-5 font-display text-display text-ink">Aahanik</h1>
-          <p className="mt-1 text-body text-muted-foreground">Daily Aahanik tracker &amp; ગુણ</p>
-        </div>
-
-        <div className="mt-8 rounded-[20px] border border-hairline bg-background p-6 shadow-card">
-          <p className="mb-1 text-center text-heading font-display text-ink">Begin your Aahanik</p>
-          <p className="mb-6 text-center text-caption text-muted-foreground">Track your daily sadhana and share ગુણ with your Kshetra</p>
-
-          <Suspense fallback={null}>
+    <main className="flex min-h-dvh flex-col items-center bg-background px-6 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))] dark:bg-surface">
+      {/* One centred group; a little more space below it than above. */}
+      <div className="flex-[3]" />
+      <div className="flex w-full max-w-sm flex-col items-center text-center">
+        <img src="/aahanik-navbar-light.svg" alt="Aahanik" className="h-10 dark:hidden" />
+        <img src="/aahanik-navbar-dark.svg" alt="Aahanik" className="hidden h-10 dark:block" />
+        <div className="mt-6 flex w-full justify-center"><SignInArt /></div>
+        <h1 className="mt-10 text-display text-ink">Your daily Aahanik</h1>
+        <p className="mt-2 text-balance text-body text-muted-foreground">Track your sadhana. Share ગુણ with friends.</p>
+        <div className="mt-8 w-full">
+          <Suspense fallback={<div className="h-14" />}>
             <GoogleSignInButton />
           </Suspense>
-
-          <p className="mt-5 text-center text-xs leading-relaxed text-muted-foreground">
-            By continuing, you agree to track your daily spiritual activities with devotion
-          </p>
         </div>
-
-        <p className="mt-6 text-center text-caption text-muted-foreground">॥ Jai Swaminarayan ॥</p>
       </div>
-    </div>
+      <div className="flex-[4]" />
+    </main>
   )
 }
