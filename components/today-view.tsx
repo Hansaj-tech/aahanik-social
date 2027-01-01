@@ -237,6 +237,11 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, g
           uses one uniform gap between every top-level section, not ad hoc mb-/mt- spacing
           that drifts out of sync as sections are added or reordered. */}
       <section className="flex flex-col gap-4 p-4">
+        {/* The Guru photo banner, flush edge-to-edge in its own card, same as the sibling
+            app's — the topmost thing on the page, above the day's own Rajipo card. */}
+        <div className="overflow-hidden rounded-3xl border border-orange-100 bg-white shadow-sm dark:border-hairline dark:bg-background">
+          <GuruStrip images={config.guruImages ?? []} />
+        </div>
         {/* The week is a second card, tucked 24 behind the first and sliding out below it. */}
         <div className="isolate">
           <RajipoCard
@@ -256,9 +261,8 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, g
           {count} of {main.length} Aahanik done. {bonusCount} of {bonus.length} bonus done. <span key={view.days[dayDate].points}>{view.days[dayDate].points} Rajipo {isToday ? 'today' : 'that day'}.</span>
         </p>
         {showLogsNotice && <LogsNotice />}
-        {/* The picture sits 12 from the edge, so its corners are smaller than the card's. */}
+        {/* The quote, its own card, separate from the photo banner above. */}
         <div className="rounded-2xl border border-hairline bg-background p-3 shadow-card">
-          <GuruStrip images={config.guruImages ?? []} />
           <DailyQuoteCard quote={quote} />
         </div>
         <StatTilesRow streak={view.streak} rajipo={view.rajipo} points={view.days[dayDate].points} pointsLabel={isToday ? 'Today' : 'That day'} />
