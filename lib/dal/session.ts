@@ -1,9 +1,10 @@
 import 'server-only'
+import { createHash } from 'crypto'
 import { cache } from 'react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { adminAuth, adminDb, COL, type UserDoc } from '@/db'
-import type { Actor } from '@/lib/policy'
+import { addRevokedSession, type Actor } from '@/lib/policy'
 
 export type CurrentUser = UserDoc
 
@@ -39,8 +40,30 @@ export const getSession = cache(async (): Promise<{ uid: string | null; user: Cu
     return { uid: null, user: null }
   }
   const snap = await adminDb().collection(COL.users).doc(uid).get()
-  return { uid, user: (snap.data() as CurrentUser | undefined) ?? null }
+  const user = (snap.data() as CurrentUser | undefined) ?? null
+  // Signed out on this device (revokeSession below): a copied cookie stops working now, not in 14 days.
+  // Checked against the user doc this already reads — no extra round trip, unlike checkRevoked.
+  const hash = cookieHash(cookie)
+  if (user?.revokedSessions?.some((e) => e.endsWith(`:${hash}`))) return { uid: null, user: null }
+  return { uid, user }
 })
+
+function cookieHash(cookie: string): string {
+  return createHash('sha256').update(cookie).digest('hex')
+}
+
+/** Sign-out: remember this cookie as dead until it would have expired anyway. Only this device is
+ * signed out — other devices' sessions are untouched. A no-op for an invalid cookie or no profile. */
+export async function revokeSession(cookie: string): Promise<void> {
+  const decoded = await adminAuth().verifySessionCookie(cookie, false).catch(() => null)
+  if (!decoded) return
+  const ref = adminDb().collection(COL.users).doc(decoded.uid)
+  await adminDb().runTransaction(async (tx) => {
+    const u = (await tx.get(ref)).data() as CurrentUser | undefined
+    if (!u) return
+    tx.update(ref, { revokedSessions: addRevokedSession(u.revokedSessions, `${decoded.exp}:${cookieHash(cookie)}`, Math.floor(Date.now() / 1000)) })
+  })
+}
 
 export class AuthError extends Error {
   constructor(message = 'Not authorized') {

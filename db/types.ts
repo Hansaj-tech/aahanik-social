@@ -47,6 +47,11 @@ export interface UserDoc {
   /** Calendar year the "Year in Aahanik" birthday celebration last showed for, so it shows at most once per birthday even across devices. Undefined/null = never shown. */
   lastCelebratedBirthdayYear?: number | null
   fcmTokens: string[]
+  /** Signed-out session cookies, `${expSeconds}:${sha256}` — getSession rejects these (lib/dal/session.ts). */
+  revokedSessions?: string[]
+  /** Photo uploads today (uploadDay = UTC date key) — caps lib/dal/uploads.ts at DAILY_UPLOAD_LIMIT. */
+  uploadDay?: string
+  uploadCount?: number
   createdAt: string // ISO datetime
 }
 

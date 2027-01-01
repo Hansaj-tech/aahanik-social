@@ -342,6 +342,8 @@ export async function deleteGun(actor: Actor, id: string): Promise<void> {
   const snap = await ref.get()
   const g = snap.data() as GunDoc | undefined
   if (!g || !canEditGun(actor, g)) throw new GunError('Not authorized')
+  // Otherwise post -> approve -> delete keeps the points for a ગુણ nobody can see.
+  if (g.postPointsAwarded) await awardRajipo(g.authorId, -GUN_POST_POINTS)
   if (g.photoPath) {
     await del(g.photoPath).catch(() => {
       /* blob already gone, or the delete call itself failed — not worth blocking the gun's own deletion over */

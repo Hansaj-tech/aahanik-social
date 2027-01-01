@@ -28,9 +28,10 @@ export function rajipoAwardPatch(
   const mk = monthKey(date)
   const wk = weekKey(date)
   return {
-    monthlyRajipo: (me.monthlyRajipoMonth === mk ? me.monthlyRajipo : 0) + delta,
+    // Floored at 0: taking points back in a later week/month must not show a negative period total.
+    monthlyRajipo: Math.max(0, (me.monthlyRajipoMonth === mk ? me.monthlyRajipo : 0) + delta),
     monthlyRajipoMonth: mk,
-    weeklyRajipo: (me.weeklyRajipoWeek === wk ? me.weeklyRajipo : 0) + delta,
+    weeklyRajipo: Math.max(0, (me.weeklyRajipoWeek === wk ? me.weeklyRajipo : 0) + delta),
     weeklyRajipoWeek: wk,
   }
 }
