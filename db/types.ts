@@ -39,6 +39,7 @@ export interface UserDoc {
   birthDate: string | null // 'YYYY-MM-DD', collected at onboarding; null for members who joined before this existed
   /** 'MM-DD', denormalized from birthDate so "who's having a birthday today" can be a plain equality filter, not a full scan. */
   birthMonthDay: string | null
+  timezoneChangedAt?: string | null // ISO datetime of the last change; absent on older docs
   sawLogsNotice: boolean
   /** Highest badge tier index (into achievementStages) already celebrated — server-tracked so it survives across devices. -1 = none yet. */
   lastCelebratedBadgeIndex: number

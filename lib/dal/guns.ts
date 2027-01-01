@@ -5,6 +5,7 @@ import { adminDb, COL, SUBCOL, type GunCommentDoc, type GunDoc, type GunOtherPer
 import { getConfig } from '@/lib/dal/config'
 import {
   canEditGun,
+  isOwnPhotoPath,
   canHideGun,
   canModerate,
   canViewGun,
@@ -124,7 +125,7 @@ export async function createGun(
   // without checking. Without this, anyone could attach someone else's already-uploaded
   // private photo (if they ever saw its path) to a ગુણ of their own, and it would render
   // for every viewer that ગુણ is visible to.
-  if (input.photoPath && !input.photoPath.startsWith(`guns/${actor.id}/`)) throw new GunError('Invalid photo')
+  if (input.photoPath && !isOwnPhotoPath(actor.id, input.photoPath)) throw new GunError('Invalid photo')
 
   // Only one of the admin's current presets — never a freeform tag typed around validation.
   let hashtag: string | null = null
@@ -300,15 +301,24 @@ export async function setHidden(actor: Actor, id: string, hidden: boolean): Prom
 
 // ---------- Edit / Delete ----------
 
-/** The author can edit their own ગુણ's text at any time — same as any other post. This does
- * not send it back for re-review (status is untouched): it stays visible the whole time,
- * with editedAt marking that it changed, same as a WhatsApp "edited" tag. */
-export async function editGun(actor: Actor, id: string, body: string): Promise<void> {
+/** The author can edit their own ગુણ's text. An approved one goes back to pending for
+ * re-review — otherwise an approved ગુણ could be rewritten into anything and stay public.
+ * A hidden one can't be edited: unhiding it would publish unreviewed text. */
+export async function editGun(actor: Actor, id: string, body: string): Promise<{ status: GunStatus }> {
   const ref = adminDb().collection(COL.guns).doc(id)
-  const snap = await ref.get()
-  const g = snap.data() as GunDoc | undefined
-  if (!g || !canEditGun(actor, g)) throw new GunError('Not authorized')
-  await ref.update({ body, editedAt: new Date().toISOString() })
+  return adminDb().runTransaction(async (tx) => {
+    const snap = await tx.get(ref)
+    const g = snap.data() as GunDoc | undefined
+    if (!g || !canEditGun(actor, g)) throw new GunError('Not authorized')
+    if (g.status === 'hidden') throw new GunError('This ગુણ was hidden by the person it is about, so it can’t be edited')
+    const status: GunStatus = g.status === 'approved' ? 'pending' : g.status
+    tx.update(ref, {
+      body,
+      editedAt: new Date().toISOString(),
+      ...(g.status === 'approved' ? { status, approvedAt: null, reviewedBy: null } : {}),
+    })
+    return { status }
+  })
 }
 
 /** The author can delete their own ગુણ outright: the doc, its praises/comments

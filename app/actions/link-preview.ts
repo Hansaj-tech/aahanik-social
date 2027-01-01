@@ -1,7 +1,9 @@
 'use server'
 
 import { z } from 'zod'
-import { run, type Result } from '@/lib/dal/result'
+import { adminDb, COL } from '@/db'
+import { requireUser } from '@/lib/dal/session'
+import { run, UserError, type Result } from '@/lib/dal/result'
 
 export interface LinkPreview {
   url: string
@@ -27,7 +29,14 @@ function metaContent(html: string, ...keys: string[]): string | null {
  * has the same task link. */
 export async function getLinkPreviewAction(urlInput: string): Promise<Result<LinkPreview>> {
   return run(async () => {
+    await requireUser()
     const url = urlSchema.parse(urlInput)
+    // Only ever fetch a link an admin put on an active task (or a lib/vanchan-links.ts reading
+    // link, fixed host) — never an arbitrary URL, or this is an open SSRF proxy.
+    if (!url.startsWith('https://www.anirdesh.com/')) {
+      const match = await adminDb().collection(COL.activities).where('link', '==', url).where('active', '==', true).limit(1).get()
+      if (match.empty) throw new UserError('No preview for this link')
+    }
     const res = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AahanikBot/1.0)' },
       next: { revalidate: 86400 }, // Link previews rarely change; refetch once a day at most.
