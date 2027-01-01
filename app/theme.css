@@ -1,10 +1,10 @@
 /* Untitled UI theme (https://www.untitledui.com/react), tuned to Aahanik:
-   Light Luxe / Dark Obsidian Luxe saffron brand, Inter and Haffer, and Apple's text styles.
+   Light Luxe / Dark Obsidian Luxe saffron brand, Inter and Instrument Sans, and Apple's text styles.
    Dark overrides live in globals.css's .dark block, not here — see its comment. */
 @theme {
-    /* FONT FAMILY: Inter for the interface, Haffer for headings (loaded in app/layout.tsx). */
+    /* FONT FAMILY: Inter for the interface, Instrument Sans for headings (loaded in app/layout.tsx). */
     --font-body: var(--font-inter), ui-sans-serif, system-ui, -apple-system, var(--font-gujarati), sans-serif;
-    --font-display: var(--font-haffer), var(--font-inter), ui-sans-serif, system-ui, -apple-system, var(--font-gujarati), sans-serif;
+    --font-display: var(--font-instrument-sans), var(--font-inter), ui-sans-serif, system-ui, -apple-system, var(--font-gujarati), sans-serif;
     --font-mono: var(--font-reddit-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
     /* FONT SIZE: Untitled UI's names mapped onto Apple's text styles; see --text-* in globals.css. */
