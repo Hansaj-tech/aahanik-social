@@ -7,7 +7,7 @@ import { TaskRow, type TaskData } from '@/components/home/task-row'
 import { ReminderSheet } from '@/components/home/reminder-sheet'
 import { BellIcon, ChevronLeft, ChevronRight } from '@/components/icons'
 import { NoAahanik } from '@/components/home/no-aahanik'
-import { RajipoCard } from '@/components/home/rajipo-card'
+import { RajipoStats } from '@/components/home/rajipo-stats'
 import { Celebration, shouldCelebrate } from '@/components/home/celebration'
 import { GuruStrip } from '@/components/home/guru-strip'
 import { DailyQuoteCard } from '@/components/home/daily-quote-card'
@@ -236,21 +236,19 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, g
           uses one uniform gap between every top-level section, not ad hoc mb-/mt- spacing
           that drifts out of sync as sections are added or reordered. */}
       <section className="flex flex-col gap-4 p-4">
-        {/* The week is a second card, tucked 24 behind the first and sliding out below it. */}
-        <div className="isolate">
-          <RajipoCard
-            rajipo={view.rajipo}
-            earned={view.days[dayDate].points > 0 ? `+${view.days[dayDate].points} ${isToday ? 'today' : fmt(dayDate, { weekday: 'short' })}` : null}
-            streak={view.streak}
-            label={`${isToday ? 'Today' : weekday(dayDate)}’s Aahanik`}
-            done={count}
-            total={main.length}
-            none={view.days[dayDate].none}
-          />
-          <section aria-label="Last seven days" className="tray-out relative -z-10 -mt-6 rounded-b-2xl border border-t-0 border-hairline bg-background px-2 pb-4 pt-10 shadow-card">
-            <WeekStrip days={week} current={dayDate} />
-          </section>
-        </div>
+        <RajipoStats
+          rajipo={view.rajipo}
+          streak={view.streak}
+          todayPoints={view.days[dayDate].points}
+          isToday={isToday}
+          dayLabel={`${isToday ? 'Today' : weekday(dayDate)}’s Aahanik`}
+          done={count}
+          total={main.length}
+          none={view.days[dayDate].none}
+        />
+        <section aria-label="Last seven days" className="rounded-2xl border border-hairline bg-background p-3 shadow-card">
+          <WeekStrip days={week} current={dayDate} />
+        </section>
         <p className="sr-only" aria-live="polite">
           {count} of {main.length} Aahanik done. {bonusCount} of {bonus.length} bonus done. <span key={view.days[dayDate].points}>{view.days[dayDate].points} Rajipo {isToday ? 'today' : 'that day'}.</span>
         </p>

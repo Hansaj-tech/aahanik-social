@@ -315,17 +315,6 @@ button, [role='button'], [role='tab'] {
   .podium-glint, .podium-dust { display: none; }
 }
 
-/* Home: the week card slides out from behind the Rajipo card. */
-.tray-out {
-  animation: tray-out 450ms var(--ease-out) 100ms backwards;
-}
-@keyframes tray-out {
-  from { transform: translateY(-75%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .tray-out { animation: celebrate-fade 200ms ease-out backwards; }
-}
-
 /* A ticked task: the box springs once while the tick draws itself, left to right. Short and quiet,
    because it happens ten or more times a day. The box must finish last: its end clears the class. */
 .tick-pop {
