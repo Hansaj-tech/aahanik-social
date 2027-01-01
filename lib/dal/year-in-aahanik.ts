@@ -45,11 +45,15 @@ export async function getYearInAahanik(actor: Actor, me: Pick<UserDoc, 'rajipo' 
   const startIso = `${start}T00:00:00.000Z`
   const userRef = adminDb().collection(COL.users).doc(actor.id)
 
+  // Matching lib/dal/guns.ts's getProfileGuns: an explicit descending orderBy on createdAt, so
+  // this uses the same (authorId/subjectId, status, createdAt DESC) composite index that's
+  // already deployed — the implicit ascending sort a bare range filter asks for needs a
+  // different, undeployed index and fails at query time.
   const [logsSnap, perfectSnap, writtenCountSnap, receivedSnap, kshetraSnap] = await Promise.all([
     userRef.collection(SUBCOL.activityLogs).where('date', '>=', start).get(),
     userRef.collection(SUBCOL.perfectDays).where('date', '>=', start).get(),
-    adminDb().collection(COL.guns).where('authorId', '==', actor.id).where('status', '==', 'approved').where('createdAt', '>=', startIso).count().get(),
-    adminDb().collection(COL.guns).where('subjectId', '==', actor.id).where('status', '==', 'approved').where('createdAt', '>=', startIso).get(),
+    adminDb().collection(COL.guns).where('authorId', '==', actor.id).where('status', '==', 'approved').where('createdAt', '>=', startIso).orderBy('createdAt', 'desc').count().get(),
+    adminDb().collection(COL.guns).where('subjectId', '==', actor.id).where('status', '==', 'approved').where('createdAt', '>=', startIso).orderBy('createdAt', 'desc').get(),
     adminDb().collection(COL.users).where('kshetra', '==', me.kshetra).get(),
   ])
 
@@ -75,7 +79,7 @@ export async function getYearInAahanik(actor: Actor, me: Pick<UserDoc, 'rajipo' 
   // Rajipo, so a member who skipped a task can't out-rank a 100%-day streak on raw points.
   const kshetraSorted = kshetraSnap.docs
     .map((d) => d.data() as UserDoc)
-    .sort((a, b) => b.perfectDaysCount - a.perfectDaysCount || b.rajipo - a.rajipo || a.displayName.localeCompare(b.displayName))
+    .sort((a, b) => b.perfectDaysCount - a.perfectDaysCount || b.rajipo - a.rajipo || (a.displayName ?? '').localeCompare(b.displayName ?? ''))
   const idx = kshetraSorted.findIndex((u) => u.uid === actor.id)
 
   return {
