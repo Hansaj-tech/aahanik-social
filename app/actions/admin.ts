@@ -69,7 +69,6 @@ const adminProfileSchema = z.object({
   username,
   displayName,
   kshetra,
-  bio: z.string().trim().max(280, 'Keep the bio under 280 characters').transform((s) => s || null),
 })
 
 /** An admin (any member's profile) or Kshetra admin (only within their own Kshetra) editing

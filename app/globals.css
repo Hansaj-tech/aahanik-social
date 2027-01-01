@@ -326,15 +326,42 @@ button, [role='button'], [role='tab'] {
   .tray-out { animation: celebrate-fade 200ms ease-out backwards; }
 }
 
-/* A ticked task's check pops once. Short and quiet, because it happens ten or more times a day. */
+/* A ticked task: the box springs once while the tick draws itself, left to right. Short and quiet,
+   because it happens ten or more times a day. The box must finish last: its end clears the class. */
 .tick-pop {
-  animation: tick-pop 200ms var(--ease-out);
+  animation: tick-pop 400ms var(--spring);
+}
+.tick-pop > svg {
+  animation: tick-draw 220ms var(--ease-out) 80ms backwards;
 }
 @keyframes tick-pop {
-  from { transform: scale(0.85); }
+  from { transform: scale(0.75); }
+}
+@keyframes tick-draw {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .tick-pop { animation: celebrate-fade 200ms ease-out; }
+  .tick-pop > svg { animation: none; }
+}
+
+/* Sign-in and welcome: an enamel pin lands. */
+.pin-land { animation: pin-land 600ms var(--spring) backwards, celebrate-fade 150ms ease-out backwards; }
+@keyframes pin-land {
+  from { transform: translateY(-16px) scale(0.7); }
+}
+/* Sign-up: the next step comes in from the right, going back from the left. */
+.step-next, .step-back { animation: step-in 250ms var(--ease-out), celebrate-fade 200ms ease-out; }
+.step-back { animation-name: step-in-back, celebrate-fade; }
+@keyframes step-in {
+  from { transform: translateX(24px); }
+}
+@keyframes step-in-back {
+  from { transform: translateX(-24px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pin-land, .step-next, .step-back { animation: celebrate-fade 200ms ease-out backwards; }
 }
 
 /* The Rajipo number nudges up when it changes. */

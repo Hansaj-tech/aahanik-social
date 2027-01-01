@@ -1,33 +1,13 @@
-import type { ComponentType } from 'react'
-import type { IconProps } from '@/components/icons'
-import { cn } from '@/lib/utils'
-
-export interface StatTile {
-  icon: ComponentType<IconProps>
-  value: string
-  label: string
-  tone: 'blue' | 'genda' | 'green'
-}
-
-const TONE: Record<StatTile['tone'], string> = {
-  blue: 'bg-(--tone-vanchan-soft) text-(--tone-vanchan)',
-  genda: 'bg-genda-soft text-genda-deep',
-  green: 'bg-success-soft text-success',
-}
-
-/** A row of colored stat tiles — Rajipo, streak, and the like, at a glance. */
-export function StatTiles({ items }: { items: StatTile[] }) {
+/** Three numbers in equal columns, each centred over its label. */
+export function StatTiles({ items }: { items: { value: number; label: string }[] }) {
   return (
-    <div className="grid grid-cols-3 gap-3">
+    <dl className="grid grid-cols-3 text-center">
       {items.map((it) => (
-        <div key={it.label} className={cn('flex flex-col items-center gap-1 rounded-2xl py-3 text-center', TONE[it.tone])}>
-          <it.icon className="h-5 w-5" />
-          {/* The display font, not font-mono: Reddit Mono's "0" is slashed to tell it apart
-              from "O" in code, which reads as a glitch on a big, bare numeral like this. */}
-          <span className="font-display text-heading tabular-nums">{it.value}</span>
-          <span className="text-caption text-muted-foreground">{it.label}</span>
+        <div key={it.label} className="flex flex-col-reverse justify-end">
+          <dt className="text-caption text-muted-foreground">{it.label}</dt>
+          <dd className="text-heading font-display tabular-nums">{it.value.toLocaleString('en-IN')}</dd>
         </div>
       ))}
-    </div>
+    </dl>
   )
 }

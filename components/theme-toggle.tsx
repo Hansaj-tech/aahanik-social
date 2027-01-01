@@ -10,7 +10,7 @@ function apply(pref: ThemePref) {
   document.documentElement.classList.toggle('dark', dark)
 }
 
-/** Shared by the floating switch and the welcome intro's theme step. */
+/** The saved look and how to change it, for the switch on your profile. */
 export function useThemePref() {
   const [pref, setPref] = useState<ThemePref>('system')
 
@@ -35,7 +35,7 @@ export function useThemePref() {
 /** Mounted once, globally (app/layout.tsx). ThemeScript is the only thing that applies the
  * saved theme before paint, so if it never ran — e.g. a browser/host that strips inline
  * <head> scripts — the page would be stuck on light forever, with no page visit ever
- * correcting it, since useThemePref() only mounts on Settings/onboarding. This re-applies
+ * correcting it, since useThemePref() only mounts on your own profile. This re-applies
  * the saved preference as soon as React mounts, on every page, closing that gap. */
 export function ThemeSync() {
   useEffect(() => {

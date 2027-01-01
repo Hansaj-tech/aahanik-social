@@ -5,7 +5,7 @@ import { Button } from '@/components/base/buttons/button'
 import { TaskListCard } from '@/components/home/task-list-card'
 import { TaskRow, type TaskData } from '@/components/home/task-row'
 import { ReminderSheet } from '@/components/home/reminder-sheet'
-import { BellIcon } from '@/components/icons'
+import { BellIcon, ChevronLeft, ChevronRight } from '@/components/icons'
 import { NoAahanik } from '@/components/home/no-aahanik'
 import { RajipoCard } from '@/components/home/rajipo-card'
 import { Celebration, shouldCelebrate } from '@/components/home/celebration'
@@ -16,7 +16,6 @@ import { MedalDialog } from '@/components/medals/medal-dialog'
 import { MedalRow } from '@/components/medals/medal-row'
 import { useTicks } from '@/components/home/use-ticks'
 import { YearInAahanikCelebration } from '@/components/home/year-in-aahanik'
-import { SegmentedButtons } from '@/components/segmented'
 import { acknowledgeYearInAahanikAction, markMedalsSeenAction } from '@/app/actions/tracker'
 import { WeekStrip, type WeekDay } from '@/components/home/week-strip'
 import { earnedMedals, type MedalId, type MedalStats } from '@/lib/medals'
@@ -26,7 +25,6 @@ import { NO_AAHANIK } from '@/lib/ticks'
 import type { TrackerState } from '@/lib/dal/tracker'
 import type { ReminderPref } from '@/lib/dal/push'
 import type { YearInAahanikData } from '@/lib/dal/year-in-aahanik'
-import { addDays } from '@/lib/policy'
 import type { AppConfigData } from '@/db'
 
 interface Props {
@@ -119,8 +117,6 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, g
     }
     return [...m.entries()]
   })()
-  /** The main tasks still to do on a past day. */
-  const leftOn = (p: TrackerState['pastDays'][number]) => allMain.filter((a) => p.available.includes(a.id) && !view.days[p.date].done.includes(a.id))
   // Today and the days that can be filled in follow the ticks on screen; older days come from the server, where
   // "full" is the actual recorded 100% day (lib/dal/tracker.ts), not re-derived against
   // today's current main-task list — a task added or removed since would otherwise make a
@@ -132,9 +128,6 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, g
     const full = list.length > 0 && list.every((a) => view.days[w.date].done.includes(a.id))
     return { date: w.date, mark: dayMark({ ...view.days[w.date], full }) }
   })
-  /** The most recent past day with something left. */
-  const toFillIn = initial.pastDays.find((p) => leftOn(p).length > 0)
-
   const tasks = useMemo(() => {
     const v = config.vanchan ?? {}
     return new Map<string, TaskData>(
@@ -160,8 +153,6 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, g
     tick(id, dayDate)
   }
 
-  // Before 3 AM the day being filled in is still yesterday's.
-  const calendarToday = initial.isYesterday ? addDays(initial.date, 1) : initial.date
   const weekday = (date: string) => fmt(date, { weekday: 'long' })
 
   const rows = (list: typeof main) =>
@@ -176,26 +167,28 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, g
       />
     ))
 
-  /** Only while filling in a past day: the days to choose from, and the way back to today. */
-  const dayPicker = !isToday && (
-    <SegmentedButtons
-      label="Day"
-      value={dayDate}
-      onChange={setChosen}
-      items={[...initial.pastDays.map((p) => p.date).reverse(), initial.date].map((date) => ({
-        id: date,
-        label: date === calendarToday ? 'Today' : fmt(date, { weekday: 'short', day: 'numeric' }),
-      }))}
-    />
-  )
-  const fillInLink = isToday && toFillIn && (
+  /** Steps through today and the past days that can still be filled in, oldest first. */
+  const days = [...initial.pastDays.map((p) => p.date).reverse(), initial.date]
+  const at = days.indexOf(dayDate)
+  const arrow = (Icon: typeof ChevronLeft, label: string, to: string | undefined) => (
     <button
       type="button"
-      onClick={() => setChosen(toFillIn.date)}
-      className="-my-2 min-h-11 self-center px-4 text-caption text-muted-foreground underline-offset-4 transition-[color,opacity] hover:text-ink hover:underline active:opacity-60"
+      aria-label={label}
+      disabled={!to}
+      onClick={() => to && setChosen(to)}
+      className="relative flex h-9 w-12 shrink-0 items-center justify-center text-brand-600 transition-[scale,opacity] duration-150 before:absolute before:-inset-y-1 before:inset-x-0 active:scale-90 disabled:opacity-30"
     >
-      Missed something {toFillIn.date === addDays(calendarToday, -1) ? 'yesterday' : `on ${weekday(toFillIn.date)}`}? Fill it in
+      <Icon className="h-6 w-6" />
     </button>
+  )
+  const dayStepper = (
+    <div role="group" aria-label="Day" className="flex items-center justify-between rounded-full bg-hairline">
+      {arrow(ChevronLeft, 'Previous day', days[at - 1])}
+      <span aria-live="polite" className="text-body font-medium text-ink">
+        {fmt(dayDate, { day: 'numeric', month: 'long' })}
+      </span>
+      {arrow(ChevronRight, 'Next day', days[at + 1])}
+    </div>
   )
   const mainCard = (
     <TaskListCard
@@ -268,13 +261,12 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, g
           <DailyQuoteCard quote={quote} />
         </div>
 
-        <MedalRow stats={medalStats} username={username} />
+        <MedalRow stats={medalStats} />
       </section>
 
       <div className="flex flex-col gap-4 px-4">
-        {dayPicker}
+        {dayStepper}
         {mainCard}
-        {fillInLink}
         {bonusCards}
         {view.days[dayDate].ids.length === 0 && <NoAahanik on={view.days[dayDate].none} today={isToday} onToggle={() => tick(NO_AAHANIK, dayDate)} />}
       </div>

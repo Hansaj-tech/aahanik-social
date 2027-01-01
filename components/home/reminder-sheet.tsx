@@ -14,7 +14,6 @@ import type { ReminderPref } from '@/lib/dal/push'
 const USUAL: Record<string, string> = {
   'mansi-1': '06:00',
   'mangla-aarti': '06:00',
-  pooja: '06:30',
   'morning-aarti': '07:00',
   'vachnamrut-vanchan': '08:00',
   'mansi-2': '11:00',

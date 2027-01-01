@@ -22,7 +22,7 @@ export default function SignInPage() {
         <h1 className="mt-10 text-display text-ink">Your daily Aahanik</h1>
         <p className="mt-2 text-balance text-body text-muted-foreground">Track your sadhana. Share ગુણ with friends.</p>
         <div className="mt-8 w-full">
-          <Suspense fallback={<div className="h-14" />}>
+          <Suspense fallback={<div className="h-12" />}>
             <GoogleSignInButton />
           </Suspense>
         </div>

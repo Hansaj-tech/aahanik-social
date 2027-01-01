@@ -1,21 +1,22 @@
-import { SegmentedButtons } from '@/components/segmented'
+import { Select } from '@/components/base/select/select'
+import { LockNote } from '@/components/lock-note'
 import type { Gender } from '@/lib/constants'
 
 /** Asked only so names can be shown with "bhai" or "ben" (lib/format.ts). */
 export function GenderField({ value, onChange }: { value: Gender | null; onChange: (g: Gender) => void }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <p className="text-sm font-medium text-secondary">Gender</p>
-      <SegmentedButtons
-        label="Gender"
-        value={value}
-        onChange={onChange}
-        items={[
-          { id: 'male', label: 'Male' },
-          { id: 'female', label: 'Female' },
-        ]}
-      />
-      <p className="text-sm text-tertiary">So your name is shown with bhai or ben. You can’t change this later.</p>
-    </div>
+    <Select
+      label="Gender"
+      placeholder="Select your gender"
+      hint={<LockNote>You can’t change this later. It adds bhai or ben to your name.</LockNote>}
+      selectedKey={value}
+      onSelectionChange={(key) => onChange(key as Gender)}
+      items={[
+        { id: 'male', label: 'Male' },
+        { id: 'female', label: 'Female' },
+      ]}
+    >
+      {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+    </Select>
   )
 }

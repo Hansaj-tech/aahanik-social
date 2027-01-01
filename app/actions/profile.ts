@@ -7,24 +7,22 @@ import { updateProfile, deleteAccount, getBirthdaysToday, setMissingDetails, typ
 import { exportMyData, type MyDataExport } from '@/lib/dal/export-data'
 import { run, UserError, type Result } from '@/lib/dal/result'
 import { localDateFor } from '@/lib/policy'
-import { birthDate, displayName, gender, kshetra, username } from './schemas'
+import { birthDate, displayName, gender, kshetra } from './schemas'
 
 const schema = z.object({
-  username,
   displayName,
   kshetra,
-  bio: z.string().trim().max(280, 'Keep your bio under 280 characters').transform((s) => s || null),
   birthDate,
 })
 
-export async function updateProfileAction(input: z.input<typeof schema>): Promise<Result<{ username: string }>> {
+export async function updateProfileAction(input: z.input<typeof schema>): Promise<Result> {
   return run(async () => {
     const me = await requireUser()
     const data = schema.parse(input)
     const res = await updateProfile(toActor(me), data)
     if (!res.ok) throw new UserError(res.error)
     revalidatePath('/', 'layout')
-    return { username: data.username }
+    return undefined
   })
 }
 

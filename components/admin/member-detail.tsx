@@ -8,7 +8,6 @@ import { UserAvatar } from '@/components/user-avatar'
 import { Bone } from '@/components/skeletons'
 import { GunCard } from '@/components/gun-card'
 import { Input } from '@/components/base/input/input'
-import { TextArea } from '@/components/base/textarea/textarea'
 import { Button } from '@/components/base/buttons/button'
 import { Select } from '@/components/base/select/select'
 import { getMemberBreakdownAction, getMemberGunsAction, getMemberLogsAction, adminUpdateProfileAction } from '@/app/actions/admin'
@@ -225,21 +224,20 @@ function Guns({ username, viewerUsername }: { username: string; viewerUsername: 
 /** A Kshetra admin may only move a member into a Kshetra they themselves moderate — the
  * server re-checks this (lib/dal/users.ts's adminUpdateProfile); this just keeps the
  * picklist from offering a choice that would be rejected. null = app admin, any Kshetra. */
-function EditProfile({ member, allowedKshetras, onSaved }: { member: LogMember; allowedKshetras: string[] | null; onSaved: (next: Pick<LogMember, 'username' | 'displayName' | 'bio' | 'kshetra'>) => void }) {
+function EditProfile({ member, allowedKshetras, onSaved }: { member: LogMember; allowedKshetras: string[] | null; onSaved: (next: Pick<LogMember, 'username' | 'displayName' | 'kshetra'>) => void }) {
   const [open, setOpen] = useState(false)
   const [username, setUsername] = useState(member.username)
   const [displayName, setDisplayName] = useState(member.displayName)
-  const [bio, setBio] = useState(member.bio ?? '')
   const [kshetra, setKshetra] = useState(member.kshetra)
   const [saving, startSave] = useTransition()
   const kshetraChoices = allowedKshetras === null ? [...KSHETRAS] : [...new Set([member.kshetra, ...allowedKshetras])]
 
   const save = () =>
     startSave(async () => {
-      const res = await adminUpdateProfileAction({ targetUsername: member.username, username, displayName, bio, kshetra: kshetra as Kshetra })
+      const res = await adminUpdateProfileAction({ targetUsername: member.username, username, displayName, kshetra: kshetra as Kshetra })
       if (res.ok) {
         toast.success('Changes saved')
-        onSaved({ username, displayName, bio: bio || null, kshetra })
+        onSaved({ username, displayName, kshetra })
       } else toast.error(res.error)
     })
 
@@ -259,7 +257,6 @@ function EditProfile({ member, allowedKshetras, onSaved }: { member: LogMember; 
         >
           <Input label="Username" id={`admin-username-${member.id}`} icon={AtSign} value={username} onChange={(v) => setUsername(v.toLowerCase())} maxLength={20} />
           <Input label="Name" id={`admin-name-${member.id}`} value={displayName} onChange={setDisplayName} maxLength={60} />
-          <TextArea label="Bio" id={`admin-bio-${member.id}`} value={bio} onChange={setBio} maxLength={280} rows={3} placeholder="A line about them" />
           <Select
             label="Kshetra"
             selectedKey={kshetra}

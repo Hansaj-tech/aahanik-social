@@ -1,110 +1,116 @@
 'use client'
 
-import { useActionState, useEffect, useState } from 'react'
-import { AtSign } from '@/components/icons'
+import { useActionState, useEffect, useRef, useState } from 'react'
+import { ChevronLeft } from '@/components/icons'
 import { Input } from '@/components/base/input/input'
 import { Button } from '@/components/base/buttons/button'
 import { Select } from '@/components/base/select/select'
 import { GenderField } from '@/components/gender-field'
-import { BACKFILL_DAYS, GUN_COMMENT_POINTS, GUN_POST_POINTS, GUN_PRAISE_POINTS, KSHETRAS, USERNAME_RE, type Gender } from '@/lib/constants'
-import { checkUsernameAction, completeOnboardingAction } from '@/app/actions/onboarding'
+import { LockNote } from '@/components/lock-note'
+import { KSHETRAS, type Gender } from '@/lib/constants'
+import { completeOnboardingAction } from '@/app/actions/onboarding'
+import { cn } from '@/lib/utils'
 
-export function OnboardingForm({ suggestedUsername, suggestedName }: { suggestedUsername: string; suggestedName: string }) {
+const STEPS = [
+  { title: 'Personal info', sub: 'Jai Swaminarayan! Tell us about you.' },
+  { title: 'Your Kshetra', sub: 'The group you’ll do Aahanik with.' },
+]
+
+/** Sign-up in two short steps. Nothing is saved until the last one; the username comes from the name. */
+export function OnboardingForm({ suggestedName }: { suggestedName: string }) {
   const [state, formAction, pending] = useActionState(completeOnboardingAction, undefined)
-  const [username, setUsername] = useState(suggestedUsername)
+  const [step, setStep] = useState(0)
+  const [back, setBack] = useState(false)
+  const [displayName, setDisplayName] = useState(suggestedName)
   const [kshetra, setKshetra] = useState('')
   const [birthDate, setBirthDate] = useState('')
   const [gender, setGender] = useState<Gender | null>(null)
   const [timezone, setTimezone] = useState('Asia/Kolkata')
   useEffect(() => setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone), [])
-  const [availability, setAvailability] = useState<{ available: boolean; error?: string } | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
 
+  const ready = [!!displayName.trim() && !!gender && !!birthDate, !!kshetra][step]
+  const last = step === STEPS.length - 1
+
+  const go = (to: number) => {
+    setBack(to < step)
+    setStep(to)
+  }
+  // A screen reader starts each step at its title. Not on the first one, which is a normal page load.
+  const moved = useRef(false)
   useEffect(() => {
-    const value = username.trim().toLowerCase()
-    if (!USERNAME_RE.test(value)) {
-      setAvailability(value ? { available: false, error: 'Use 3–20 lowercase letters, numbers or _' } : null)
-      return
-    }
-    setAvailability(null)
-    let cancelled = false
-    const t = setTimeout(() => {
-      checkUsernameAction(value).then((res) => {
-        if (!cancelled) setAvailability(res)
-      })
-    }, 350)
-    return () => {
-      cancelled = true
-      clearTimeout(t)
-    }
-  }, [username])
-
-  const missing = [availability?.available !== true && 'an available username', !gender && 'your gender', !birthDate && 'your birthday', !kshetra && 'your Kshetra'].filter(Boolean)
+    if (moved.current) heading.current?.focus({ preventScroll: true })
+    moved.current = true
+  }, [step])
 
   return (
-        <form action={formAction} className="flex flex-col gap-6">
-          <Input
-            label="Username"
-            id="username"
-            name="username"
-            icon={AtSign}
-            value={username}
-            onChange={(v) => setUsername(v.toLowerCase())}
-            autoComplete="off"
-            maxLength={20}
-            isRequired
-            isInvalid={availability?.available === false}
-            hint={
-              availability?.error ??
-              (availability?.available === false
-                ? 'That username is taken'
-                : availability?.available
-                  ? 'This username is available'
-                  : 'Friends use this to find you and write about you.')
-            }
-          />
+    <form
+      action={formAction}
+      onSubmit={(e) => {
+        if (last && ready) return
+        e.preventDefault()
+        if (ready) go(step + 1)
+      }}
+      className="flex flex-1 flex-col"
+    >
+      {/* Every answer, whichever step is on screen. */}
+      {Object.entries({ displayName, gender: gender ?? '', birthDate, kshetra, timezone }).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
 
-          <Input label="Name" id="displayName" name="displayName" defaultValue={suggestedName} maxLength={60} isRequired />
+      <div className="flex h-11 items-center gap-2">
+        {step > 0 && (
+          <button type="button" aria-label="Back" disabled={pending} onClick={() => go(step - 1)} className="-ml-2.5 flex h-11 w-11 shrink-0 items-center justify-center text-ink active:opacity-60">
+            <ChevronLeft className="h-6 w-6" />
+          </button>
+        )}
+        <div role="img" aria-label={`Step ${step + 1} of ${STEPS.length}`} className="flex flex-1 gap-1">
+          {STEPS.map((s, n) => (
+            <span key={s.title} className={cn('h-1 flex-1 rounded-full transition-colors duration-200', n <= step ? 'bg-brand-600' : 'bg-ink/15')} />
+          ))}
+        </div>
+      </div>
 
-          <GenderField value={gender} onChange={setGender} />
-          <input type="hidden" name="gender" value={gender ?? ''} />
+      <div key={step} className={cn('pt-8', back ? 'step-back' : step > 0 && 'step-next')}>
+        <h1 ref={heading} tabIndex={-1} className="text-display text-ink outline-none">{STEPS[step].title}</h1>
+        <p className="mt-2 text-body text-muted-foreground">{STEPS[step].sub}</p>
 
-          <Input
-            label="Birthday"
-            id="birthDate"
-            name="birthDate"
-            type="date"
-            value={birthDate}
-            onChange={setBirthDate}
-            isRequired
-            hint="Your Kshetra will see it on the day, so they can wish you."
-          />
+        <div className="mt-8 flex flex-col gap-6">
+          {step === 0 && (
+            <>
+              <Input label="Name" id="displayName" value={displayName} onChange={setDisplayName} autoComplete="name" maxLength={60} />
+              <GenderField value={gender} onChange={setGender} />
+              <Input
+                label="Birthday"
+                id="birthDate"
+                type="date"
+                value={birthDate}
+                onChange={setBirthDate}
+                hint="Your Kshetra will see it on the day, so they can wish you."
+              />
+            </>
+          )}
+          {step === 1 && (
+            <Select
+              label="Kshetra"
+              placeholder="Select your Kshetra"
+              hint={<LockNote>You can change this once every 30 days.</LockNote>}
+              selectedKey={kshetra}
+              onSelectionChange={(key) => setKshetra(String(key))}
+              items={KSHETRAS.map((k) => ({ id: k, label: k }))}
+            >
+              {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+            </Select>
+          )}
+        </div>
+      </div>
 
-          <input type="hidden" name="kshetra" value={kshetra} />
-          <input type="hidden" name="timezone" value={timezone} />
-          <Select
-            label="Kshetra"
-            placeholder="Select your Kshetra"
-            hint="After you change it, you can’t change it again for 30 days."
-            selectedKey={kshetra}
-            onSelectionChange={(key) => setKshetra(String(key))}
-            items={[...KSHETRAS.map((k) => ({ id: k, label: k }))]}
-          >
-            {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
-          </Select>
-
-          <p className="rounded-2xl bg-surface-elevated p-4 text-caption text-muted-foreground">
-            Sharing a ગુણ earns +{GUN_POST_POINTS} Rajipo, a comment +{GUN_COMMENT_POINTS} and praise +{GUN_PRAISE_POINTS}. Missed a day? You can fill in the last {BACKFILL_DAYS}.
-          </p>
-
-          {state?.error && <p className="rounded-2xl bg-destructive/10 p-3 text-body text-destructive">{state.error}</p>}
-
-          <Button
-            type="submit"
-            className="h-12 rounded-full text-body font-medium"
-            isDisabled={pending || missing.length > 0}
-          >
-            {pending ? 'Creating your profile…' : 'Create profile'}</Button>
-          {missing.length > 0 && <p className="-mt-3 text-center text-caption text-muted-foreground">Still needed: {missing.join(', ')}</p>}
-        </form>
+      <div className="mt-auto pt-8">
+        {last && state?.error && <p role="alert" className="mb-4 rounded-2xl bg-destructive/10 p-3 text-body text-destructive">{state.error}</p>}
+        <Button type="submit" size="lg" className="w-full" isDisabled={pending || !ready}>
+          {!last ? 'Next' : pending ? 'Creating your profile…' : 'Create profile'}
+        </Button>
+      </div>
+    </form>
   )
 }

@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from 'react'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { ArrowRight, CommentIcon, Heart, Share } from '@/components/icons'
+import { CommentIcon, Heart, Share } from '@/components/icons'
 import { toast } from 'sonner'
 import { Button } from '@/components/base/buttons/button'
 import { TextArea } from '@/components/base/textarea/textarea'
@@ -132,28 +132,24 @@ export function GunCard({
 
   return (
     <article className="rounded-2xl border border-hairline bg-background px-4 pb-1 pt-4 shadow-card">
-      <header className="flex items-center gap-3">
+      <header className="flex items-start gap-3">
         <TapLink href={`/u/${gun.author.username}`} className="shrink-0">
           <UserAvatar name={gun.author.displayName} src={gun.author.avatarUrl} className="h-8 w-8" />
         </TapLink>
         <div className="min-w-0 flex-1">
-          {/* Who wrote it, and about whom. */}
-          <p className="flex flex-wrap items-center gap-x-1 break-words font-display text-body font-semibold text-ink">
-            <TapLink href={`/u/${gun.author.username}`} className="max-w-full">
-              {politeName(gun.author)}
-            </TapLink>
-            <ArrowRight aria-hidden className="h-4 w-4 shrink-0 text-brand-600" />
-            <span className="sr-only">saw a ગુણ in</span>
-            {gun.subject.otherType ? (
-              // Someone without an account: no profile to open.
-              <span className="max-w-full">
-                {gun.subject.displayName} <span className="font-sans text-caption font-normal text-muted-foreground">({gun.subject.otherType})</span>
-              </span>
-            ) : (
-              <TapLink href={`/u/${gun.subject.username}`} className="max-w-full">
-                {politeName(gun.subject)}
-              </TapLink>
-            )}
+          {/* Who wrote it, then the person it is about, in bold on their own line. */}
+          <p className="break-words text-subhead text-ink">
+            <TapLink href={`/u/${gun.author.username}`}>{politeName(gun.author)}</TapLink> <span className="text-muted-foreground">took ગુણ of</span>
+            <span className="block text-body font-display font-semibold">
+              {gun.subject.otherType ? (
+                // Someone without an account: no profile to open.
+                <>
+                  {gun.subject.displayName} <span className="font-sans text-caption font-normal text-muted-foreground">({gun.subject.otherType})</span>
+                </>
+              ) : (
+                <TapLink href={`/u/${gun.subject.username}`}>{politeName(gun.subject)}</TapLink>
+              )}
+            </span>
           </p>
           {/* The age can tick over between the server's render and the browser's; that is not an error. */}
           <p suppressHydrationWarning className="text-caption text-muted-foreground">

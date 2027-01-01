@@ -15,7 +15,7 @@ export const GROUP_LABEL: Record<ActivityGroup, string> = {
   aarti: 'Aarti',
   mansi: 'Mansi',
   vanchan: 'Vanchan and shravan',
-  pooja: 'Chesta and pooja',
+  pooja: 'Chesta',
   other: 'Other',
 }
 
@@ -34,7 +34,6 @@ export const DEFAULT_ACTIVITIES = [
   { id: 'swamini-vato-vanchan', name: 'Swamini Vato', group: 'vanchan', kind: 'main' },
   { id: 'nitya-prerna-shravan', name: 'Nitya Prerna', group: 'vanchan', kind: 'main' },
   { id: 'chesta', name: 'Chesta', group: 'pooja', kind: 'main' },
-  { id: 'pooja', name: 'Pooja', group: 'pooja', kind: 'main' },
   { id: 'mangla-aarti', name: 'Mangla Aarti', group: 'aarti', kind: 'bonus' },
   { id: 'rajbhog-aarti', name: 'Rajbhog Aarti', group: 'aarti', kind: 'bonus' },
   { id: 'shayan-aarti', name: 'Shayan Aarti', group: 'aarti', kind: 'bonus' },

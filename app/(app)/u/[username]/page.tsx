@@ -1,19 +1,24 @@
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { StreakIcon, SparkleIcon, FullDayIcon, Lock, SettingsIcon, Compose } from '@/components/icons'
+import { Compose } from '@/components/icons'
 import { requireUserPage, toActor } from '@/lib/dal/session'
 import { getPublicProfile } from '@/lib/dal/users'
 import { getProfileCounts, getProfileGuns } from '@/lib/dal/guns'
-import { SegmentedLinks } from '@/components/segmented'
+import { TabLinks } from '@/components/segmented'
 import { Button } from '@/components/base/buttons/button'
 import { UserAvatar } from '@/components/user-avatar'
 import { GunCard } from '@/components/gun-card'
-import { MedalCase } from '@/components/medals/medal-case'
+import { MedalRow } from '@/components/medals/medal-row'
 import { StatTiles } from '@/components/stat-tiles'
-import { MonthlyReportQuickButton } from '@/components/profile/monthly-report-quick-button'
+import { ThemeButton } from '@/components/profile/theme-button'
 import { ShareStreakButton } from '@/components/profile/share-streak-button'
 import { getMedalStats } from '@/lib/dal/medals'
 import { USERNAME_RE } from '@/lib/constants'
 import { politeFirstName, politeName } from '@/lib/format'
+
+/** The two quiet white buttons side by side on your own profile. */
+const profileButton =
+  'relative flex h-10 flex-1 items-center justify-center rounded-full border border-hairline bg-background px-3 text-subhead font-medium text-ink transition-[background-color,transform] duration-150 ease-[var(--ease-out)] before:absolute before:-inset-y-0.5 before:inset-x-0 active:scale-[0.97] disabled:opacity-60'
 
 export default async function ProfilePage({
   params,
@@ -33,85 +38,65 @@ export default async function ProfilePage({
   const isMe = profile.id === me.uid
   const [guns, counts, medalStats] = await Promise.all([
     getProfileGuns(toActor(me), profile.id, tab),
-    getProfileCounts(profile.id),
+    isMe ? null : getProfileCounts(profile.id),
     isMe ? getMedalStats(me) : null,
   ])
   const first = politeFirstName(profile)
 
   return (
     <>
-      <div className="h-24 [background:var(--gradient-band)]" aria-hidden />
-      <section className="px-4">
-        <div className="-mt-11 flex items-end justify-between gap-3">
-          <UserAvatar name={profile.displayName} src={profile.avatarUrl} className="h-[88px] w-[88px] ring-4 ring-surface" />
-          {!isMe && (
-            <Button className="h-11 translate-y-2 gap-2 rounded-full px-4" href={`/gun/new?to=${profile.username}`} iconLeading={<Compose data-icon="leading" />}>Write a ગુણ</Button>
-          )}
-        </div>
-
-        <h1 className="mt-3 text-display font-display">{politeName(profile)}</h1>
-        <p className="text-body text-muted-foreground">
-          @{profile.username}, {profile.kshetra}
-        </p>
-        {profile.bio && <p className="mt-3 max-w-[60ch] whitespace-pre-wrap">{profile.bio}</p>}
-
+      <section className="relative px-4 pb-8 pt-6">
         {isMe && (
-          // Its own row, full page width (not squeezed beside the avatar): room to keep
-          // every button's text label and, on a narrow phone, wrap onto a second line that
-          // sits entirely on this plain background instead of splitting across the band above.
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <MonthlyReportQuickButton />
-            <Button color="tertiary" className="px-3" href="/settings" iconLeading={<SettingsIcon data-icon="leading" />}>Settings</Button>
+          <div className="absolute right-4 top-4">
+            <ThemeButton />
           </div>
         )}
+        <div className="flex flex-col items-center text-center">
+          <UserAvatar name={profile.displayName} src={profile.avatarUrl} className="h-14 w-14" />
+          <h1 className="mt-3 max-w-full break-words text-title font-display">{politeName(profile)}</h1>
+          <p className="mt-0.5 max-w-full break-words text-caption text-muted-foreground">
+            @{profile.username} · {profile.kshetra}
+          </p>
+        </div>
 
-        <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-body">
-          <div className="flex items-center gap-2">
-            <StreakIcon className="h-4 w-4 text-genda" />
-            <dt className="sr-only">Streak</dt>
-            <dd>
-              <strong className="font-display">{profile.streak}</strong> <span className="text-muted-foreground">day streak</span>
-            </dd>
-          </div>
-          <div>
-            <dt className="sr-only">ગુણ received</dt>
-            <dd>
-              <strong className="font-display">{counts.received}</strong>{' '}
-              <span className="text-muted-foreground">ગુણ received</span>
-            </dd>
-          </div>
-          <div>
-            <dt className="sr-only">Praise</dt>
-            <dd>
-              <strong className="font-display">{counts.praise}</strong> <span className="text-muted-foreground">praise</span>
-            </dd>
-          </div>
-        </dl>
+        <div className="mt-6">
+          <StatTiles
+            items={
+              medalStats
+                ? [
+                    { value: medalStats.rajipo, label: 'Rajipo' },
+                    { value: medalStats.longestStreak, label: 'Longest streak' },
+                    { value: medalStats.gunsWritten, label: 'ગુણ written' },
+                  ]
+                : [
+                    { value: profile.streak, label: 'Day streak' },
+                    { value: counts?.received ?? 0, label: 'ગુણ received' },
+                    { value: counts?.praise ?? 0, label: 'Praise' },
+                  ]
+            }
+          />
+        </div>
 
-        {isMe && medalStats && (
-          <section aria-label="Only you can see this" className="mt-6 rounded-[24px] bg-background p-6 shadow-card">
-            <p className="flex items-center gap-2 text-caption text-muted-foreground">
-              <Lock className="h-3.5 w-3.5" />
-              Only you can see this
-            </p>
-            <div className="mt-3">
-              <StatTiles
-                items={[
-                  { icon: SparkleIcon, value: me.rajipo.toLocaleString('en-IN'), label: 'Rajipo', tone: 'blue' },
-                  { icon: StreakIcon, value: `${profile.streak}d`, label: 'Day streak', tone: 'genda' },
-                  { icon: FullDayIcon, value: String(me.perfectDaysCount), label: `Super day${me.perfectDaysCount === 1 ? '' : 's'}`, tone: 'green' },
-                ]}
-              />
-            </div>
-            <MedalCase stats={medalStats} />
-            <ShareStreakButton />
-          </section>
+        {isMe ? (
+          <div className="mt-6 flex gap-3">
+            <Link href="/settings" className={profileButton}>
+              Settings
+            </Link>
+            <ShareStreakButton className={profileButton} />
+          </div>
+        ) : (
+          <Button className="mt-6 h-11 w-full gap-2 rounded-full" href={`/gun/new?to=${profile.username}`} iconLeading={<Compose data-icon="leading" />}>Write a ગુણ</Button>
         )}
       </section>
 
-      <SegmentedLinks
+      {medalStats && (
+        <div className="pb-8">
+          <MedalRow stats={medalStats} flat />
+        </div>
+      )}
+
+      <TabLinks
         label="Profile sections"
-        className="mx-4 mt-6"
         items={[
           { href: `/u/${profile.username}`, label: `About ${isMe ? 'you' : first}`, active: tab === 'received' },
           { href: `/u/${profile.username}?tab=written`, label: isMe ? 'Written by you' : `By ${first}`, active: tab === 'written' },
@@ -137,7 +122,7 @@ export default async function ProfilePage({
           )}
         </div>
       ) : (
-        <div className="flex flex-col gap-4 p-4">
+        <div className="flex flex-col gap-4 px-4 py-6">
           {guns.map((g) => (
             <GunCard key={g.id} gun={g} viewerUsername={me.username} />
           ))}

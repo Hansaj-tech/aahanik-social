@@ -17,3 +17,18 @@ export function politeName({ displayName, gender }: { displayName: string; gende
 
 /** The same, first name only. */
 export const politeFirstName = (p: { displayName: string; gender?: Gender | null }) => politeName({ displayName: p.displayName.trim().split(/\s+/)[0], gender: p.gender })
+
+/** The nth username to try for a name: "Kavya Shah" gives kavya_shah, then kavya_shah2, kavya_shah3 …
+ * At most 20 characters, as USERNAME_RE asks. A name too short for one, or without Latin letters,
+ * gets "aahanik" added. */
+export function usernameFor(displayName: string, n: number): string {
+  const slug = displayName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f'’.]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '')
+  const base = slug.length < 3 ? [slug, 'aahanik'].filter(Boolean).join('_') : slug
+  const number = n > 1 ? String(n) : ''
+  return base.slice(0, 20 - number.length).replace(/_$/, '') + number
+}

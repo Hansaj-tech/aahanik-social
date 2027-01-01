@@ -4,33 +4,31 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Input } from '@/components/base/input/input'
-import { TextArea } from '@/components/base/textarea/textarea'
 import { Button } from '@/components/base/buttons/button'
 import { AtSign } from '@/components/icons'
+import { LockNote } from '@/components/lock-note'
 import { Select } from '@/components/base/select/select'
 import { updateProfileAction } from '@/app/actions/profile'
 import { callAction } from '@/lib/call-action'
 import { KSHETRAS, type Kshetra } from '@/lib/constants'
 
 interface Props {
-  initial: { username: string; displayName: string; bio: string | null; kshetra: string; birthDate: string | null }
+  initial: { username: string; displayName: string; kshetra: string; birthDate: string | null }
 }
 
 export function ProfileForm({ initial }: Props) {
   const router = useRouter()
-  const [username, setUsername] = useState(initial.username)
   const [displayName, setDisplayName] = useState(initial.displayName)
-  const [bio, setBio] = useState(initial.bio ?? '')
   const [kshetra, setKshetra] = useState(initial.kshetra)
   const [birthDate, setBirthDate] = useState(initial.birthDate ?? '')
   const [saving, startSave] = useTransition()
 
   const save = () =>
     startSave(async () => {
-      const res = await callAction(updateProfileAction({ username, displayName, bio, kshetra: kshetra as Kshetra, birthDate }))
+      const res = await callAction(updateProfileAction({ displayName, kshetra: kshetra as Kshetra, birthDate }))
       if (res.ok) {
         toast.success('Changes saved')
-        router.replace(`/u/${res.data.username}`)
+        router.replace(`/u/${initial.username}`)
       } else toast.error(res.error)
     })
 
@@ -42,9 +40,8 @@ export function ProfileForm({ initial }: Props) {
         save()
       }}
     >
-        <Input label="Username" id="username" icon={AtSign} value={username} onChange={(v) => setUsername(v.toLowerCase())} maxLength={20} />
+        <Input label="Username" id="username" icon={AtSign} value={initial.username} isReadOnly wrapperClassName="bg-surface-elevated shadow-none" inputClassName="text-muted-foreground" hint={<LockNote>You can’t change this.</LockNote>} />
         <Input label="Name" id="name" value={displayName} onChange={(v) => setDisplayName(v)} maxLength={60} />
-        <TextArea label="Bio" id="bio" value={bio} onChange={(v) => setBio(v)} maxLength={280} rows={3} placeholder="A line about you" />
         <Input
           label="Birthday"
           id="birthDate"

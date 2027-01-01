@@ -7,14 +7,18 @@ import { Toggle } from '@/components/base/toggle/toggle'
 import { getMessagingInstance } from '@/lib/firebase'
 import { subscribePushAction, unsubscribePushAction } from '@/app/actions/push'
 
+/** The whole Notifications card, so nothing at all shows where a browser can't do them. */
 export function PushToggle() {
   const [supported, setSupported] = useState(false)
   const [enabled, setEnabled] = useState(false)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    getMessagingInstance().then((m) => setSupported(!!m))
-    setEnabled(Notification.permission === 'granted')
+    getMessagingInstance().then((m) => {
+      if (!m) return // `Notification` may not exist here either
+      setSupported(true)
+      setEnabled(Notification.permission === 'granted')
+    })
   }, [])
 
   if (!supported) return null
@@ -54,12 +58,12 @@ export function PushToggle() {
   }
 
   return (
-    <div className="flex items-center justify-between gap-3">
+    <section className="flex items-center justify-between gap-3 rounded-[20px] bg-background p-6 shadow-card">
       <div>
         <p className="text-body font-medium">Notifications</p>
         <p className="text-caption text-muted-foreground">Weekly recap, monthly report, and your reminders</p>
       </div>
       <Toggle size="md" isSelected={enabled} isDisabled={busy} onChange={toggle} />
-    </div>
+    </section>
   )
 }

@@ -9,10 +9,7 @@ export function NoAahanik({ on, today, onToggle }: { on: boolean; today: boolean
       type="button"
       aria-pressed={on}
       onClick={onToggle}
-      className={cn(
-        'flex w-full items-center gap-3 rounded-2xl border border-hairline p-4 text-left shadow-card transition-transform duration-150 active:scale-[0.98]',
-        on ? 'bg-surface-elevated' : 'bg-background',
-      )}
+      className="flex w-full items-center gap-3 rounded-2xl border border-hairline bg-background p-4 text-left shadow-card transition-transform duration-150 active:scale-[0.98]"
     >
       <span
         aria-hidden

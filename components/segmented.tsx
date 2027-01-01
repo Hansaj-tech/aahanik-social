@@ -1,18 +1,10 @@
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 
-/** Two or three sibling views as links: grey track, white thumb. */
-export function SegmentedLinks({
-  label,
-  items,
-  className,
-}: {
-  label: string
-  items: { href: string; label: string; active: boolean }[]
-  className?: string
-}) {
+/** Two or three sibling views as links: plain words with a line under the one that is open. */
+export function TabLinks({ label, items }: { label: string; items: { href: string; label: string; active: boolean }[] }) {
   return (
-    <nav aria-label={label} className={cn('flex rounded-full bg-hairline p-1', className)}>
+    <nav aria-label={label} className="flex border-b border-hairline">
       {items.map((t) => (
         <Link
           key={t.href}
@@ -20,8 +12,8 @@ export function SegmentedLinks({
           scroll={false}
           aria-current={t.active ? 'page' : undefined}
           className={cn(
-            'flex h-11 min-w-0 flex-1 items-center justify-center rounded-full px-3 text-body font-medium transition-[background-color,color] duration-150',
-            t.active ? 'bg-background text-ink shadow-sm dark:bg-[#636366]' : 'text-ink-soft',
+            '-mb-px flex h-12 min-w-0 flex-1 items-center justify-center border-b-2 px-3 text-subhead font-medium transition-[border-color,color] duration-150 active:opacity-60',
+            t.active ? 'border-ink text-ink' : 'border-transparent text-muted-foreground',
           )}
         >
           <span className="truncate">{t.label}</span>
@@ -31,7 +23,7 @@ export function SegmentedLinks({
   )
 }
 
-/** The same control for views that switch in place. */
+/** Two or three views that switch in place: grey track, white thumb. */
 export function SegmentedButtons<T extends string>({ label, items, value, onChange }: { label: string; items: { id: T; label: string }[]; value: T | null; onChange: (id: T) => void }) {
   return (
     <div role="group" aria-label={label} className="flex rounded-full bg-hairline p-1">

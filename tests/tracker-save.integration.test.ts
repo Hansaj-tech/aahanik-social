@@ -54,6 +54,22 @@ afterAll(async () => {
 })
 
 describe('saving ticks', () => {
+  it('a main task an admin has hidden is no longer needed for a Super day, and past days keep theirs', async () => {
+    const a = await person('hidden')
+    await applyTicks(a, on(MAIN, true, yesterday), TZ)
+    const last = adminDb().collection(COL.activities).doc(MAIN[2])
+    await last.update({ active: false })
+    forgetSettings()
+    try {
+      await applyTicks(a, on(MAIN.slice(0, 2)), TZ)
+      expect(await read(a)).toMatchObject({ rajipo: 30 + 20 + 2 * BONUS, perfectDaysCount: 2, streak: 2 })
+      expect((await view(a)).activities.map((t) => t.id)).not.toContain(MAIN[2])
+    } finally {
+      await last.update({ active: true })
+      forgetSettings()
+    }
+  })
+
   it('saves a group at once, and saving it again changes nothing', async () => {
     const a = await person('group')
     const res = await applyTicks(a, on([...MAIN, EXTRA]), TZ)

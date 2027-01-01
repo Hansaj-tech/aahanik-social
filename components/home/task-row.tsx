@@ -66,11 +66,8 @@ export function TaskRow({
         <div
           ref={swipe.row}
           {...swipe.handlers}
-          className={cn(
-            // Below 360px the row tightens, so a long word in the name never runs under the buttons.
-            'relative flex touch-pan-y items-center pr-4 transition-colors duration-150 max-[359px]:pr-3',
-            done ? 'bg-surface-elevated has-[>button:active]:bg-hairline' : 'bg-background has-[>button:active]:bg-surface-elevated',
-          )}
+          // Below 360px the row tightens, so a long word in the name never runs under the buttons.
+          className="relative flex touch-pan-y items-center bg-background pr-4 transition-colors duration-150 has-[>button:active]:bg-surface-elevated max-[359px]:pr-3"
         >
           <button
             type="button"
@@ -81,7 +78,7 @@ export function TaskRow({
           >
             <span className="flex h-6 w-6 shrink-0 items-center justify-center">
               <span
-                onAnimationEnd={() => setPop(false)}
+                onAnimationEnd={(e) => e.target === e.currentTarget && setPop(false)}
                 className={cn(
                   'flex h-6 w-6 items-center justify-center rounded-lg border-2 transition-[border-color,background-color,box-shadow,scale] duration-100 group-active:scale-90',
                   done
@@ -94,15 +91,8 @@ export function TaskRow({
               </span>
             </span>
             <span className="min-w-0 flex-1">
-              <span
-                className={cn(
-                  'block font-display text-body font-normal',
-                  done ? 'text-muted-foreground line-through' : 'text-ink',
-                )}
-              >
-                {task.name}
-              </span>
-              </span>
+              <span className="block font-display text-body font-normal text-ink">{task.name}</span>
+            </span>
           </button>
 
           {/* Only what this task has: its reminder time, then its reading, video or link. */}

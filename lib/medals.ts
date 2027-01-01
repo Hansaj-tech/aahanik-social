@@ -52,3 +52,8 @@ export const MEDAL_IDS = MEDALS.map((m) => m.id) as [MedalId, ...MedalId[]]
 export const progress = (m: Medal, s: MedalStats) => Math.min(m.goal, m.have(s))
 export const isEarned = (m: Medal, s: MedalStats) => m.have(s) >= m.goal
 export const earnedMedals = (s: MedalStats): MedalId[] => MEDALS.filter((m) => isEarned(m, s)).map((m) => m.id)
+/** The hardest earned ones first, then the rest with the closest to being earned in front. */
+export const medalsToShow = (s: MedalStats): Medal[] => {
+  const part = (m: Medal) => progress(m, s) / m.goal
+  return [...MEDALS.filter((m) => isEarned(m, s)).reverse(), ...MEDALS.filter((m) => !isEarned(m, s)).sort((a, b) => part(b) - part(a))]
+}

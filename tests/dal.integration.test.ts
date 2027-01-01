@@ -11,8 +11,9 @@ import { getTracker, setActivity } from '@/lib/dal/tracker'
 import { getMemberBreakdown, getMemberLogs, getReportRows, listMembers } from '@/lib/dal/admin-logs'
 import { exportMyData } from '@/lib/dal/export-data'
 import { getLeaderboard } from '@/lib/dal/leaderboard'
-import { createUserFromOnboarding, getMyStats, getPublicProfile, searchUsers, setMissingDetails, setRole } from '@/lib/dal/users'
+import { createUserFromOnboarding, getMyStats, getPublicProfile, searchUsers, setMissingDetails, setRole, updateProfile } from '@/lib/dal/users'
 import { GUN_POST_POINTS } from '@/lib/constants'
+import { usernameFor } from '@/lib/format'
 import type { Actor } from '@/lib/policy'
 import { activeDateFor } from '@/lib/policy'
 
@@ -405,19 +406,25 @@ describe('Users', () => {
     expect(await setRole(ADMIN, `${run}_alice`.slice(0, 20), 'kshetra_admin', ['K1'])).toEqual({ ok: true })
   })
 
-  it('rejects duplicate usernames', async () => {
-    const r = await createUserFromOnboarding({
-      uid: `${run}_dup`,
-      verifiedEmail: null,
-      avatarUrl: null,
-      username: bobUsername(),
-      displayName: 'Dup',
-      kshetra: 'K1',
-      timezone: 'Asia/Kolkata',
-      birthDate: '2000-01-01',
-      gender: 'female' as const,
-    })
-    expect(r).toEqual({ ok: false, error: 'That username is taken' })
+  it('gives people with the same name different usernames, even at the same moment', async () => {
+    const displayName = `Asha ${run}`
+    const join = (n: number) =>
+      createUserFromOnboarding({
+        uid: `${run}_same${n}`,
+        verifiedEmail: null,
+        avatarUrl: null,
+        displayName,
+        kshetra: 'K1',
+        timezone: 'Asia/Kolkata',
+        birthDate: '2000-01-01',
+        gender: 'female' as const,
+      })
+    await Promise.all([1, 2, 3].map(join))
+    for (const n of [4, 5, 6, 7, 8, 9, 10, 11, 12]) await join(n)
+    const all = await Promise.all(Array.from({ length: 12 }, async (_, i) => (await adminDb().collection(COL.users).doc(`${run}_same${i + 1}`).get()).data()!.username))
+    expect(all.sort()).toEqual(Array.from({ length: 12 }, (_, i) => usernameFor(displayName, i + 1)).sort())
+    const owner = await adminDb().collection(COL.usernames).doc(usernameFor(displayName, 12)).get()
+    expect(owner.data()).toEqual({ uid: `${run}_same12` })
   })
 
   it('creates a new account exactly once on double submit', async () => {
@@ -425,16 +432,27 @@ describe('Users', () => {
       uid: `${run}_fresh`,
       verifiedEmail: `${run}@example.com`,
       avatarUrl: null,
-      username: `${run}_fresh`.slice(0, 20),
       displayName: 'Fresh',
       kshetra: 'K1',
       timezone: 'Asia/Kolkata',
       birthDate: '2000-01-01',
       gender: 'female' as const,
     }
-    expect(await createUserFromOnboarding(input)).toEqual({ ok: true })
-    expect(await createUserFromOnboarding(input)).toEqual({ ok: true }) // double submit, not a duplicate-username error
+    await createUserFromOnboarding(input)
+    await createUserFromOnboarding(input) // double submit: no second username
+    expect((await adminDb().collection(COL.usernames).where('uid', '==', input.uid).get()).size).toBe(1)
     const stats = await getMyStats({ id: input.uid, role: 'member', kshetra: 'K1', adminKshetras: [] })
     expect(stats.rajipo).toBe(0)
+  })
+
+  it('editing your own profile never changes your username or a saved bio', async () => {
+    const ref = adminDb().collection(COL.users).doc(`${run}_fresh`)
+    await ref.update({ bio: 'kept' })
+    const before = (await ref.get()).data() as UserDoc
+    const me: Actor = { id: before.uid, role: 'member', kshetra: 'K1', adminKshetras: [] }
+    const input = { displayName: 'Renamed', kshetra: 'K2', birthDate: '2000-02-03', username: 'sneaky', bio: null }
+    expect(await updateProfile(me, input)).toEqual({ ok: true })
+    const after = (await ref.get()).data() as UserDoc
+    expect(after).toMatchObject({ displayName: 'Renamed', kshetra: 'K2', birthMonthDay: '02-03', username: before.username, usernameLower: before.usernameLower, bio: 'kept' })
   })
 })
