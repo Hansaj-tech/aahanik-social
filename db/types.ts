@@ -172,6 +172,8 @@ export interface GunDoc {
   rejectReason: string | null
   /** Set once the author edits the body after posting — shown as a small "edited" mark, same as WhatsApp. */
   editedAt?: string | null
+  /** True once the author has been paid GUN_POST_POINTS — an edit sends an approved ગુણ back for review, and re-approval must not pay again. */
+  postPointsAwarded?: boolean
   /** One of config/app's gunHashtags presets, or null — never a freeform string from the client. */
   hashtag?: string | null
 }
