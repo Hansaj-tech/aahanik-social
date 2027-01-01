@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useTransition } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { getRedirectResult, signInWithPopup, signInWithRedirect, type UserCredential } from 'firebase/auth'
 import { auth, googleProvider } from '@/lib/firebase'
+import { safeRedirectPath } from '@/lib/policy'
 
 /** True when Firebase's sign-in pages are served from this very site. Only then can the whole page go
  * to Google and back, which needs no second tab. Elsewhere (previews, localhost) a pop-up is used. */
@@ -32,9 +33,7 @@ export function GoogleSignInButton() {
         body: JSON.stringify({ idToken }),
       })
       if (!res.ok) throw new Error('Sign-in failed')
-      const next = searchParams.get('redirect_url') ?? '/'
-      // Only ever a path on this site.
-      router.push(/^\/(?![/\\])/.test(next) ? next : '/')
+      router.push(safeRedirectPath(searchParams.get('redirect_url')))
       router.refresh()
     },
     [router, searchParams],

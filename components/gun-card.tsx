@@ -122,6 +122,9 @@ export function GunCard({
         if (status === 'rejected') {
           setStatus(res.data)
           toast.success('Sent for approval again')
+        } else if (status === 'approved') {
+          setStatus(res.data)
+          toast.success('Edited — sent for approval again')
         } else setEditedAt(new Date().toISOString())
       } else toast.error(res.error)
     })

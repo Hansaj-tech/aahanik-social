@@ -7,7 +7,7 @@ import { acknowledgeBadgeCelebration, acknowledgeLogsNotice, acknowledgeYearInAa
 import type { TickChange } from '@/lib/ticks'
 import { dateKey } from './schemas'
 import { run, type Result } from '@/lib/dal/result'
-import { isValidTimeZone } from '@/lib/policy'
+import { canChangeTimezone, isValidTimeZone } from '@/lib/policy'
 
 const activityId = z.string().regex(/^[a-z0-9-]{2,40}$/)
 
@@ -37,7 +37,7 @@ export async function syncTimezoneAction(tz: string): Promise<Result<{ changed: 
   return run(async () => {
     const me = await requireUser()
     const value = z.string().max(64).parse(tz)
-    if (!isValidTimeZone(value) || value === me.timezone) return { changed: false }
+    if (!isValidTimeZone(value) || value === me.timezone || !canChangeTimezone(me.timezoneChangedAt)) return { changed: false }
     await setTimezone(toActor(me), value)
     revalidatePath('/')
     return { changed: true }

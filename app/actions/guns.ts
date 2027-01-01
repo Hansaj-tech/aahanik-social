@@ -122,6 +122,7 @@ export async function editGunAction(input: z.input<typeof editSchema>): Promise<
     const { id, body } = editSchema.parse(input)
     const status = await editGun(toActor(me), id, body)
     revalidatePath('/feed')
+    revalidatePath('/admin')
     revalidatePath(`/gun/${id}`)
     revalidatePath(`/u/${me.username}`)
     return status

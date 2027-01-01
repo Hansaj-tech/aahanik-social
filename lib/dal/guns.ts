@@ -5,6 +5,7 @@ import { adminDb, COL, SUBCOL, type GunCommentDoc, type GunDoc, type GunOtherPer
 import { getConfig } from '@/lib/dal/config'
 import {
   canEditGun,
+  isOwnPhotoPath,
   canHideGun,
   canSeeMembers,
   canModerate,
@@ -125,7 +126,7 @@ export async function createGun(
   // without checking. Without this, anyone could attach someone else's already-uploaded
   // private photo (if they ever saw its path) to a ગુણ of their own, and it would render
   // for every viewer that ગુણ is visible to.
-  if (input.photoPath && !input.photoPath.startsWith(`guns/${actor.id}/`)) throw new GunError('Invalid photo')
+  if (input.photoPath && !isOwnPhotoPath(actor.id, input.photoPath)) throw new GunError('Invalid photo')
 
   // Only one of the admin's current presets — never a freeform tag typed around validation.
   let hashtag: string | null = null
@@ -307,16 +308,23 @@ export async function setHidden(actor: Actor, id: string, hidden: boolean): Prom
 
 // ---------- Edit / Delete ----------
 
-/** The author can edit their own ગુણ's text at any time. One that was sent back goes to the
- * moderators again. Otherwise its status is untouched: an approved one stays visible the whole
- * time, with editedAt marking that it changed, same as a WhatsApp "edited" tag. */
+/** The author can edit their own ગુણ's text at any time except while it's hidden. One that was
+ * sent back, or one that was already approved, goes to the moderators again — otherwise an
+ * approved ગુણ could be rewritten into anything and stay public. Otherwise its status is
+ * untouched: a pending one stays pending, with editedAt marking that it changed, same as a
+ * WhatsApp "edited" tag. */
 export async function editGun(actor: Actor, id: string, body: string): Promise<GunStatus> {
   const ref = adminDb().collection(COL.guns).doc(id)
   return adminDb().runTransaction(async (tx) => {
     const g = (await tx.get(ref)).data() as GunDoc | undefined
     if (!g || !canEditGun(actor, g)) throw new GunError('Not authorized')
+    if (g.status === 'hidden') throw new GunError('This ગુણ was hidden by the person it is about, so it can’t be edited')
     if (g.status === 'rejected') {
       tx.update(ref, { body, status: 'pending', rejectReason: null, reviewedBy: null })
+      return 'pending'
+    }
+    if (g.status === 'approved') {
+      tx.update(ref, { body, status: 'pending', approvedAt: null, reviewedBy: null })
       return 'pending'
     }
     tx.update(ref, { body, editedAt: new Date().toISOString() })
