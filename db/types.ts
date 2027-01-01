@@ -39,10 +39,16 @@ export interface UserDoc {
   birthDate: string | null // 'YYYY-MM-DD', collected at onboarding; null for members who joined before this existed
   /** 'MM-DD', denormalized from birthDate so "who's having a birthday today" can be a plain equality filter, not a full scan. */
   birthMonthDay: string | null
+  timezoneChangedAt?: string | null // ISO datetime of the last change; absent on older docs
   sawLogsNotice: boolean
   /** Highest badge tier index (into achievementStages) already celebrated — server-tracked so it survives across devices. -1 = none yet. */
   lastCelebratedBadgeIndex: number
   fcmTokens: string[]
+  /** Signed-out session cookies, `${expSeconds}:${sha256}` — getSession rejects these (lib/dal/session.ts). */
+  revokedSessions?: string[]
+  /** Photo uploads today (uploadDay = UTC date key) — caps lib/dal/uploads.ts at DAILY_UPLOAD_LIMIT. */
+  uploadDay?: string
+  uploadCount?: number
   createdAt: string // ISO datetime
 }
 
@@ -164,6 +170,8 @@ export interface GunDoc {
   rejectReason: string | null
   /** Set once the author edits the body after posting — shown as a small "edited" mark, same as WhatsApp. */
   editedAt?: string | null
+  /** True once the author has been paid GUN_POST_POINTS — an edit sends an approved ગુણ back for review, and re-approval must not pay again. */
+  postPointsAwarded?: boolean
   /** One of config/app's gunHashtags presets, or null — never a freeform string from the client. */
   hashtag?: string | null
 }

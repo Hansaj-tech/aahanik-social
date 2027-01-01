@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { signInWithPopup } from 'firebase/auth'
 import { auth, googleProvider } from '@/lib/firebase'
+import { safeRedirectPath } from '@/lib/policy'
 
 export function GoogleSignInButton() {
   const router = useRouter()
@@ -23,7 +24,7 @@ export function GoogleSignInButton() {
           body: JSON.stringify({ idToken }),
         })
         if (!res.ok) throw new Error('Sign-in failed')
-        router.push(searchParams.get('redirect_url') || '/')
+        router.push(safeRedirectPath(searchParams.get('redirect_url')))
         router.refresh()
       } catch {
         setError('Sign-in failed. Please try again.')

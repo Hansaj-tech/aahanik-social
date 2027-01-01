@@ -53,6 +53,37 @@ export function canEditGun(actor: Actor, gun: GunAccess): boolean {
   return actor.id === gun.authorId
 }
 
+/** A photo path is only accepted in the exact shape lib/dal/uploads.ts writes, under the actor's own uid — no `..` or other tricks. */
+export function isOwnPhotoPath(actorId: string, path: string): boolean {
+  const m = /^guns\/([A-Za-z0-9_-]+)\/\d+-[0-9a-f]{8}\.(jpg|png|webp|heic|heif)$/.exec(path)
+  return !!m && m[1] === actorId
+}
+
+/** Post-sign-in redirect target: same-site paths only, never another origin (`//x`, `https://x`).
+ * Backslashes and control chars are refused too: browsers treat `\\` as `/` and strip tabs/newlines, so `/\t/x` becomes `//x`. */
+export function safeRedirectPath(raw: string | null): string {
+  return raw && raw.startsWith('/') && !raw.startsWith('//') && !/[\\\x00-\x1f]/.test(raw) ? raw : '/'
+}
+
+/** Timezone can change at most once per day, so it can't be flipped back and forth to tick extra dates. */
+export const TIMEZONE_CHANGE_COOLDOWN_MS = 24 * 3600_000
+export function canChangeTimezone(changedAt: string | null | undefined, now: Date = new Date()): boolean {
+  return !changedAt || now.getTime() - new Date(changedAt).getTime() >= TIMEZONE_CHANGE_COOLDOWN_MS
+}
+
+/** Signed-out session cookies, stored as `${expSeconds}:${sha256}` on the user doc. Drops entries
+ * whose cookie has expired anyway (so the list stays short) and adds the new one. */
+export function addRevokedSession(list: string[] | undefined, entry: string, nowSec: number): string[] {
+  return [...(list ?? []).filter((e) => Number(e.split(':')[0]) > nowSec), entry]
+}
+
+export const DAILY_UPLOAD_LIMIT = 30
+/** Today's upload count after one more upload, or null once the daily cap is reached. */
+export function nextUploadCount(day: string | undefined, count: number | undefined, today: string, limit = DAILY_UPLOAD_LIMIT): number | null {
+  const used = day === today ? (count ?? 0) : 0
+  return used >= limit ? null : used + 1
+}
+
 // ---------- Daily Aahanik ----------
 
 export function addDays(dateKey: string, delta: number): string {

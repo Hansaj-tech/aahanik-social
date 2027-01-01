@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   activeDateFor,
   canEditGun,
+  canChangeTimezone,
+  addRevokedSession,
+  nextUploadCount,
+  isOwnPhotoPath,
+  safeRedirectPath,
   canHideGun,
   canModerate,
   canViewGun,
@@ -91,4 +96,40 @@ it('finds the badge tier for a Rajipo total', () => {
 
 it('escapes LIKE wildcards', () => {
   expect(escapeLike('50%_off\\')).toBe('50\\%\\_off\\\\')
+})
+
+describe('security helpers', () => {
+  it('accepts only the uploader’s own photo path, in the exact upload shape', () => {
+    expect(isOwnPhotoPath('u1', 'guns/u1/1700000000000-ab12cd34.jpg')).toBe(true)
+    expect(isOwnPhotoPath('u1', 'guns/u2/1700000000000-ab12cd34.jpg')).toBe(false)
+    expect(isOwnPhotoPath('u1', 'guns/u1/../u2/1700000000000-ab12cd34.jpg')).toBe(false)
+    expect(isOwnPhotoPath('u1', 'guns/u1/1700000000000-ab12cd34.svg')).toBe(false)
+  })
+  it('only redirects to same-site paths', () => {
+    expect(safeRedirectPath('/feed?x=1')).toBe('/feed?x=1')
+    expect(safeRedirectPath(null)).toBe('/')
+    expect(safeRedirectPath('https://evil.example')).toBe('/')
+    expect(safeRedirectPath('//evil.example')).toBe('/')
+    expect(safeRedirectPath('/\\evil.example')).toBe('/')
+    expect(safeRedirectPath('/\t/evil.example')).toBe('/')
+  })
+  it('allows one timezone change per day', () => {
+    const now = new Date('2026-12-31T12:00:00Z')
+    expect(canChangeTimezone(null, now)).toBe(true)
+    expect(canChangeTimezone('2026-12-31T00:00:00Z', now)).toBe(false)
+    expect(canChangeTimezone('2026-12-30T11:00:00Z', now)).toBe(true)
+  })
+})
+
+describe('sign-out and upload limits', () => {
+  it('keeps only unexpired revoked sessions and adds the new one', () => {
+    expect(addRevokedSession(['100:old', '300:live'], '400:new', 200)).toEqual(['300:live', '400:new'])
+    expect(addRevokedSession(undefined, '400:new', 200)).toEqual(['400:new'])
+  })
+  it('caps uploads per day and resets the next day', () => {
+    expect(nextUploadCount(undefined, undefined, '2027-01-01', 2)).toBe(1)
+    expect(nextUploadCount('2027-01-01', 1, '2027-01-01', 2)).toBe(2)
+    expect(nextUploadCount('2027-01-01', 2, '2027-01-01', 2)).toBeNull()
+    expect(nextUploadCount('2026-12-31', 2, '2027-01-01', 2)).toBe(1)
+  })
 })

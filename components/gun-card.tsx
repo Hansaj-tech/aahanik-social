@@ -119,6 +119,7 @@ export function GunCard({
         setBody(trimmed)
         setEditedAt(new Date().toISOString())
         setEditing(false)
+        if (res.data.status === 'pending' && gun.status === 'approved') toast.success('Edited — sent for approval again')
       } else toast.error(res.error)
     })
   }

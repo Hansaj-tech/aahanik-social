@@ -24,6 +24,8 @@ export const SUBCOL = {
   chaturmasProgress: 'chaturmasProgress',
   praises: 'praises',
   comments: 'comments',
+  /** guns/{id}/commentRewards/{uid} — exists once that person was paid for commenting on this ગુણ */
+  commentRewards: 'commentRewards',
   readings: 'readings',
   seenAnnouncements: 'seenAnnouncements',
 } as const
