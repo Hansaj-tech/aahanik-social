@@ -9,22 +9,19 @@ export function NoAahanik({ on, today, onToggle }: { on: boolean; today: boolean
       type="button"
       aria-pressed={on}
       onClick={onToggle}
-      className={cn(
-        'flex w-full items-center gap-3 rounded-3xl border border-orange-100 px-4 py-3.5 text-left shadow-card transition-transform duration-150 active:scale-[0.98] dark:border-hairline',
-        on ? 'bg-surface' : 'bg-white dark:bg-background',
-      )}
+      className="flex w-full items-center gap-3 rounded-2xl border border-hairline bg-background p-4 text-left shadow-card transition-transform duration-150 active:scale-[0.98]"
     >
       <span
         aria-hidden
         className={cn(
           'flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2',
-          on ? 'border-ink-soft bg-ink-soft text-white dark:text-background' : 'border-orange-200 dark:border-hairline',
+          on ? 'border-ink-soft bg-ink-soft text-background' : 'border-outline',
         )}
       >
         {on && <Minus className="h-3.5 w-3.5" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium leading-snug text-orange-900 dark:text-ink">{today ? 'No Aahanik today' : 'No Aahanik that day'}</span>
+        <span className="block font-display text-body font-normal text-ink">{today ? 'No Aahanik today' : 'No Aahanik that day'}</span>
         <span className="block text-caption text-muted-foreground">No Rajipo, but reporting it keeps your streak.</span>
       </span>
     </button>

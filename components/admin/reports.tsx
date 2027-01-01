@@ -9,6 +9,7 @@ import { ChevronRight, Download, FullDayIcon, SparkleIcon, StreakIcon, UsersIcon
 import { TapLink } from '@/components/tap-link'
 import { UserAvatar } from '@/components/user-avatar'
 import { KSHETRAS } from '@/lib/constants'
+import { politeName } from '@/lib/format'
 import { byKshetra, pct, reportCsv, summarize, type ReportRow } from '@/lib/kshetra-report'
 
 const num = (n: number) => n.toLocaleString('en-IN')
@@ -77,7 +78,7 @@ export function Reports({ rows, date }: { rows: ReportRow[]; date: string }) {
                   <TapLink href={`/admin/users/${r.username}`} className="flex items-center gap-3 px-4 py-3 active:bg-surface">
                     <UserAvatar name={r.displayName} src={r.avatarUrl} className="h-9 w-9 shrink-0" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-body font-medium">{r.displayName}</span>
+                      <span className="block truncate text-body font-medium">{politeName(r)}</span>
                       <span className="block truncate text-caption text-muted-foreground">
                         {r.streak ? `${r.streak} ${r.streak === 1 ? 'day' : 'days'} in a row` : 'No streak now'}
                       </span>

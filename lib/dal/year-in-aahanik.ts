@@ -1,27 +1,18 @@
 import 'server-only'
 import { adminDb, COL, SUBCOL, type ActivityLogDoc, type GunDoc, type UserDoc } from '@/db'
-import { tierIndex, type Actor } from '@/lib/policy'
-import { GUN_POST_POINTS, GUN_PRAISE_POINTS } from '@/lib/constants'
-
-/** Same run-length algorithm as lib/dal/monthly-report.ts's longestRun, over whatever
- * date range the caller already filtered perfectDays to. */
-function longestRun(dates: string[]): number {
-  if (dates.length === 0) return 0
-  const sorted = [...dates].sort()
-  let best = 1
-  let run = 1
-  for (let i = 1; i < sorted.length; i++) {
-    const prev = new Date(`${sorted[i - 1]}T00:00:00Z`)
-    const cur = new Date(`${sorted[i]}T00:00:00Z`)
-    const diffDays = Math.round((cur.getTime() - prev.getTime()) / 86_400_000)
-    run = diffDays === 1 ? run + 1 : 1
-    best = Math.max(best, run)
-  }
-  return best
-}
+import { birthdayIn } from '@/lib/birthday'
+import { GUN_POST_POINTS, type Gender } from '@/lib/constants'
+import { longestRun } from '@/lib/policy'
+import { isRecorded } from '@/lib/tracker-summary'
 
 export interface YearInAahanikData {
+  /** The year of the birthday it ends on, which is also how it is remembered as seen. */
   year: number
+  /** From the last birthday (included) to this one (not included). */
+  from: string
+  to: string
+  displayName: string
+  gender: Gender | null
   tasksCompleted: number
   gunsWritten: number
   gunsReceived: number
@@ -29,72 +20,55 @@ export interface YearInAahanikData {
   bestStreak: number
   perfectDays: number
   rajipoEarned: number
-  rajipo: number
-  tierIndex: number
   kshetra: string
-  kshetraRank: number | null
+  kshetraRank: number
   kshetraSize: number
 }
 
-/** Everything behind the birthday "Year in Aahanik" celebration, for Jan 1 of `year` through
- * today. Rajipo earned is an approximation (task points + perfect-day bonus + ગુણ written/praise
- * at their fixed point values) — it leaves out ગુણ-comment Rajipo, which nobody tracks per
- * range, since this is a celebratory recap, not an accounting statement. */
-export async function getYearInAahanik(actor: Actor, me: Pick<UserDoc, 'rajipo' | 'kshetra'>, stages: number[], year: number): Promise<YearInAahanikData> {
-  const start = `${year}-01-01`
-  const startIso = `${start}T00:00:00.000Z`
-  const userRef = adminDb().collection(COL.users).doc(actor.id)
-
+/** Everything behind the birthday "Year in Aahanik": from their last birthday to the one in `year`.
+ * Rajipo earned leaves out what came from commenting on and praising ગુણ, which nobody tracks per
+ * range — this is a celebratory recap, not an accounting statement. */
+export async function getYearInAahanik(me: UserDoc & { birthMonthDay: string }, year: number): Promise<YearInAahanikData> {
+  const from = birthdayIn(year - 1, me.birthMonthDay)
+  const to = birthdayIn(year, me.birthMonthDay)
+  const userRef = adminDb().collection(COL.users).doc(me.uid)
   // Matching lib/dal/guns.ts's getProfileGuns: an explicit descending orderBy on createdAt, so
   // this uses the same (authorId/subjectId, status, createdAt DESC) composite index that's
   // already deployed — the implicit ascending sort a bare range filter asks for needs a
   // different, undeployed index and fails at query time.
+  const guns = (who: 'authorId' | 'subjectId') =>
+    adminDb().collection(COL.guns).where(who, '==', me.uid).where('status', '==', 'approved').where('createdAt', '>=', from).where('createdAt', '<', to).orderBy('createdAt', 'desc')
+
   const [logsSnap, perfectSnap, writtenCountSnap, receivedSnap, kshetraSnap] = await Promise.all([
-    userRef.collection(SUBCOL.activityLogs).where('date', '>=', start).get(),
-    userRef.collection(SUBCOL.perfectDays).where('date', '>=', start).get(),
-    adminDb().collection(COL.guns).where('authorId', '==', actor.id).where('status', '==', 'approved').where('createdAt', '>=', startIso).orderBy('createdAt', 'desc').count().get(),
-    adminDb().collection(COL.guns).where('subjectId', '==', actor.id).where('status', '==', 'approved').where('createdAt', '>=', startIso).orderBy('createdAt', 'desc').get(),
-    adminDb().collection(COL.users).where('kshetra', '==', me.kshetra).get(),
+    userRef.collection(SUBCOL.activityLogs).where('date', '>=', from).where('date', '<', to).get(),
+    userRef.collection(SUBCOL.perfectDays).where('date', '>=', from).where('date', '<', to).get(),
+    guns('authorId').count().get(),
+    guns('subjectId').get(),
+    adminDb().collection(COL.users).where('kshetra', '==', me.kshetra).select('rajipo').get(),
   ])
 
-  let tasksCompleted = 0
-  let taskPoints = 0
-  for (const doc of logsSnap.docs) {
-    const log = doc.data() as ActivityLogDoc
-    const entries = Object.values(log.activities)
-    tasksCompleted += entries.length
-    taskPoints += entries.reduce((s, e) => s + e.points, 0)
-  }
-
-  const perfectDates = perfectSnap.docs.map((d) => d.id)
-  const bonusPoints = perfectSnap.docs.reduce((s, d) => s + (d.data().bonusPoints ?? 0), 0)
-
+  const logs = logsSnap.docs.map((d) => d.data() as ActivityLogDoc)
+  const tasks = logs.flatMap((l) => Object.values(l.activities))
   const gunsWritten = writtenCountSnap.data().count
   const received = receivedSnap.docs.map((d) => d.data() as GunDoc)
-  const praiseReceived = received.reduce((s, g) => s + g.praiseCount, 0)
-
-  const rajipoEarned = taskPoints + bonusPoints + gunsWritten * GUN_POST_POINTS + praiseReceived * GUN_PRAISE_POINTS
-
-  // Same tie-break as lib/dal/leaderboard.ts's rank(): perfect days first, then lifetime
-  // Rajipo, so a member who skipped a task can't out-rank a 100%-day streak on raw points.
-  const kshetraSorted = kshetraSnap.docs
-    .map((d) => d.data() as UserDoc)
-    .sort((a, b) => b.perfectDaysCount - a.perfectDaysCount || b.rajipo - a.rajipo || (a.displayName ?? '').localeCompare(b.displayName ?? ''))
-  const idx = kshetraSorted.findIndex((u) => u.uid === actor.id)
 
   return {
     year,
-    tasksCompleted,
+    from,
+    to,
+    displayName: me.displayName,
+    gender: me.gender ?? null,
+    tasksCompleted: tasks.length,
     gunsWritten,
     gunsReceived: received.length,
-    praiseReceived,
-    bestStreak: longestRun(perfectDates),
-    perfectDays: perfectDates.length,
-    rajipoEarned,
-    rajipo: me.rajipo,
-    tierIndex: stages.length ? tierIndex(me.rajipo, stages) : -1,
+    praiseReceived: received.reduce((n, g) => n + g.praiseCount, 0),
+    // The same rule as the streak on home: any recorded day counts.
+    bestStreak: longestRun(logs.filter((l) => isRecorded({ ids: Object.keys(l.activities), none: l.none ?? false })).map((l) => l.date)),
+    perfectDays: perfectSnap.size,
+    rajipoEarned: tasks.reduce((n, t) => n + t.points, 0) + perfectSnap.docs.reduce((n, d) => n + (d.data().bonusPoints ?? 0), 0) + gunsWritten * GUN_POST_POINTS,
     kshetra: me.kshetra,
-    kshetraRank: idx >= 0 ? idx + 1 : null,
-    kshetraSize: kshetraSorted.length,
+    // As on the lifetime leaderboard: by Rajipo alone, and a tie shares the rank.
+    kshetraRank: 1 + kshetraSnap.docs.filter((d) => d.data().rajipo > me.rajipo).length,
+    kshetraSize: kshetraSnap.size,
   }
 }

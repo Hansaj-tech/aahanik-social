@@ -20,6 +20,7 @@ function pathDataOf(name) {
 const ICONS = {
   // Plain re-exports (single outline shape each)
   ArrowDown: 'arrow_downward',
+  ArrowRight: 'arrow_right_alt',
   ArrowUp: 'arrow_upward',
   AtSign: 'alternate_email',
   ChevronDown: 'keyboard_arrow_down',
@@ -31,14 +32,13 @@ const ICONS = {
   ExternalLink: 'open_in_new',
   Eye: 'visibility',
   EyeOff: 'visibility_off',
-  Heart: 'favorite',
   Lock: 'lock',
   Search: 'search',
   Pencil: 'edit',
-  PenLine: 'edit_note',
+  Compose: 'edit_square',
   Play: 'play_arrow',
+  PlayCircle: 'play_circle',
   Plus: 'add',
-  ShieldCheck: 'verified_user',
   UsersIcon: 'group',
   LogOut: 'logout',
   Trash: 'delete',
@@ -55,13 +55,12 @@ const ICONS = {
   ChaturmasIcon: 'auto_stories',
   AuditIcon: 'history',
   QuoteIcon: 'format_quote',
-  BellIcon: 'notifications',
   CakeIcon: 'cake',
-  StarIcon: 'star-fill',
   CameraIcon: 'photo_camera',
   GalleryIcon: 'photo_library',
   SparkleIcon: 'stars-fill',
   MenuIcon: 'menu',
+  SettingsIcon: 'settings',
 }
 
 // Needs both outline + fill, switched at runtime by a `weight="fill"` prop.
@@ -69,11 +68,13 @@ const FILLABLE = {
   Crown: 'crown',
   StreakIcon: 'bolt',
   FullDayIcon: 'verified',
-  AahanikTab: 'checklist',
+  AahanikTab: 'fact_check',
   LeaderboardTab: 'trophy',
   FeedTab: 'groups',
-  ProfileTab: 'account_circle',
+  ShieldCheck: 'verified_user',
   MicIcon: 'mic',
+  BellIcon: 'notifications',
+  Heart: 'favorite',
 }
 
 // Pairs of genuinely different icons (not an icon + its own "-fill" variant) that still

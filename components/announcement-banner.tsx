@@ -41,7 +41,7 @@ export function AnnouncementBanner({
             <div className={cn("min-h-0 overflow-hidden", i > 0 && "pt-2")}>
               <div className="flex items-start gap-3 rounded-2xl bg-genda-soft px-4 py-3 text-ink">
                 <NoticeIcon className="mt-1 h-5 w-5 shrink-0 text-genda-deep" />
-                <p className="flex-1 whitespace-pre-wrap text-body">
+                <p className="flex-1 whitespace-pre-wrap text-body leading-relaxed">
                   {a.message}
                 </p>
                 <Button

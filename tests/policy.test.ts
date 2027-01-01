@@ -18,7 +18,6 @@ import {
   memberKshetras,
   moderatedKshetras,
   streakFromDates,
-  tierIndex,
   type Actor,
 } from '@/lib/policy'
 
@@ -115,14 +114,6 @@ it('respects task date windows', () => {
   expect(isWithinWindow('2026-12-14', null, null)).toBe(true)
   expect(isWithinWindow('2026-12-14', '2026-12-15', null)).toBe(false)
   expect(isWithinWindow('2026-12-14', '2026-12-01', '2026-12-13')).toBe(false)
-})
-
-it('finds the badge tier for a Rajipo total', () => {
-  const stages = [1000, 5000, 10000]
-  expect(tierIndex(999, stages)).toBe(-1)
-  expect(tierIndex(1000, stages)).toBe(0)
-  expect(tierIndex(7000, stages)).toBe(1)
-  expect(tierIndex(99999, stages)).toBe(2)
 })
 
 it('escapes LIKE wildcards', () => {

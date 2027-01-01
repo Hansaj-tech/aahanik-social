@@ -25,7 +25,7 @@ An **Aahanik tracker** for BAPS devotees, with a social side. The home screen is
 
 ## The tracker
 
-- **Main Aahanik:** 10 tasks (2 Aarti, 3 Mansi, Vachnamrut, Swamini Vato, Nitya Prerna, Chesta, Pooja). Doing all of them makes a Super day.
+- **Main Aahanik:** 9 tasks (2 Aarti, 3 Mansi, Vachnamrut, Swamini Vato, Nitya Prerna, Chesta). Doing all of them makes a Super day.
 - **Bonus Rajipo:** extra Aarti (Mangla, Rajbhog, Shayan), 4th and 5th Mansi, Bhajan, Dhyan, Seva, Satsang Sabha, Niyam, and any task an admin adds (daily, or one-time with dates).
 - **Ticking is instant:** each tick adds that task's Rajipo, and unticking removes it. Before 6 AM local time you are still filling in yesterday. The server works out the day from the user's saved timezone, so the browser never chooses the date.
 - **Streaks** count days in a row with anything recorded: any tick, or "No Aahanik". They are worked out from the days themselves on every tick, so they can't drift. Each task also shows its own streak.

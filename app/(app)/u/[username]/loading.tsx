@@ -2,14 +2,13 @@ import { Bone, PageSkeleton } from '@/components/skeletons'
 
 export default function Loading() {
   return (
-    <PageSkeleton>
-      <div className="h-24 [background:var(--gradient-band)]" />
-      <div className="flex flex-col gap-3 px-4">
-        <Bone className="-mt-11 h-[88px] w-[88px] rounded-full ring-4 ring-white" />
-        <Bone className="h-9 w-52" />
-        <Bone className="h-6 w-40" />
-        <Bone className="mt-3 h-52 rounded-[24px]" />
-      </div>
+    <PageSkeleton className="flex flex-col items-center px-4 pt-6">
+      <Bone className="h-14 w-14 rounded-full" />
+      <Bone className="mt-3 h-7 w-44" />
+      <Bone className="mt-1 h-4 w-28" />
+      <Bone className="mt-6 h-11 w-full" />
+      <Bone className="mt-6 h-10 w-full rounded-full" />
+      <Bone className="mt-8 h-[84px] w-full" />
     </PageSkeleton>
   )
 }

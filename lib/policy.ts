@@ -193,16 +193,6 @@ export function isWithinWindow(date: string, start: string | null, end: string |
   return true
 }
 
-/** Badge tier index reached for a lifetime Rajipo total, or -1 if none yet. */
-export function tierIndex(rajipo: number, stages: number[]): number {
-  const sorted = [...stages].sort((a, b) => a - b)
-  let idx = -1
-  sorted.forEach((m, i) => {
-    if (rajipo >= m) idx = i
-  })
-  return idx
-}
-
 // ---------- Feed ----------
 
 /** Reddit-style hot score: praise decays with age. */

@@ -10,7 +10,7 @@ export function LogsNotice() {
   if (dismissed) return null
 
   return (
-    <div className="mb-3 flex items-center gap-3 rounded-2xl bg-secondary_alt px-4 py-3 text-body">
+    <div className="flex items-center gap-3 rounded-2xl bg-secondary_alt p-4 text-body">
       <p className="flex-1 text-muted-foreground">Your Kshetra admin can see your daily Aahanik log, to help and encourage you.</p>
       <Button
         size="sm"

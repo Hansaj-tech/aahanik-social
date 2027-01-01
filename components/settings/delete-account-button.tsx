@@ -33,7 +33,7 @@ export function DeleteAccountButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-body font-medium text-red-600 transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98] active:bg-surface"
+        className="flex h-12 w-full items-center gap-3 rounded-2xl px-3 text-left text-body font-medium text-destructive transition-[background-color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.98] active:bg-surface"
       >
         <Trash className="h-[18px] w-[18px]" />
         Delete account

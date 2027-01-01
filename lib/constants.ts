@@ -6,13 +6,16 @@ export const KSHETRAS = [
 ] as const
 export type Kshetra = (typeof KSHETRAS)[number]
 
+export const GENDERS = ['male', 'female'] as const
+export type Gender = (typeof GENDERS)[number]
+
 export const ACTIVITY_GROUPS = ['aarti', 'mansi', 'vanchan', 'pooja', 'other'] as const
 export type ActivityGroup = (typeof ACTIVITY_GROUPS)[number]
 export const GROUP_LABEL: Record<ActivityGroup, string> = {
   aarti: 'Aarti',
   mansi: 'Mansi',
   vanchan: 'Vanchan and shravan',
-  pooja: 'Chesta and pooja',
+  pooja: 'Chesta',
   other: 'Other',
 }
 
@@ -22,21 +25,20 @@ export const GROUP_LABEL: Record<ActivityGroup, string> = {
  * Activity ids match the live (Firebase) app so history can be imported.
  */
 export const DEFAULT_ACTIVITIES = [
-  { id: 'morning-aarti', name: 'Morning Aarti', group: 'aarti', kind: 'main' },
-  { id: 'evening-aarti', name: 'Evening Aarti', group: 'aarti', kind: 'main' },
-  { id: 'mansi-1', name: '1st Mansi', group: 'mansi', kind: 'main' },
-  { id: 'mansi-2', name: '2nd Mansi', group: 'mansi', kind: 'main' },
-  { id: 'mansi-3', name: '3rd Mansi', group: 'mansi', kind: 'main' },
-  { id: 'vachnamrut-vanchan', name: 'Vachnamrut Vanchan', group: 'vanchan', kind: 'main' },
-  { id: 'swamini-vato-vanchan', name: 'Swamini Vato Nu Vanchan', group: 'vanchan', kind: 'main' },
-  { id: 'nitya-prerna-shravan', name: 'Nitya Prerna Shravan', group: 'vanchan', kind: 'main' },
+  { id: 'morning-aarti', name: 'Shangar Aarti', group: 'aarti', kind: 'main' },
+  { id: 'evening-aarti', name: 'Sandhya Aarti', group: 'aarti', kind: 'main' },
+  { id: 'mansi-1', name: 'Mansi 1', group: 'mansi', kind: 'main' },
+  { id: 'mansi-2', name: 'Mansi 2', group: 'mansi', kind: 'main' },
+  { id: 'mansi-3', name: 'Mansi 3', group: 'mansi', kind: 'main' },
+  { id: 'vachnamrut-vanchan', name: 'Vachnamrut', group: 'vanchan', kind: 'main' },
+  { id: 'swamini-vato-vanchan', name: 'Swamini Vato', group: 'vanchan', kind: 'main' },
+  { id: 'nitya-prerna-shravan', name: 'Nitya Prerna', group: 'vanchan', kind: 'main' },
   { id: 'chesta', name: 'Chesta', group: 'pooja', kind: 'main' },
-  { id: 'pooja', name: 'Pooja', group: 'pooja', kind: 'main' },
   { id: 'mangla-aarti', name: 'Mangla Aarti', group: 'aarti', kind: 'bonus' },
   { id: 'rajbhog-aarti', name: 'Rajbhog Aarti', group: 'aarti', kind: 'bonus' },
   { id: 'shayan-aarti', name: 'Shayan Aarti', group: 'aarti', kind: 'bonus' },
-  { id: 'mansi-4', name: '4th Mansi', group: 'mansi', kind: 'bonus' },
-  { id: 'mansi-5', name: '5th Mansi', group: 'mansi', kind: 'bonus' },
+  { id: 'mansi-4', name: 'Mansi 4', group: 'mansi', kind: 'bonus' },
+  { id: 'mansi-5', name: 'Mansi 5', group: 'mansi', kind: 'bonus' },
   { id: 'bhajan', name: 'Bhajan', group: 'other', kind: 'bonus' },
   { id: 'dhyan', name: 'Dhyan', group: 'other', kind: 'bonus' },
   { id: 'seva', name: 'Seva', group: 'other', kind: 'bonus' },
@@ -45,17 +47,8 @@ export const DEFAULT_ACTIVITIES = [
 ] as const
 
 export const DEFAULT_POINTS = 10
-export const DEFAULT_ACHIEVEMENT_STAGES = [1000, 5000, 10000, 20000, 30000, 40000]
 /** Extra Rajipo on top of a main task's own points, awarded once a day when every active main task gets done. */
 export const DEFAULT_PERFECT_DAY_BONUS = 20
-export const BADGE_TIERS = [
-  { name: 'Bronze', color: '#b06a1f', emoji: '🥉' },
-  { name: 'Silver', color: '#8a96a8', emoji: '🥈' },
-  { name: 'Gold', color: '#d4a20b', emoji: '🥇' },
-  { name: 'Diamond', color: '#1aa3bf', emoji: '💎' },
-  { name: 'Platinum', color: '#7c5cd6', emoji: '🏆' },
-  { name: 'Divine', color: '#c85000', emoji: '✨' },
-] as const
 
 /** Before this local hour, you are still filling in yesterday's Aahanik. */
 export const DAY_START_HOUR = 3

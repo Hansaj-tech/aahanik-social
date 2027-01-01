@@ -2,55 +2,65 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Crown } from '@/components/icons'
+import { Button } from '@/components/base/buttons/button'
 import { FilterMenu } from '@/components/filter-menu'
+import { SegmentedButtons } from '@/components/segmented'
+import { StreakFlame } from '@/components/streak-flame'
 import { TapLink } from '@/components/tap-link'
 import { UserAvatar } from '@/components/user-avatar'
 import type { LeaderboardView, LeaderRow } from '@/lib/dal/leaderboard'
-import { withBhai } from '@/lib/format'
+import { politeName } from '@/lib/format'
 import { cn } from '@/lib/utils'
-
-type Mode = 'monthly' | 'lifetime'
 
 const pts = (n: number) => n.toLocaleString('en-IN')
 
-/**
- * Block geometry per place. The top face is a lit trapezoid whose outer edge
- * slants back; the front face fades to white so the podium melts into the sheet.
- */
-const BLOCK = {
-  1: { front: 'h-36 from-white/35 to-white/90', face: 'h-6 [clip-path:polygon(7%_0,93%_0,100%_100%,0_100%)]' },
-  2: { front: 'h-28 from-white/25 to-white/75', face: 'h-5 [clip-path:polygon(12%_0,100%_0,100%_100%,0_100%)]' },
-  3: { front: 'h-28 from-white/25 to-white/75', face: 'h-5 [clip-path:polygon(0_0,88%_0,100%_100%,0_100%)]' },
+/** The podium blocks are 3D pictures, drawn by scripts/trophy. Each column is as wide as its block. */
+const PLACE = {
+  1: { height: 742, rise: 240, avatar: 'h-18 w-18', ring: 'ring-[#ffb800]' },
+  2: { height: 630, rise: 120, avatar: 'h-14 w-14', ring: 'ring-[#aeb2c4]' },
+  3: { height: 554, rise: 0, avatar: 'h-14 w-14', ring: 'ring-[#c87c54]' },
 } as const
 
-/** One podium place: the person floats above a block that carries the big number. */
-function Place({ r, place, delay }: { r: LeaderRow | undefined; place: 1 | 2 | 3; delay: number }) {
-  const b = BLOCK[place]
+const after = (ms: number) => ({ '--d': `${ms}ms` }) as React.CSSProperties
+
+/** One podium place: the person stands on a block that carries the big number. */
+function Place({ r, place }: { r: LeaderRow | undefined; place: 1 | 2 | 3 }) {
+  const p = PLACE[place]
+  const src = `/leaderboard/podium-${place}.webp`
   return (
     <div className="flex min-w-0 flex-col items-center">
-      {r ? (
-        <TapLink href={`/u/${r.username}`} className="mb-3 flex max-w-full flex-col items-center">
-          {place === 1 && <Crown aria-hidden weight="fill" className="-mb-1 h-7 w-7 text-genda" />}
-          <UserAvatar
-            name={r.displayName}
-            src={r.avatarUrl}
-            className={cn('ring-2 ring-white/90 [&_span]:text-ink', place === 1 ? 'h-18 w-18' : 'h-16 w-16')}
-            fallbackClassName="bg-white"
-          />
-          <span className="mt-2 max-w-full truncate px-1 text-caption font-medium text-white">{r.isMe ? 'You' : withBhai(r.displayName)}</span>
-          <span className="text-caption tabular-nums text-white/90">{pts(r.points)}</span>
+      {r && (
+        <TapLink href={`/u/${r.username}`} className="podium-person mb-2 flex max-w-full flex-col items-center px-1" style={after(p.rise + 400)}>
+          <span className="relative">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a small fixed picture, already at its final size */}
+            {place === 1 && <img src="/leaderboard/crown.webp" alt="" width={56} height={56} className="podium-crown absolute -top-10 left-2 z-10 h-14 w-14 max-w-none" />}
+            <UserAvatar name={r.displayName} src={r.avatarUrl} className={cn('ring-3', p.avatar, p.ring)} />
+          </span>
+          <span className="mt-2 max-w-full truncate text-caption font-medium text-ink">{r.isMe ? 'You' : politeName(r)}</span>
+          <span className="mt-1 flex h-7 items-center rounded-full border border-hairline bg-background px-3 text-caption font-medium tabular-nums text-ink">{pts(r.points)}</span>
         </TapLink>
-      ) : (
-        <span aria-hidden className="mb-3" />
       )}
-      <span className="podium-rise flex w-full flex-col" style={{ animationDelay: `${delay}ms` }}>
-        <span aria-hidden className={cn('w-full bg-white/50', b.face)} />
-        <span className={cn('flex w-full justify-center bg-gradient-to-b pt-3 font-display text-hero text-white', b.front)}>{place}</span>
+      <span className="podium w-full overflow-hidden">
+        <span className="podium-rise relative block" style={after(p.rise)}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- as above */}
+          <img src={src} alt={`Place ${place}`} width={390} height={p.height} className="block h-auto w-full" />
+          <span aria-hidden className="podium-glint absolute inset-0" style={{ ...after(1500 - p.rise), maskImage: `url(${src})` }} />
+        </span>
       </span>
     </div>
   )
 }
+
+/** Gold dust rising behind first place: where each speck starts, its size, and when. */
+const DUST = [
+  [30, 4, 0],
+  [41, 3, 1300],
+  [50, 4, 2300],
+  [58, 3, 700],
+  [68, 4, 1800],
+  [36, 3, 2900],
+  [63, 3, 3200],
+]
 
 function Row({ r }: { r: LeaderRow }) {
   return (
@@ -58,15 +68,22 @@ function Row({ r }: { r: LeaderRow }) {
       <TapLink
         href={`/u/${r.username}`}
         className={cn(
-          'flex items-center gap-3 rounded-2xl bg-background px-4 py-3 shadow-[0_1px_2px_rgba(28,28,30,0.04),0_4px_14px_rgba(28,28,30,0.07)] transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.98]',
-          r.isMe && 'ring-2 ring-(--tone-other)',
+          'flex min-h-17 items-center gap-3 rounded-2xl border px-4 py-3 transition-transform duration-150 ease-[var(--ease-out)] active:scale-[0.98]',
+          r.isMe ? 'border-brand-600' : 'border-hairline',
         )}
       >
-        <span className="w-6 shrink-0 text-body tabular-nums text-muted-foreground">{r.rank}</span>
-        <UserAvatar name={r.displayName} src={r.avatarUrl} streak={r.streak} className="h-11 w-11" />
+        {/* No rank until there is something to rank. */}
+        <span className="min-w-5 shrink-0 text-body tabular-nums text-muted-foreground">{r.points > 0 ? r.rank : '–'}</span>
+        <UserAvatar name={r.displayName} src={r.avatarUrl} className="h-10 w-10" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-body font-medium">{r.isMe ? `${withBhai(r.displayName)} (you)` : withBhai(r.displayName)}</span>
-          <span className="block truncate text-caption text-muted-foreground">@{r.username}</span>
+          <span className="block truncate text-body font-medium">{r.isMe ? 'You' : politeName(r)}</span>
+          {r.streak > 0 && (
+            <span className="flex items-center gap-1 text-caption tabular-nums text-muted-foreground">
+              <StreakFlame className="h-3.5 w-auto" />
+              {r.streak} {r.streak === 1 ? 'day' : 'days'}
+              <span className="sr-only"> in a row</span>
+            </span>
+          )}
         </span>
         <span className="font-display text-body tabular-nums">{pts(r.points)}</span>
       </TapLink>
@@ -76,86 +93,104 @@ function Row({ r }: { r: LeaderRow }) {
 
 export function Leaderboard({ data, kshetraChoices, month }: { data: LeaderboardView; kshetraChoices: string[]; month: string }) {
   const router = useRouter()
-  const [mode, setMode] = useState<Mode>('monthly')
-  const view = data[mode]
-  const [p1, p2, p3] = view.top
-  const rest = view.top.slice(3)
-  const scope = `${data.kshetra} · ${mode === 'monthly' ? 'This month' : 'All time'}`
+  const [period, setPeriod] = useState<'monthly' | 'lifetime'>('monthly')
+  const board = data[period]
+  // Only people with Rajipo are ranked; on the 1st of a month that can be nobody.
+  const ranked = board.top.filter((r) => r.points > 0)
+  const [p1, p2, p3] = ranked
+  const rest = ranked.slice(3)
+  const mine = board.me ?? board.top.find((r) => r.isMe)
+  const me = ranked.length > 0 && mine && !ranked.includes(mine) ? mine : null
+  const scope = `${data.kshetra} · ${period === 'monthly' ? `Rajipo gained in ${month}` : 'Rajipo of all time'}`
 
   return (
-    <div className="-mt-[env(safe-area-inset-top)] flex min-h-[calc(100dvh-64px-env(safe-area-inset-bottom))] flex-col [background:var(--gradient-stage)]">
-      <section aria-label="Top three" className="relative overflow-hidden px-4 pt-[env(safe-area-inset-top)] text-white">
-        {/* Faint rays behind the winner, as in a spotlight. */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 [mask-image:radial-gradient(circle_at_50%_45%,black,transparent_70%)]"
-          style={{ background: 'repeating-conic-gradient(from 0deg at 50% 45%, rgba(255,255,255,0.09) 0deg 5deg, transparent 5deg 15deg)' }}
-        />
-
-        <header className="relative flex items-center justify-between gap-3 pt-6">
-          <h1 className="text-display">Leaderboard</h1>
-          <FilterMenu
-            label={scope}
-            className="text-white/90 hover:text-white"
-            sections={[
-              {
-                title: 'Period',
-                value: mode,
-                options: [
-                  { id: 'monthly', label: `This month (${month})` },
-                  { id: 'lifetime', label: 'All time' },
-                ],
-                onChange: (id) => setMode(id as Mode),
-              },
-              ...(kshetraChoices.length > 1
-                ? [
-                    {
-                      title: 'Kshetra',
-                      value: data.kshetra,
-                      options: kshetraChoices.map((k) => ({ id: k, label: k })),
-                      onChange: (k: string) => router.push(`/leaderboard?k=${encodeURIComponent(k)}`, { scroll: false }),
-                    },
-                  ]
-                : []),
-            ]}
-          />
+    <div className="flex min-h-[calc(100dvh-64px-env(safe-area-inset-bottom))] flex-col">
+      <section aria-label="Top three" className="px-4 pt-4">
+        <header className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-display text-ink">Leaderboard</h1>
+            {kshetraChoices.length > 1 ? (
+              <FilterMenu
+                label={scope}
+                className="-ml-2 -mt-2 shrink text-left"
+                sections={[
+                  {
+                    title: 'Kshetra',
+                    value: data.kshetra,
+                    options: kshetraChoices.map((k) => ({ id: k, label: k })),
+                    onChange: (k: string) => router.push(`/leaderboard?k=${encodeURIComponent(k)}`, { scroll: false }),
+                  },
+                ]}
+              />
+            ) : (
+              <p className="mt-1 text-caption text-muted-foreground">{scope}</p>
+            )}
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a small fixed picture, already at its final size */}
+          <img src="/trophy.webp" alt="" width={88} height={88} className="h-22 w-22 shrink-0" />
         </header>
 
-        {view.top.length > 0 ? (
-          <div className="relative mx-3 mt-6 grid grid-cols-3 items-end">
-            <Place r={p2} place={2} delay={60} />
-            <Place r={p1} place={1} delay={0} />
-            <Place r={p3} place={3} delay={100} />
-          </div>
-        ) : (
-          <div className="relative pb-16 pt-12 text-center">
-            <p className="text-body font-medium">No Rajipo in {data.kshetra} yet</p>
-            <p className="mx-auto mt-1 max-w-[32ch] text-caption text-white/90">The first to tick a task takes the top spot.</p>
-            <TapLink href="/" className="mt-4 inline-flex h-11 items-center rounded-full bg-white px-6 text-body font-medium text-ink shadow-[0_4px_12px_rgba(4,47,46,0.3)]">
+        <div className="mt-4">
+          <SegmentedButtons
+            label="Period"
+            value={period}
+            onChange={setPeriod}
+            items={[
+              { id: 'monthly', label: 'This month' },
+              { id: 'lifetime', label: 'Lifetime' },
+            ]}
+          />
+        </div>
+
+        {ranked.length === 0 && (
+          <div className="pt-8 text-center">
+            <p className="text-heading font-display text-ink">{period === 'monthly' ? `No Rajipo in ${month} yet` : 'No Rajipo yet'}</p>
+            <p className="mt-1 text-caption text-muted-foreground">The first to tick a task takes the top spot.</p>
+            <Button href="/" size="lg" className="mt-4">
               Tick today’s Aahanik
-            </TapLink>
+            </Button>
           </div>
         )}
+        <div className={cn('relative isolate', p1 ? 'mt-12' : 'mt-8')}>
+          <span aria-hidden className="podium-glow absolute -top-12 left-1/2 -z-10 h-80 w-80 -translate-x-1/2" />
+          {DUST.map(([left, size, delay]) => (
+            <span key={left} aria-hidden className="podium-dust absolute top-28 -z-10 rounded-full" style={{ left: `${left}%`, width: size, height: size, ...after(delay) }} />
+          ))}
+          {p1 && (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element -- as above */}
+              <img src="/leaderboard/star.webp" alt="" width={28} height={28} className="podium-star absolute -top-4 left-[14%] h-7 w-7" />
+              {/* eslint-disable-next-line @next/next/no-img-element -- as above */}
+              <img src="/leaderboard/star.webp" alt="" width={20} height={20} className="podium-star absolute top-3 right-[10%] h-5 w-5" style={after(-1300)} />
+            </>
+          )}
+          {/* A new podium for each period, so the places rise again. */}
+          <div key={period} className="grid grid-cols-3 items-end">
+            <Place r={p2} place={2} />
+            <Place r={p1} place={1} />
+            <Place r={p3} place={3} />
+          </div>
+        </div>
       </section>
 
       {/* Sheet: pulled up over the base of the podium. */}
-      <section aria-label="Rankings" className="relative z-10 -mt-6 flex-1 rounded-t-[28px] bg-background px-4 pb-6 pt-6">
-        {(rest.length > 0 || view.me) && (
+      {(rest.length > 0 || me) && (
+        <section aria-label="Rankings" className="relative z-10 -mt-6 flex-1 rounded-t-[28px] bg-background px-4 pb-6 pt-4">
           <ol className="flex flex-col gap-3">
             {rest.map((r) => (
               <Row key={r.username} r={r} />
             ))}
-            {view.me && (
+            {me && (
               <>
                 <li aria-hidden className="text-center leading-none text-muted-foreground">
                   ⋯
                 </li>
-                <Row r={view.me} />
+                <Row r={me} />
               </>
             )}
           </ol>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   )
 }

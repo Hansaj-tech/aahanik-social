@@ -1,4 +1,5 @@
 import { addDays } from '@/lib/policy'
+import { isRecorded } from '@/lib/tracker-summary'
 
 /** Sent like a tick, for "No Aahanik": nothing done that day, but reported. Task ids always end
  * in random characters or are one of the built-in ones, so none can be called this. */
@@ -6,7 +7,7 @@ export const NO_AAHANIK = 'no-aahanik'
 
 /**
  * Ticks on the phone, before the server has them. The screen always shows
- * `project(what the server last confirmed, taps since then)`, so points and streaks move the
+ * `project(what the server last confirmed, taps since then)`, so points and the streak move the
  * moment someone taps, and nothing has to be undone by hand if a save is refused.
  */
 export interface TickChange {
@@ -27,10 +28,8 @@ export interface TickDay {
 
 export interface TickView {
   days: Record<string, TickDay>
-  /** Days in a row, per task. */
-  streaks: Record<string, number>
   rajipo: number
-  /** Days in a row up to two days ago, which can't change any more. */
+  /** Days in a row up to the day before the oldest in `days`, which can't change any more. */
   settled: number
   /** Days in a row with anything recorded. */
   streak: number
@@ -53,7 +52,7 @@ export function mergeTicks(older: TickChange[], newer: TickChange[]): TickChange
 /** The same sums as applyTicks (lib/dal/tracker.ts), which has the final say. */
 export function project(base: TickView, taps: TickChange[], rules: { today: string; tasks: TickTask[]; mainOn: Record<string, string[]>; fullDayBonus: number }): TickView {
   const tasks = new Map(rules.tasks.map((t) => [t.id, t]))
-  const view: TickView = { ...base, days: { ...base.days }, streaks: { ...base.streaks } }
+  const view: TickView = { ...base, days: { ...base.days } }
   for (const { id, done, date } of taps) {
     const task = tasks.get(id)
     const day = view.days[date]
@@ -67,17 +66,17 @@ export function project(base: TickView, taps: TickChange[], rules: { today: stri
     const points = (done ? task.points : -task.points) + full * rules.fullDayBonus
     view.days[date] = { ...day, done: next, ids: done ? [...day.ids, id] : day.ids.filter((x) => x !== id), points: day.points + points }
     view.rajipo += points
-    if (date === rules.today && !task.oneTime) view.streaks[id] = Math.max(0, (view.streaks[id] ?? 0) + (done ? 1 : -1))
   }
   // "No Aahanik" only stands while nothing is ticked.
   for (const [date, day] of Object.entries(view.days)) if (day.none && day.ids.length) view.days[date] = { ...day, none: false }
-  // A day counts for the streak only once every main task on offer that day is done.
-  const isFullDay = (date: string) => {
-    const main = rules.mainOn[date] ?? []
-    return main.length > 0 && main.every((id) => view.days[date]?.done.includes(id))
+  // Back from today (or yesterday, if today isn't started) until a day with nothing recorded.
+  let date = isRecorded(view.days[rules.today]) ? rules.today : addDays(rules.today, -1)
+  view.streak = 0
+  while (isRecorded(view.days[date])) {
+    view.streak++
+    date = addDays(date, -1)
   }
-  const before = isFullDay(addDays(rules.today, -1)) ? view.settled + 1 : 0
-  view.streak = isFullDay(rules.today) ? before + 1 : before
+  if (!view.days[date]) view.streak += view.settled
   return view
 }
 

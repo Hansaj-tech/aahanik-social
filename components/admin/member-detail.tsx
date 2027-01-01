@@ -8,7 +8,6 @@ import { UserAvatar } from '@/components/user-avatar'
 import { Bone } from '@/components/skeletons'
 import { GunCard } from '@/components/gun-card'
 import { Input } from '@/components/base/input/input'
-import { TextArea } from '@/components/base/textarea/textarea'
 import { Button } from '@/components/base/buttons/button'
 import { Select } from '@/components/base/select/select'
 import { getMemberBreakdownAction, getMemberGunsAction, getMemberLogsAction, adminUpdateProfileAction } from '@/app/actions/admin'
@@ -16,7 +15,7 @@ import type { ActivityStat, DailyLogDay, LogMember } from '@/lib/dal/admin-logs'
 import type { GunView } from '@/lib/dal/guns'
 import type { Role } from '@/db'
 import { KSHETRAS, type Kshetra } from '@/lib/constants'
-import { withBhai } from '@/lib/format'
+import { politeName } from '@/lib/format'
 import { toast } from 'sonner'
 import { ROLE_LABEL } from '@/lib/policy'
 import { cn } from '@/lib/utils'
@@ -108,7 +107,7 @@ function Breakdown({ username }: { username: string }) {
         <p className="text-body text-muted-foreground">No activity logged {period === 'month' ? 'this month' : 'yet'}.</p>
       ) : (
         <>
-          <p className="text-caption font-medium text-brand-700">
+          <p className="text-caption font-medium text-tint">
             {period === 'month' ? 'This month' : 'Lifetime'} — {data.totalDays} day{data.totalDays === 1 ? '' : 's'} logged
           </p>
           <div className="divide-y divide-hairline">{data.main.map((a) => <Bar key={a.id} a={a} />)}</div>
@@ -212,7 +211,7 @@ function Guns({ username, viewerUsername }: { username: string; viewerUsername: 
       ) : data.length === 0 ? (
         <p className="text-body text-muted-foreground">{tab === 'received' ? 'No ગુણ received yet.' : 'Has not written any ગુણ yet.'}</p>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           {data.map((g) => (
             <GunCard key={g.id} gun={g} viewerUsername={viewerUsername} />
           ))}
@@ -225,21 +224,20 @@ function Guns({ username, viewerUsername }: { username: string; viewerUsername: 
 /** A Kshetra admin may only move a member into a Kshetra they themselves moderate — the
  * server re-checks this (lib/dal/users.ts's adminUpdateProfile); this just keeps the
  * picklist from offering a choice that would be rejected. null = app admin, any Kshetra. */
-function EditProfile({ member, allowedKshetras, onSaved }: { member: LogMember; allowedKshetras: string[] | null; onSaved: (next: Pick<LogMember, 'username' | 'displayName' | 'bio' | 'kshetra'>) => void }) {
+function EditProfile({ member, allowedKshetras, onSaved }: { member: LogMember; allowedKshetras: string[] | null; onSaved: (next: Pick<LogMember, 'username' | 'displayName' | 'kshetra'>) => void }) {
   const [open, setOpen] = useState(false)
   const [username, setUsername] = useState(member.username)
   const [displayName, setDisplayName] = useState(member.displayName)
-  const [bio, setBio] = useState(member.bio ?? '')
   const [kshetra, setKshetra] = useState(member.kshetra)
   const [saving, startSave] = useTransition()
   const kshetraChoices = allowedKshetras === null ? [...KSHETRAS] : [...new Set([member.kshetra, ...allowedKshetras])]
 
   const save = () =>
     startSave(async () => {
-      const res = await adminUpdateProfileAction({ targetUsername: member.username, username, displayName, bio, kshetra: kshetra as Kshetra })
+      const res = await adminUpdateProfileAction({ targetUsername: member.username, username, displayName, kshetra: kshetra as Kshetra })
       if (res.ok) {
         toast.success('Changes saved')
-        onSaved({ username, displayName, bio: bio || null, kshetra })
+        onSaved({ username, displayName, kshetra })
       } else toast.error(res.error)
     })
 
@@ -259,7 +257,6 @@ function EditProfile({ member, allowedKshetras, onSaved }: { member: LogMember; 
         >
           <Input label="Username" id={`admin-username-${member.id}`} icon={AtSign} value={username} onChange={(v) => setUsername(v.toLowerCase())} maxLength={20} />
           <Input label="Name" id={`admin-name-${member.id}`} value={displayName} onChange={setDisplayName} maxLength={60} />
-          <TextArea label="Bio" id={`admin-bio-${member.id}`} value={bio} onChange={setBio} maxLength={280} rows={3} placeholder="A line about them" />
           <Select
             label="Kshetra"
             selectedKey={kshetra}
@@ -301,7 +298,7 @@ export function MemberDetail({
         <div className="flex items-center gap-3">
           <UserAvatar name={member.displayName} src={member.avatarUrl} className="h-11 w-11" />
           <div className="min-w-0">
-            <p className="truncate font-medium leading-tight">{withBhai(member.displayName)}</p>
+            <p className="truncate font-medium leading-tight">{politeName(member)}</p>
             <p className="truncate text-caption text-muted-foreground">@{member.username}, {member.kshetra}</p>
             {member.role !== 'member' && (
               <Badge size="sm" color={member.role === 'admin' ? 'brand' : 'gray'} className="mt-1">

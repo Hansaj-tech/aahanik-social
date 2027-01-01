@@ -12,7 +12,9 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       { src: '/icon-light-32x32.png', sizes: '32x32', type: 'image/png' },
       { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-      { src: '/apple-icon.png', sizes: '512x512', type: 'image/png' },
+      { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+      // Full-bleed, with the peacock inside the safe circle: Android cuts its own shape out of it.
+      { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   }
 }

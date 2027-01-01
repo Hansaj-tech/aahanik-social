@@ -140,7 +140,7 @@ export async function deleteGunAction(id: string): Promise<Result> {
   })
 }
 
-export async function getCommentsAction(id: string): Promise<Result<GunComment[]>> {
+export async function getCommentsAction(id: string): Promise<Result<{ comments: GunComment[]; canDelete: boolean }>> {
   return run(async () => {
     const me = await requireUser()
     return getComments(toActor(me), docId.parse(id))
@@ -155,6 +155,7 @@ export async function addCommentAction(input: z.input<typeof commentSchema>): Pr
     const me = await requireUser()
     const { id, body } = commentSchema.parse(input)
     const res = await addComment(toActor(me), id, body)
+    revalidatePath('/feed')
     revalidatePath(`/gun/${id}`)
     return res
   })
@@ -164,6 +165,7 @@ export async function deleteCommentAction(gunId: string, commentId: string): Pro
   return run(async () => {
     const me = await requireUser()
     await deleteComment(toActor(me), docId.parse(gunId), docId.parse(commentId))
+    revalidatePath('/feed')
     revalidatePath(`/gun/${gunId}`)
     return undefined
   })

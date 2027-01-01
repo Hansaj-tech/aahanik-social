@@ -124,7 +124,7 @@ export function NotificationComposer({ announcements, allowedKshetras }: { annou
                     <NoticeIcon className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="whitespace-pre-wrap text-body text-foreground">{a.message}</p>
+                    <p className="whitespace-pre-wrap text-body leading-relaxed text-foreground">{a.message}</p>
                     <p className="mt-1 text-caption text-muted-foreground">{a.kshetra ? `Targeted: ${a.kshetra}` : 'All users'}</p>
                   </div>
                   {canManage && (

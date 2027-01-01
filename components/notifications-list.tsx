@@ -30,7 +30,7 @@ export function NotificationsList({ announcements }: { announcements: Announceme
           >
             <NoticeIcon className={cn('mt-1 h-5 w-5 shrink-0', seen ? 'text-muted-foreground' : 'text-genda-deep')} />
             <div className="min-w-0 flex-1">
-              <p className="whitespace-pre-wrap text-body">{a.message}</p>
+              <p className="whitespace-pre-wrap text-body leading-relaxed">{a.message}</p>
               <p className="mt-1 text-caption text-muted-foreground">{fmt(a.createdAt)}{a.kshetra ? ` · ${a.kshetra}` : ''}</p>
             </div>
             {!seen && (

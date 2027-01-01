@@ -11,12 +11,14 @@ import type { GunView } from '@/lib/dal/guns'
 import type { Announcement } from '@/lib/dal/announcements'
 import type { Activity } from '@/lib/dal/tracker'
 import type { AppConfigData } from '@/db'
+import type { Gender } from '@/lib/constants'
 import type { Role } from '@/lib/policy'
 import type { AuditRow } from '@/lib/dal/audit'
 
 interface Staff {
   username: string
   displayName: string
+  gender: Gender | null
   avatarUrl: string | null
   role: Role
   adminKshetras: string[]

@@ -11,8 +11,9 @@ export function initials(name: string): string {
 }
 
 /**
- * A person's photo, or their initials. Untitled UI's Avatar; size it with
- * className (h-/w-), and tint the initials background with fallbackClassName.
+ * A person's photo, or their initials the way Apple's Contacts shows them: always a circle,
+ * white on solid grey, with the letters sized to the circle. Set the size with className (h-/w-),
+ * and change the grey with fallbackClassName.
  */
 export function UserAvatar({
   name,
@@ -20,7 +21,6 @@ export function UserAvatar({
   className,
   fallbackClassName,
   streak,
-  rounded,
 }: {
   name: string
   src: string | null
@@ -30,14 +30,12 @@ export function UserAvatar({
    * visible recognition wherever this person's avatar shows up, not just a number on
    * their own profile. Omit where streak data isn't already being fetched for this view. */
   streak?: number
-  /** False gives the sibling app's squarish navbar-avatar tile (rounded-[7px]) instead of a circle. */
-  rounded?: boolean
 }) {
   const aura =
     streak == null || streak < 1
       ? undefined
       : streak >= 30
-        ? 'shadow-[0_0_0_2px_var(--color-genda),0_0_14px_3px_rgba(245,166,35,0.55)]'
+        ? 'shadow-[0_0_0_2px_var(--color-genda),0_0_14px_3px_color-mix(in_srgb,var(--genda)_55%,transparent)]'
         : streak >= 7
           ? 'shadow-[0_0_0_2px_var(--color-genda)]'
           : 'shadow-[0_0_0_1.5px_var(--color-genda-soft)]'
@@ -46,9 +44,8 @@ export function UserAvatar({
       src={src}
       alt={name}
       initials={initials(name)}
-      rounded={rounded}
-      className={cn('h-9 w-9 [&_span]:text-caption [&_span]:font-medium [&_span]:text-ink-soft', aura, className)}
-      contentClassName={cn('bg-surface', fallbackClassName)}
+      className={cn('h-9 w-9 [container-type:size] [&_span]:text-[max(11px,40cqw)] [&_span]:font-semibold [&_span]:leading-none [&_span]:text-white', aura, className)}
+      contentClassName={cn('bg-[#636366]', fallbackClassName)}
     />
   )
 }

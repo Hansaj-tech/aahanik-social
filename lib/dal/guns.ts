@@ -18,7 +18,7 @@ import {
   type GunStatus,
 } from '@/lib/policy'
 import { rajipoAwardPatch } from '@/lib/rajipo-period'
-import { GUN_COMMENT_POINTS, GUN_POST_POINTS, GUN_PRAISE_POINTS, type FeedRange, type FeedSort } from '@/lib/constants'
+import { GUN_COMMENT_POINTS, GUN_POST_POINTS, GUN_PRAISE_POINTS, type FeedRange, type FeedSort, type Gender } from '@/lib/constants'
 
 export const PAGE_SIZE = 20
 const DAILY_GUN_LIMIT = 20
@@ -31,6 +31,7 @@ export class GunError extends Error {
 export interface GunPerson {
   username: string
   displayName: string
+  gender: Gender | null
   avatarUrl: string | null
   streak: number
   /** Set when this isn't a real app user — picked by type + a manually-typed name
@@ -57,12 +58,12 @@ export interface GunView {
 }
 
 function toPerson(u: UserDoc | undefined): GunPerson {
-  if (!u) return { username: '', displayName: '[deleted]', avatarUrl: null, streak: 0, otherType: null }
-  return { username: u.username, displayName: u.displayName, avatarUrl: u.avatarUrl, streak: displayStreak(u.streak, u.lastSubmittedDate), otherType: null }
+  if (!u) return { username: '', displayName: '[deleted]', gender: null, avatarUrl: null, streak: 0, otherType: null }
+  return { username: u.username, displayName: u.displayName, gender: u.gender ?? null, avatarUrl: u.avatarUrl, streak: displayStreak(u.streak, u.lastSubmittedDate), otherType: null }
 }
 
 function toOtherPerson(o: { type: GunOtherPersonType; name: string }): GunPerson {
-  return { username: '', displayName: o.name, avatarUrl: null, streak: 0, otherType: o.type }
+  return { username: '', displayName: o.name, gender: null, avatarUrl: null, streak: 0, otherType: o.type }
 }
 
 /** Batch-hydrates raw gun docs into GunViews: live author/subject profile data, and whether `actor` praised each one.
@@ -411,7 +412,7 @@ export interface GunComment {
 
 const COMMENT_PAGE_SIZE = 200
 
-export async function getComments(actor: Actor, id: string): Promise<GunComment[]> {
+export async function getComments(actor: Actor, id: string): Promise<{ comments: GunComment[]; canDelete: boolean }> {
   const gunSnap = await adminDb().collection(COL.guns).doc(id).get()
   const g = gunSnap.data() as GunDoc | undefined
   if (!g || !canViewGun(actor, g)) throw new GunError('ગુણ not found')
@@ -421,7 +422,8 @@ export async function getComments(actor: Actor, id: string): Promise<GunComment[
   const userRefs = userIds.map((uid) => adminDb().collection(COL.users).doc(uid))
   const userDocs = userRefs.length ? await adminDb().getAll(...userRefs) : []
   const userById = new Map(userDocs.map((d) => [d.id, d.data() as UserDoc | undefined]))
-  return docs.map((c) => ({ id: c.id, body: c.body, createdAt: c.createdAt, author: toPerson(userById.get(c.authorId)) }))
+  const comments = docs.map((c) => ({ id: c.id, body: c.body, createdAt: c.createdAt, author: toPerson(userById.get(c.authorId)) }))
+  return { comments, canDelete: canModerate(actor, g.kshetra) }
 }
 
 /** Only on an approved ગુણ — same gate as praising it. */
@@ -470,8 +472,8 @@ export async function getMemberGuns(actor: Actor, username: string, tab: 'receiv
 
 export interface ShareableGun {
   body: string
-  author: { displayName: string; avatarUrl: string | null }
-  subject: { displayName: string; avatarUrl: string | null }
+  author: { displayName: string; gender: Gender | null; avatarUrl: string | null }
+  subject: { displayName: string; gender: Gender | null; avatarUrl: string | null }
 }
 
 /** Unauthenticated read for the share-card image route — only ever an already-public
@@ -488,10 +490,10 @@ export async function getApprovedGunForShare(id: string): Promise<ShareableGun |
   const subject = subjectSnap?.data() as UserDoc | undefined
   return {
     body: g.body,
-    author: { displayName: author?.displayName ?? '[deleted]', avatarUrl: author?.avatarUrl ?? null },
+    author: { displayName: author?.displayName ?? '[deleted]', gender: author?.gender ?? null, avatarUrl: author?.avatarUrl ?? null },
     subject: g.otherSubject
-      ? { displayName: g.otherSubject.name, avatarUrl: null }
-      : { displayName: subject?.displayName ?? '[deleted]', avatarUrl: subject?.avatarUrl ?? null },
+      ? { displayName: g.otherSubject.name, gender: null, avatarUrl: null }
+      : { displayName: subject?.displayName ?? '[deleted]', gender: subject?.gender ?? null, avatarUrl: subject?.avatarUrl ?? null },
   }
 }
 

@@ -1,25 +1,24 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/base/buttons/button'
 import { TaskListCard } from '@/components/home/task-list-card'
 import { TaskRow, type TaskData } from '@/components/home/task-row'
+import { ReminderSheet } from '@/components/home/reminder-sheet'
+import { BellIcon, ChevronLeft, ChevronRight } from '@/components/icons'
 import { NoAahanik } from '@/components/home/no-aahanik'
-import { StarIcon, SparkleIcon, StreakIcon } from '@/components/icons'
-import { StatTiles } from '@/components/stat-tiles'
+import { RajipoCard } from '@/components/home/rajipo-card'
 import { Celebration, shouldCelebrate } from '@/components/home/celebration'
-import { BadgeCelebration } from '@/components/home/badge-celebration'
-import { YearInAahanikCelebration } from '@/components/home/year-in-aahanik'
 import { GuruStrip } from '@/components/home/guru-strip'
 import { DailyQuoteCard } from '@/components/home/daily-quote-card'
 import { LogsNotice } from '@/components/home/logs-notice'
-import { BadgeRow } from '@/components/home/badge-row'
+import { MedalDialog } from '@/components/medals/medal-dialog'
+import { MedalRow } from '@/components/medals/medal-row'
 import { useTicks } from '@/components/home/use-ticks'
-import { acknowledgeBadgeCelebrationAction, acknowledgeYearInAahanikAction } from '@/app/actions/tracker'
+import { YearInAahanikCelebration } from '@/components/home/year-in-aahanik'
+import { acknowledgeYearInAahanikAction, markMedalsSeenAction } from '@/app/actions/tracker'
 import { WeekStrip, type WeekDay } from '@/components/home/week-strip'
-import { encouragement, nextTaskLabel } from '@/lib/encouragement'
-import { ACTIVITY_GROUPS, type ActivityGroup } from '@/lib/constants'
-import { addDays, tierIndex } from '@/lib/policy'
+import { earnedMedals, type MedalId, type MedalStats } from '@/lib/medals'
 import { swaminiVatoLink, vachnamrutLink } from '@/lib/vanchan-links'
 import { dayMark } from '@/lib/tracker-summary'
 import { NO_AAHANIK } from '@/lib/ticks'
@@ -27,75 +26,81 @@ import type { TrackerState } from '@/lib/dal/tracker'
 import type { ReminderPref } from '@/lib/dal/push'
 import type { YearInAahanikData } from '@/lib/dal/year-in-aahanik'
 import type { AppConfigData } from '@/db'
-import { withBhai } from '@/lib/format'
-import { cn } from '@/lib/utils'
 
 interface Props {
   initial: TrackerState
   config: AppConfigData
   /** The current quote/motivation line, pre-resolved server-side (stable across hydration). */
   quote: string | null
-  /** This member's saved reminders, so each task row's bell shows whether one's set. */
+  /** This member's saved reminders, so each task's row can show its time. */
   reminders: ReminderPref[]
   /** Show the one-time notice that a Kshetra admin can see this member's daily logs. */
   showLogsNotice: boolean
-  /** Highest badge tier already celebrated, server-tracked — -1 if none yet. */
-  lastCelebratedBadgeIndex: number
-  /** Set only the first time this member opens the app on their own birthday each year —
-   * server-gated (lib/dal/year-in-aahanik.ts + app/(app)/(home)/page.tsx), never recomputed client-side. */
+  /** ગુણ this member wrote, for the medals. */
+  guns: Pick<MedalStats, 'gunsWritten' | 'gunsApproved'>
+  /** Medals already shown, kept on the server. Null before the first one ever. */
+  seenMedals: string[] | null
+  /** Only on their birthday, until it has been seen. */
   yearInAahanik: YearInAahanikData | null
-  /** First name, for the greeting line. */
-  firstName: string
   username: string
   /** Where ticks wait on this phone until they are saved. */
   ticksKey: string
 }
 
-// initial.hour (not new Date()) — it's the server-computed hour in the person's own
-// timezone, already stable across hydration the same way the quote above it is.
-function greeting(hour: number): string {
-  if (hour < 12) return 'Good morning'
-  if (hour < 17) return 'Good afternoon'
-  return 'Good evening'
-}
-
-const groupOf = (g: string): ActivityGroup => ((ACTIVITY_GROUPS as readonly string[]).includes(g) ? (g as ActivityGroup) : 'other')
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', o)
+const NONE: MedalId[] = []
+/** Shown since the app was opened, in case home comes back from memory with an older list. */
+const shownNow = new Set<string>()
 
 
-export function TodayView({ initial, config, quote, reminders, showLogsNotice, lastCelebratedBadgeIndex, yearInAahanik, firstName, username, ticksKey }: Props) {
+export function TodayView({ initial, config, quote, reminders, showLogsNotice, guns, seenMedals, yearInAahanik, username, ticksKey }: Props) {
   const [reminderBy, setReminderBy] = useState(() => new Map(reminders.map((r) => [r.activityId, r])))
-  /** 0 = today, 1..pastDays.length = that many days back. */
-  const [dayIndex, setDayIndex] = useState(0)
+  const [reminding, setReminding] = useState(false)
+  /** The day on screen: today, or one of the past days that can still be filled in. */
+  const [chosen, setChosen] = useState(initial.date)
+  const [year, setYear] = useState(yearInAahanik)
   const [celebrate, setCelebrate] = useState(false)
-  const [badgeCelebrate, setBadgeCelebrate] = useState<number | null>(null)
-  const [yearWrap, setYearWrap] = useState(yearInAahanik)
-  const ackedBadgeIndex = useRef(lastCelebratedBadgeIndex)
-  const pendingBadgeTier = useRef<number | null>(null)
-  const stages = config.achievementStages ?? []
+  const [newMedals, setNewMedals] = useState<MedalId[]>([])
+  const [saved, setSaved] = useState<{ from: TrackerState; stats: Pick<MedalStats, 'rajipo' | 'longestStreak' | 'tally'> } | null>(null)
+  const { rajipo, longestStreak, tally } = saved?.from === initial ? saved.stats : initial
+  const medalStats: MedalStats = { rajipo, longestStreak, tally, ...guns }
+  // Someone who used Aahanik before there were medals has the ones they'd already earned on their
+  // profile, without a pop-up for each.
+  const dayCelebrated = useRef(false)
+  const seen = useRef(new Set<string>(seenMedals ?? earnedMedals(medalStats)))
+  const showNew = (stats: MedalStats) => {
+    const fresh = earnedMedals(stats).filter((id) => !seen.current.has(id) && !shownNow.has(`${username} ${id}`))
+    if (!fresh.length) return
+    for (const id of fresh) {
+      seen.current.add(id)
+      shownNow.add(`${username} ${id}`)
+    }
+    void markMedalsSeenAction(earnedMedals(stats))
+    // Not the first Super day, if its own card has just celebrated it.
+    setNewMedals((m) => [...m, ...fresh.filter((id) => id !== 'super-day' || !dayCelebrated.current)])
+  }
+  // Earned somewhere else, like a ગુણ that was approved.
+  useEffect(() => {
+    showNew(medalStats)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial])
 
   const { view, tick } = useTicks({
     initial,
     fullDayBonus: config.perfectDayBonus ?? 0,
     storageKey: ticksKey,
-    onSaved: (rajipo) => {
-      const newTier = stages.length ? tierIndex(rajipo, stages) : -1
-      if (newTier <= ackedBadgeIndex.current) return
-      ackedBadgeIndex.current = newTier
-      void acknowledgeBadgeCelebrationAction(newTier)
-      // Never stack two celebration modals: the badge one waits for the day's to close.
-      if (celebrate) pendingBadgeTier.current = newTier
-      else setBadgeCelebrate(newTier)
+    onSaved: ({ rajipo, longestStreak, tally }) => {
+      setSaved({ from: initial, stats: { rajipo, longestStreak, tally } })
+      showNew({ rajipo, longestStreak, tally, ...guns })
     },
   })
-  const isToday = dayIndex === 0
-  const selected = isToday ? null : initial.pastDays[dayIndex - 1]
-  const dayDate = isToday ? initial.date : selected!.date
-  const allMain = useMemo(() => initial.activities.filter((a) => a.kind === 'main'), [initial.activities])
-  const pastByDate = useMemo(() => new Map(initial.pastDays.map((p) => [p.date, p])), [initial.pastDays])
+  // Back to today if a new day has arrived and the chosen one is now too old.
+  const past = initial.pastDays.find((p) => p.date === chosen)
+  const isToday = !past
+  const dayDate = past?.date ?? initial.date
+  const allMain = initial.activities.filter((a) => a.kind === 'main')
 
-  const selectedAvailable = useMemo(() => new Set(selected?.available ?? []), [selected])
-  const acts = isToday ? initial.activities : initial.activities.filter((a) => selectedAvailable.has(a.id))
+  const acts = past ? initial.activities.filter((a) => past.available.includes(a.id)) : initial.activities
   const main = acts.filter((a) => a.kind === 'main')
   const bonus = acts.filter((a) => a.kind === 'bonus')
   const done = new Set(view.days[dayDate].done)
@@ -112,26 +117,17 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
     }
     return [...m.entries()]
   })()
-  // Today and the backfillable days follow the ticks on screen; older days come from the
-  // server, where "full" is the actual recorded 100% day (lib/dal/tracker.ts), not re-derived
-  // against today's current main-task list — a task added or removed since would otherwise
-  // make a past day's mark wrong.
+  // Today and the days that can be filled in follow the ticks on screen; older days come from the server, where
+  // "full" is the actual recorded 100% day (lib/dal/tracker.ts), not re-derived against
+  // today's current main-task list — a task added or removed since would otherwise make a
+  // past day's mark wrong.
   const week: WeekDay[] = initial.week.map((w) => {
-    const past = pastByDate.get(w.date)
-    const thisIsToday = w.date === initial.date
-    if (!past && !thisIsToday) return w
-    const list = thisIsToday ? allMain : allMain.filter((a) => past!.available.includes(a.id))
-    const doneSet = new Set(view.days[w.date].done)
-    const full = list.length > 0 && list.every((a) => doneSet.has(a.id))
+    const p = initial.pastDays.find((d) => d.date === w.date)
+    if (!p && w.date !== initial.date) return w
+    const list = p ? allMain.filter((a) => p.available.includes(a.id)) : allMain
+    const full = list.length > 0 && list.every((a) => view.days[w.date].done.includes(a.id))
     return { date: w.date, mark: dayMark({ ...view.days[w.date], full }) }
   })
-  /** The most recent past day that still has something left, if any — the one "fill it in" points at. */
-  const nextToFillIn = initial.pastDays.find((p) => {
-    const list = allMain.filter((a) => p.available.includes(a.id))
-    const doneSet = new Set(view.days[p.date].done)
-    return list.some((a) => !doneSet.has(a.id))
-  })
-
   const tasks = useMemo(() => {
     const v = config.vanchan ?? {}
     return new Map<string, TaskData>(
@@ -143,22 +139,21 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
             : a.id === 'swamini-vato-vanchan'
               ? (v.vatoPrakaran && v.vatoBeg ? swaminiVatoLink(v.vatoPrakaran, v.vatoBeg, v.vatoIncrement ?? 5) : undefined)
               : undefined
-        return [a.id, { id: a.id, name: a.name, points: a.points, oneTime: a.oneTime, link: readingLink || a.link, reading: reading || undefined }]
+        return [a.id, { id: a.id, name: a.name, oneTime: a.oneTime, link: readingLink || a.link, reading: reading || undefined }]
       }),
     )
   }, [initial.activities, config.vanchan])
 
   const toggle = (id: string) => {
     // Celebrate on the tap that completes today, not when the server has heard about it.
-    if (isToday && count === main.length - 1 && main.some((a) => a.id === id) && !done.has(id) && shouldCelebrate(initial.date)) setCelebrate(true)
+    if (isToday && count === main.length - 1 && main.some((a) => a.id === id) && !done.has(id) && shouldCelebrate(initial.date)) {
+      dayCelebrated.current = true
+      setCelebrate(true)
+    }
     tick(id, dayDate)
   }
 
-  // initial.date is the "active" day (with the DAY_START_HOUR grace period applied); during that
-  // grace window it's still yesterday's calendar date, so the calendar "today" sits one day ahead.
-  const calendarToday = initial.isYesterday ? addDays(initial.date, 1) : initial.date
-  const labelFor = (date: string) => (date === calendarToday ? 'Today' : date === addDays(calendarToday, -1) ? 'Yesterday' : fmt(date, { weekday: 'short', day: 'numeric' }))
-  const todayLabel = labelFor(initial.date)
+  const weekday = (date: string) => fmt(date, { weekday: 'long' })
 
   const rows = (list: typeof main) =>
     list.map((a) => (
@@ -166,73 +161,50 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
         key={a.id}
         task={tasks.get(a.id)!}
         done={done.has(a.id)}
-        streak={isToday ? (view.streaks[a.id] ?? 0) : 0}
         onToggle={() => toggle(a.id)}
         reminder={reminderBy.get(a.id)}
-        onReminderSaved={(pref) => setReminderBy((m) => new Map(m).set(a.id, pref))}
+        onReminder={() => setReminding(true)}
       />
     ))
 
-  // Shared between both layouts below — identical regardless of which one's showing. A pill per
-  // day (today, plus the BACKFILL_DAYS days before it) so a missed day isn't limited to "yesterday".
-  const dayPicker = (
-    <div className="flex gap-2 overflow-x-auto px-1" role="tablist" aria-label="Day">
-      {[{ index: 0, date: initial.date }, ...initial.pastDays.map((p, i) => ({ index: i + 1, date: p.date }))].map(({ index, date }) => {
-        const list = index === 0 ? allMain : allMain.filter((a) => initial.pastDays[index - 1].available.includes(a.id))
-        const complete = list.length > 0 && list.every((a) => view.days[date].done.includes(a.id))
-        return (
-          <button
-            key={date}
-            type="button"
-            role="tab"
-            aria-selected={dayIndex === index}
-            onClick={() => setDayIndex(index)}
-            className={cn(
-              'flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-caption font-medium transition-colors',
-              dayIndex === index
-                ? 'bg-orange-500 text-white dark:bg-genda'
-                : 'bg-orange-50 text-orange-600 hover:bg-orange-100 dark:bg-surface-elevated dark:text-muted-foreground',
-            )}
-          >
-            {labelFor(date)}
-            {complete && <span aria-hidden="true">✓</span>}
-          </button>
-        )
-      })}
-    </div>
-  )
-  const prevDayNotice = !isToday && (
-    <div className="flex items-center justify-between gap-3">
-      <p className="text-caption text-muted-foreground">Forgot something on {fmt(dayDate, { weekday: 'long', day: 'numeric', month: 'short' })}? Tick it here to keep your streak.</p>
-      <Button color="secondary" className="shrink-0" onPress={() => setDayIndex(0)}>
-        Back to {todayLabel.toLowerCase()}
-      </Button>
-    </div>
-  )
-  const fillInLink = isToday && nextToFillIn && (
+  /** Steps through today and the past days that can still be filled in, oldest first. */
+  const days = [...initial.pastDays.map((p) => p.date).reverse(), initial.date]
+  const at = days.indexOf(dayDate)
+  const arrow = (Icon: typeof ChevronLeft, label: string, to: string | undefined) => (
     <button
       type="button"
-      onClick={() => setDayIndex(initial.pastDays.indexOf(nextToFillIn) + 1)}
-      className="min-h-11 self-center px-4 text-caption text-muted-foreground underline-offset-4 transition-colors hover:text-ink hover:underline"
+      aria-label={label}
+      disabled={!to}
+      onClick={() => to && setChosen(to)}
+      className="relative flex h-9 w-12 shrink-0 items-center justify-center text-brand-600 transition-[scale,opacity] duration-150 before:absolute before:-inset-y-1 before:inset-x-0 active:scale-90 disabled:opacity-30"
     >
-      Missed something {labelFor(nextToFillIn.date) === 'Yesterday' ? 'yesterday' : `on ${labelFor(nextToFillIn.date)}`}? Fill it in
+      <Icon className="h-6 w-6" />
     </button>
   )
+  const dayStepper = (
+    <div role="group" aria-label="Day" className="flex items-center justify-between rounded-full bg-hairline">
+      {arrow(ChevronLeft, 'Previous day', days[at - 1])}
+      <span aria-live="polite" className="text-body font-medium text-ink">
+        {fmt(dayDate, { day: 'numeric', month: 'long' })}
+      </span>
+      {arrow(ChevronRight, 'Next day', days[at + 1])}
+    </div>
+  )
   const mainCard = (
-    <TaskListCard title={isToday ? 'Today’s Aahanik' : `Aahanik on ${fmt(dayDate, { weekday: 'long' })}`} done={count} total={main.length}>
+    <TaskListCard
+      title={isToday ? 'Today’s Aahanik' : `Aahanik on ${weekday(dayDate)}`}
+      points={main.map((a) => a.points)}
+      action={
+        <button type="button" onClick={() => setReminding(true)} aria-label="Reminders" className="-mr-2.5 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center text-ink-soft transition-[scale,opacity] duration-150 active:scale-90 active:opacity-60">
+          <BellIcon className="h-6 w-6" />
+        </button>
+      }
+    >
       {rows(main)}
     </TaskListCard>
   )
   const bonusCards = bonusGroups.map(([title, list]) => (
-    <TaskListCard
-      key={title}
-      title={title}
-      description={title === 'Bonus Rajipo' ? 'Extra seva and smaran. Adds Rajipo, not needed for a Super day.' : 'Adds Rajipo, not needed for a Super day.'}
-      icon={StarIcon}
-      done={list.filter((a) => done.has(a.id)).length}
-      total={list.length}
-      tone="brand"
-    >
+    <TaskListCard key={title} title={title} points={list.map((a) => a.points)}>
       {rows(list)}
     </TaskListCard>
   ))
@@ -241,139 +213,71 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
       <Celebration
         isOpen={celebrate}
         total={main.length}
-        streak={view.streak}
         bonus={config.perfectDayBonus ?? 0}
-        onClose={() => {
-          setCelebrate(false)
-          if (pendingBadgeTier.current !== null) {
-            setBadgeCelebrate(pendingBadgeTier.current)
-            pendingBadgeTier.current = null
-          }
-        }}
+        onClose={() => setCelebrate(false)}
       />
-      <BadgeCelebration tierIndex={badgeCelebrate} rajipo={view.rajipo} isOpen={badgeCelebrate !== null} onClose={() => setBadgeCelebrate(null)} />
-      <YearInAahanikCelebration
-        data={yearWrap}
-        firstName={firstName}
-        onClose={() => {
-          if (yearWrap) void acknowledgeYearInAahanikAction(yearWrap.year)
-          setYearWrap(null)
-        }}
-      />
+      {/* Never two pop-ups at once: this one waits for the others to close. */}
+      <MedalDialog ids={celebrate || year ? NONE : newMedals} stats={medalStats} isNew onClose={() => setNewMedals([])} />
+      {year && (
+        <YearInAahanikCelebration
+          data={year}
+          onClose={() => {
+            void acknowledgeYearInAahanikAction(year.year)
+            setYear(null)
+          }}
+        />
+      )}
     </>
   )
 
   return (
     <div className="pb-6">
-      {/* flex + gap-3, not individually-tuned margins per block — the sibling app's main
+      {/* flex + gap-4, not individually-tuned margins per block — the sibling app's main
           uses one uniform gap between every top-level section, not ad hoc mb-/mt- spacing
           that drifts out of sync as sections are added or reordered. */}
-      <section className="flex flex-col gap-3 px-4 pb-5 pt-4">
-        <div className="flex items-center justify-between gap-3 px-1 pt-1">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-orange-400 dark:text-genda">{fmt(dayDate, { weekday: 'long', month: 'short', day: 'numeric' })}</p>
-            <h1 className="mt-0.5 text-xl font-bold text-orange-900 dark:text-ink">
-              {isToday ? `${greeting(initial.hour)}, ${withBhai(firstName)} 🙏` : 'Aahanik'}
-            </h1>
-          </div>
-          {/* The sibling's dashboard header has no streak pill here at all — the streak only
-              shows once, in the Day Streak stat tile below. A pill here duplicated it. */}
+      <section className="flex flex-col gap-4 p-4">
+        {/* The week is a second card, tucked 24 behind the first and sliding out below it. */}
+        <div className="isolate">
+          <RajipoCard
+            rajipo={view.rajipo}
+            earned={view.days[dayDate].points > 0 ? `+${view.days[dayDate].points} ${isToday ? 'today' : fmt(dayDate, { weekday: 'short' })}` : null}
+            streak={view.streak}
+            label={`${isToday ? 'Today' : weekday(dayDate)}’s Aahanik`}
+            done={count}
+            total={main.length}
+            none={view.days[dayDate].none}
+          />
+          <section aria-label="Last seven days" className="tray-out relative -z-10 -mt-6 rounded-b-2xl border border-t-0 border-hairline bg-background px-2 pb-4 pt-10 shadow-card">
+            <WeekStrip days={week} current={dayDate} />
+          </section>
         </div>
+        <p className="sr-only" aria-live="polite">
+          {count} of {main.length} Aahanik done. {bonusCount} of {bonus.length} bonus done. <span key={view.days[dayDate].points}>{view.days[dayDate].points} Rajipo {isToday ? 'today' : 'that day'}.</span>
+        </p>
         {showLogsNotice && <LogsNotice />}
-        {/* Guru carousel + the three stat tiles, one card — matching the sibling app's
-            single StatsCard. The quote moves to its own DailyQuoteCard below, same as the
-            sibling's separate DailyQuote — StatsCard there never carries a caption. */}
-        <div className="overflow-hidden rounded-3xl border border-orange-100 bg-white shadow-sm dark:border-hairline dark:bg-background">
+        {/* The picture sits 12 from the edge, so its corners are smaller than the card's. */}
+        <div className="rounded-2xl border border-hairline bg-background p-3 shadow-card">
           <GuruStrip images={config.guruImages ?? []} />
-          <div className="px-3 py-4">
-            <StatTiles
-              variant="emoji"
-              items={[
-                { icon: SparkleIcon, emoji: '✨', value: view.rajipo.toLocaleString('en-IN'), label: 'Rajipo', tone: 'amber' },
-                { icon: StreakIcon, emoji: '🔥', value: `${view.streak}`, suffix: 'd', label: 'Day streak', tone: 'orange' },
-                { icon: StarIcon, emoji: '⭐', value: `${view.days[dayDate].points}`, suffix: 'pts', label: isToday ? 'Today' : 'That day', tone: 'emerald' },
-              ]}
-            />
-          </div>
+          <DailyQuoteCard quote={quote} />
         </div>
 
-        {/* Badges — the sibling app shows these right on Home, between the stats card and
-            the progress bar, not tucked away on the profile page only. */}
-        <BadgeRow rajipo={view.rajipo} stages={config.achievementStages ?? []} username={username} />
-
-        {/* The main card: one metric, as a flat fraction + bar (not a ring). Once every main
-            task is done it flips to a solid marigold-to-amber gradient for the rest of the
-            day — a lasting "you're done" state, not just a one-off popup (the Celebration
-            modal still fires once, the moment it happens; this is what's left on screen
-            after that closes). */}
-        {(() => {
-          const allDone = main.length > 0 && count === main.length
-          return (
-            <section
-              aria-label={isToday ? 'Today’s progress' : `Progress on ${fmt(dayDate, { weekday: 'long' })}`}
-              className={cn(
-                'rounded-3xl border p-5 transition-colors duration-300',
-                allDone
-                  ? 'border-transparent bg-gradient-to-r from-genda to-amber-500 text-white shadow-card'
-                  : 'border-orange-100 bg-white shadow-sm dark:border-hairline dark:bg-background dark:shadow-card',
-              )}
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className={cn('text-caption', allDone ? 'text-white/80' : 'text-muted-foreground')}>
-                    {isToday ? 'Today’s' : `${fmt(dayDate, { weekday: 'long' })}’s`} Progress
-                  </p>
-                  <h2 aria-live="polite" className={cn('mt-1 text-balance text-heading', allDone ? 'text-white' : 'text-ink')}>
-                    {(() => {
-                      if (view.days[dayDate].none) return isToday ? 'Recorded: no Aahanik today' : 'Recorded: no Aahanik that day'
-                      const left = main.filter((a) => !done.has(a.id)).map((a) => ({ name: a.name, group: groupOf(a.group) }))
-                      const text = encouragement({ left, total: main.length, hour: initial.hour, day: isToday ? 'today' : 'previous' })
-                      const highlight = nextTaskLabel(left)
-                      const at = highlight ? text.indexOf(highlight) : -1
-                      if (at < 0) return text
-                      return (
-                        <>
-                          {text.slice(0, at)}
-                          <em className={cn('italic', allDone ? 'text-white' : 'text-orange-600 dark:text-genda')}>{highlight}</em>
-                          {text.slice(at + highlight!.length)}
-                        </>
-                      )
-                    })()}
-                  </h2>
-                </div>
-                <span className={cn('shrink-0 font-display text-heading font-bold tabular-nums', allDone ? 'text-white' : 'text-orange-600 dark:text-genda-deep')}>
-                  {count}/{main.length}
-                </span>
-              </div>
-
-              <div className={cn('mt-3 h-2.5 w-full overflow-hidden rounded-full', allDone ? 'bg-white/25' : 'bg-orange-100 dark:bg-surface-elevated')}>
-                <div
-                  className={cn('h-full rounded-full transition-[width] duration-300 ease-[var(--ease-out)]', allDone ? 'bg-white' : 'bg-gradient-to-r from-genda to-amber-400')}
-                  style={{ width: `${main.length ? (count / main.length) * 100 : 0}%` }}
-                />
-              </div>
-              <p className="sr-only" aria-live="polite">
-                {count} of {main.length} Aahanik done. {bonusCount} of {bonus.length} bonus done. <span key={view.days[dayDate].points}>{view.days[dayDate].points} Rajipo {isToday ? 'today' : 'that day'}.</span>
-              </p>
-
-              <WeekStrip days={week} streak={view.streak} current={dayDate} inverted={allDone} />
-            </section>
-          )
-        })()}
-
-        {/* Daily quote — the sibling's dedicated gradient card, shown after the progress bar. */}
-        {quote && <DailyQuoteCard quote={quote} />}
+        <MedalRow stats={medalStats} />
       </section>
 
-      <div className="flex flex-col gap-3 px-4">
-        {dayPicker}
-        {prevDayNotice}
+      <div className="flex flex-col gap-4 px-4">
+        {dayStepper}
         {mainCard}
-        {fillInLink}
         {bonusCards}
         {view.days[dayDate].ids.length === 0 && <NoAahanik on={view.days[dayDate].none} today={isToday} onToggle={() => tick(NO_AAHANIK, dayDate)} />}
       </div>
 
+      <ReminderSheet
+        tasks={initial.activities}
+        reminders={reminderBy}
+        isOpen={reminding}
+        onClose={() => setReminding(false)}
+        onChange={(prefs) => setReminderBy((m) => new Map([...m, ...prefs.map((p) => [p.activityId, p] as const)]))}
+      />
       {celebrationModals}
     </div>
   )

@@ -1,5 +1,6 @@
 import 'server-only'
 import { adminDb, COL, type UserDoc } from '@/db'
+import type { Gender } from '@/lib/constants'
 import { canSeeMembers, displayStreak, type Actor } from '@/lib/policy'
 import { monthKey } from '@/lib/rajipo-period'
 
@@ -7,46 +8,37 @@ export interface LeaderRow {
   rank: number
   username: string
   displayName: string
+  gender: Gender | null
   avatarUrl: string | null
+  /** Rajipo gained in the board's period. */
   points: number
+  /** Days of Aahanik in it. */
   tasks: number
-  /** 100%-days (every main task done), for the same period as `points`. Ranked before points. */
-  perfectDays: number
   streak: number
   isMe: boolean
 }
 
+export interface Board {
+  top: LeaderRow[]
+  /** Me, when I am not in `top`. */
+  me: LeaderRow | null
+}
+
 export interface LeaderboardView {
   kshetra: string
-  monthly: { top: LeaderRow[]; me: LeaderRow | null }
-  lifetime: { top: LeaderRow[]; me: LeaderRow | null }
+  monthly: Board
+  lifetime: Board
 }
 
 const TOP = 10
 
-interface Row {
-  id: string
-  username: string
-  display_name: string
-  avatar_url: string | null
-  lifetime: number
-  monthly: number
-  tasks_all: number
-  tasks_month: number
-  perfect_all: number
-  perfect_month: number
-  streak: number
-  last_submitted_date: string | null
-}
-
 /**
- * Kshetra leaderboard by Rajipo. Members see their own Kshetra; Kshetra admins
+ * Kshetra leaderboards by Rajipo: gained in the month, and in a lifetime. Members see their own Kshetra; Kshetra admins
  * and super admins may look at the Kshetras they look after.
  *
  * Firestore has no server-side join/group-by, so instead of a per-member fan-out
- * of subcollection queries, the monthly/lifetime totals are read straight off each
- * user doc's denormalized counters (rajipo/monthlyRajipo, daysLoggedCount/
- * monthlyDaysLoggedCount, perfectDaysCount/monthlyPerfectDaysCount — all maintained
+ * of subcollection queries, the totals are read straight off each
+ * user doc's denormalized counters (rajipo, monthlyRajipo and the day counts — maintained
  * transactionally in lib/dal/tracker.ts's setActivity). One query for the whole
  * Kshetra, however many members it has.
  */
@@ -55,54 +47,36 @@ export async function getLeaderboard(actor: Actor, kshetra: string, monthStart: 
   const usersSnap = await adminDb().collection(COL.users).where('kshetra', '==', target).get()
   const mk = monthKey(monthStart)
 
-  const rows: Row[] = usersSnap.docs.map((d) => {
-    const u = d.data() as UserDoc
-    const sameMonth = u.monthlyRajipoMonth === mk
+  const users = usersSnap.docs.map((d) => d.data() as UserDoc)
+  // A month's totals stay on the document until the person next earns something.
+  const thisMonth = (u: UserDoc, n: number) => (u.monthlyRajipoMonth === mk ? n : 0)
+  return {
+    kshetra: target,
+    monthly: board(actor, users, (u) => thisMonth(u, u.monthlyRajipo), (u) => thisMonth(u, u.monthlyDaysLoggedCount)),
+    lifetime: board(actor, users, (u) => u.rajipo, (u) => u.daysLoggedCount),
+  }
+}
+
+function board(actor: Actor, users: UserDoc[], points: (u: UserDoc) => number, days: (u: UserDoc) => number): Board {
+  // Most Rajipo first. Alphabetical order only settles who is listed first in a tie, never the rank number.
+  const sorted = [...users].sort((a, b) => points(b) - points(a) || a.displayName.localeCompare(b.displayName))
+  let rank = 0
+  const ranked: LeaderRow[] = sorted.map((u, i) => {
+    if (i === 0 || points(u) !== points(sorted[i - 1])) rank = i + 1
     return {
-      id: u.uid,
+      rank,
       username: u.username,
-      display_name: u.displayName,
-      avatar_url: u.avatarUrl,
-      lifetime: u.rajipo,
-      streak: u.streak,
-      last_submitted_date: u.lastSubmittedDate,
-      monthly: sameMonth ? u.monthlyRajipo : 0,
-      tasks_month: sameMonth ? u.monthlyDaysLoggedCount : 0,
-      tasks_all: u.daysLoggedCount,
-      perfect_month: sameMonth ? u.monthlyPerfectDaysCount : 0,
-      perfect_all: u.perfectDaysCount,
+      displayName: u.displayName,
+      gender: u.gender ?? null,
+      avatarUrl: u.avatarUrl,
+      points: points(u),
+      tasks: days(u),
+      streak: displayStreak(u.streak, u.lastSubmittedDate),
+      isMe: u.uid === actor.id,
     }
   })
-
-  const rank = (key: 'monthly' | 'lifetime') => {
-    const perfectKey = key === 'monthly' ? 'perfect_month' : 'perfect_all'
-    // Perfect-days count decides rank before raw points — a perfect-day streak
-    // can't be outranked by someone who skipped a main task but did lots of
-    // bonus tasks. Alphabetical order only breaks display order among ties
-    // that remain, never the rank *number* shown.
-    const sorted = [...rows].sort(
-      (a, b) => b[perfectKey] - a[perfectKey] || b[key] - a[key] || a.display_name.localeCompare(b.display_name),
-    )
-    let currentRank = 0
-    let prevTieKey: string | null = null
-    const mapped: LeaderRow[] = sorted.map((r, i) => {
-      const tieKey = `${r[perfectKey]}:${r[key]}`
-      if (prevTieKey === null || tieKey !== prevTieKey) currentRank = i + 1
-      prevTieKey = tieKey
-      return {
-        rank: currentRank,
-        username: r.username,
-        displayName: r.display_name,
-        avatarUrl: r.avatar_url,
-        points: r[key],
-        tasks: key === 'monthly' ? r.tasks_month : r.tasks_all,
-        perfectDays: r[perfectKey],
-        streak: displayStreak(r.streak, r.last_submitted_date),
-        isMe: r.id === actor.id,
-      }
-    })
-    const me = mapped.find((r) => r.isMe) ?? null
-    return { top: mapped.slice(0, TOP), me: me && me.rank > TOP ? me : null }
-  }
-  return { kshetra: target, monthly: rank('monthly'), lifetime: rank('lifetime') }
+  const top = ranked.slice(0, TOP)
+  const me = ranked.find((r) => r.isMe) ?? null
+  // By place in the list, not by rank: in a tie of more than ten, rank 1 can still miss the list.
+  return { top, me: me && !top.includes(me) ? me : null }
 }

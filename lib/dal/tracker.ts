@@ -5,7 +5,7 @@ import { monthKey, weekKey } from '@/lib/rajipo-period'
 import { getActivities, getConfig } from '@/lib/dal/config'
 import { BACKFILL_DAYS } from '@/lib/constants'
 import { NO_AAHANIK, type TickChange, type TickDay } from '@/lib/ticks'
-import { advance, buildSummary, dayMark, isStale, lastRecordedDate, recordedStreak, settledStreak, taskStreak, type DayMark, type TrackerSummary } from '@/lib/tracker-summary'
+import { advance, buildSummary, dayMark, isRecorded, isStale, lastRecordedDate, medalTally, recordedStreak, settledStreak, type DayMark, type MedalTally, type TrackerSummary } from '@/lib/tracker-summary'
 
 export type Activity = ActivityDoc
 
@@ -30,8 +30,6 @@ export async function activeDate(actor: Actor): Promise<string> {
 export interface TrackerState {
   date: string
   isYesterday: boolean
-  /** Local hour of the day (0-23), for the line of encouragement on home. */
-  hour: number
   activities: Activity[]
   /** Ids ticked for this day (daily tasks) or ever (one-time tasks). */
   done: string[]
@@ -41,13 +39,13 @@ export interface TrackerState {
   none: boolean
   /** Days in a row with anything recorded: any tick, or "No Aahanik". */
   streak: number
-  /** The part of the streak up to two days ago, which can't change any more. */
+  /** The part of the streak from before the days that can still be filled in. */
   settled: number
-  /** Consecutive-day streak per task id. */
-  streaks: Record<string, number>
   todayPoints: number
   rajipo: number
   longestStreak: number
+  /** What the medals are worked out from (lib/medals.ts). */
+  tally: MedalTally
   /** The 7 days ending on `date`. "full" is an actual recorded 100% day (from perfectDays, not
    * re-derived). */
   week: { date: string; mark: DayMark }[]
@@ -70,10 +68,9 @@ async function rebuildSummary(tx: FirebaseFirestore.Transaction, uid: string, ra
     const log = d.data() as ActivityLogDoc
     return { date: d.id, ids: Object.keys(log.activities), points: log.totalPoints, none: log.none ?? false }
   })
-  const fullDates = full.docs.map((d) => d.id)
   return {
-    summary: buildSummary({ logs: days, fullDates, oneTime: oneTime.docs.map((d) => d.id), rajipo, active }),
-    longest: longestRun(fullDates),
+    summary: buildSummary({ logs: days, fullDates: full.docs.map((d) => d.id), oneTime: oneTime.docs.map((d) => d.id), rajipo, active }),
+    longest: longestRun(days.filter(isRecorded).map((d) => d.date)),
   }
 }
 
@@ -130,24 +127,21 @@ export async function getTracker(actor: Actor, knownTz?: string, knownUser?: Pic
     const d = addDays(date, i - 6)
     return { date: d, mark: dayMark(s.days[d]) }
   })
-  const streaks: Record<string, number> = {}
-  for (const a of acts) if (!a.oneTime) streaks[a.id] = taskStreak(s, a.id, date)
 
   return {
     date,
     isYesterday: date !== calendarToday,
-    hour: Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date())),
     activities: acts,
     done: doneOn(acts, s, date),
     ids: s.days[date]?.ids ?? [],
     none: s.days[date]?.none ?? false,
-    streaks,
     todayPoints: s.days[date]?.points ?? 0,
     rajipo: me?.rajipo ?? 0,
     // From the days themselves, not the saved field, so a broken streak shows as 0 straight away.
     streak: recordedStreak(s, date),
     settled: settledStreak(s, date),
     longestStreak: me?.longestStreak ?? 0,
+    tally: medalTally(s),
     week,
     pastDays: pastDates.map((d) => ({
       date: d,
@@ -164,10 +158,10 @@ export type Day = 'today' | 'previous'
 export interface TickResult {
   /** Where each changed day stands now, by date. */
   days: Record<string, TickDay>
-  /** Task streaks, for the tasks that changed. */
-  streaks: Record<string, number>
   rajipo: number
   streak: number
+  longestStreak: number
+  tally: MedalTally
   /** Changes that couldn't be made, e.g. an admin has switched the task off. The rest are saved. */
   rejected: { id: string; error: string }[]
 }
@@ -302,9 +296,10 @@ export async function applyTicks(actor: Actor, changes: TickChange[], knownTz?: 
     const offered = all.filter((a) => a.active && isWithinWindow(active, a.startDate, a.endDate))
     return {
       days: Object.fromEntries(days.map((date) => [date, { done: doneOn(offered, s, date), ids: s.days[date]?.ids ?? [], points: s.days[date]?.points ?? 0, none: s.days[date]?.none ?? false }])),
-      streaks: Object.fromEntries(valid.map((c) => [c.id, taskStreak(s, c.id, active)])),
       rajipo: s.rajipo,
       streak: recordedStreak(s, active),
+      longestStreak: now().longestStreak,
+      tally: medalTally(s),
       rejected,
     }
   })
@@ -351,18 +346,8 @@ export async function acknowledgeLogsNotice(actor: Actor): Promise<void> {
   await adminDb().collection(COL.users).doc(actor.id).update({ sawLogsNotice: true })
 }
 
-/** Marks a badge tier's celebration as shown, so it never pops up again — a ratchet,
- * since a slower tick (e.g. a retried request) could otherwise report an older index. */
-export async function acknowledgeBadgeCelebration(actor: Actor, index: number): Promise<void> {
-  const ref = adminDb().collection(COL.users).doc(actor.id)
-  await adminDb().runTransaction(async (tx) => {
-    const me = (await tx.get(ref)).data() as UserDoc
-    if (index > me.lastCelebratedBadgeIndex) tx.update(ref, { lastCelebratedBadgeIndex: index })
-  })
-}
-
-/** Marks this year's birthday "Year in Aahanik" celebration as shown — same ratchet as
- * acknowledgeBadgeCelebration, so it can't be shown twice even if two requests race. */
+/** Marks this year's birthday "Year in Aahanik" as shown. It only ever moves forward, so it
+ * can't be shown twice even if two requests race. */
 export async function acknowledgeYearInAahanik(actor: Actor, year: number): Promise<void> {
   const ref = adminDb().collection(COL.users).doc(actor.id)
   await adminDb().runTransaction(async (tx) => {

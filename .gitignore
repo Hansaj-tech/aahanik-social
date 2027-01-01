@@ -10,3 +10,6 @@ node_modules
 .DS_Store
 .vercel
 *.tsbuildinfo
+
+# Haffer trial fonts: the licence forbids putting them on a public server or repo.
+app/fonts/*-TRIAL-*

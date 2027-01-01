@@ -8,21 +8,12 @@ export default async function OnboardingPage() {
   if (!uid) redirect('/sign-in')
   if (user) redirect('/')
   const fbUser = await adminAuth().getUser(uid)
-  const name = fbUser.displayName ?? ''
-  const suggested = name
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, '')
-    .slice(0, 20)
 
   return (
-    <div className="min-h-dvh bg-background">
-      <div className="mx-auto max-w-md px-4 py-10">
-        <h1 className="text-display font-display">Jai Swaminarayan</h1>
-        <p className="mt-2 text-body text-muted-foreground">Choose how friends will find you. You can change this later.</p>
-        <div className="mt-8">
-          <OnboardingForm suggestedUsername={suggested} suggestedName={name} />
-        </div>
+    <main className="min-h-dvh bg-background dark:bg-surface">
+      <div className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(8px,env(safe-area-inset-top))]">
+        <OnboardingForm suggestedName={fbUser.displayName ?? ''} />
       </div>
-    </div>
+    </main>
   )
 }

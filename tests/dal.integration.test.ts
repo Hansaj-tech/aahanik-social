@@ -6,12 +6,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { adminDb, COL, SUBCOL, type ActivityDoc, type UserDoc } from '@/db'
 import { createGun, editGun, getFeed, getGun, getMemberGuns, getProfileCounts, getProfileGuns, listPending, reviewGun, setHidden, togglePraise } from '@/lib/dal/guns'
-import { forgetSettings } from '@/lib/dal/config'
+import { forgetSettings, getFreshConfig, saveConfig, updateBonusCategories, updateGunHashtags } from '@/lib/dal/config'
 import { getTracker, setActivity } from '@/lib/dal/tracker'
 import { getMemberBreakdown, getMemberLogs, getReportRows, listMembers } from '@/lib/dal/admin-logs'
 import { exportMyData } from '@/lib/dal/export-data'
 import { getLeaderboard } from '@/lib/dal/leaderboard'
-import { createUserFromOnboarding, getMyStats, getPublicProfile, searchUsers, setRole } from '@/lib/dal/users'
+import { createUserFromOnboarding, getMyStats, getPublicProfile, searchUsers, setMissingDetails, setRole, updateProfile } from '@/lib/dal/users'
+import { GUN_POST_POINTS } from '@/lib/constants'
+import { usernameFor } from '@/lib/format'
 import type { Actor } from '@/lib/policy'
 import { activeDateFor } from '@/lib/policy'
 
@@ -71,7 +73,6 @@ async function mkUser(name: string, kshetra: string, role: Actor['role'] = 'memb
     birthDate: null,
     birthMonthDay: null,
     sawLogsNotice: true,
-    lastCelebratedBadgeIndex: -1,
     fcmTokens: [],
     createdAt: new Date().toISOString(),
   }
@@ -258,14 +259,39 @@ describe('Who can do what', () => {
   })
 })
 
+describe('App settings', () => {
+  it('keeps the bonus categories and ગુણ hashtags when the home screen is saved', async () => {
+    const ref = adminDb().collection(COL.config).doc('app')
+    const original = (await ref.get()).data()
+    try {
+      await updateBonusCategories(ADMIN, ['Seva', 'Reading'])
+      await updateGunHashtags(ADMIN, ['#humble', '#helpful'])
+      await saveConfig(ADMIN, { dailyQuote: 'A new quote', perfectDayBonus: 25 })
+      expect(await getFreshConfig()).toMatchObject({
+        dailyQuote: 'A new quote',
+        perfectDayBonus: 25,
+        bonusCategories: ['Seva', 'Reading'],
+        gunHashtags: ['#humble', '#helpful'],
+      })
+    } finally {
+      if (original) await ref.set(original)
+      else await ref.delete()
+      forgetSettings()
+    }
+  })
+})
+
 describe('Aahanik tracker', () => {
+  /** What Alice has already earned from her two approved ગુણ. */
+  const POSTS = 2 * GUN_POST_POINTS
+
   it('adds and removes points instantly, once per task per day', async () => {
-    expect((await setActivity(A, 'morning-aarti', true)).rajipo).toBe(10)
-    expect((await setActivity(A, 'morning-aarti', true)).rajipo).toBe(10) // no double count
+    expect((await setActivity(A, 'morning-aarti', true)).rajipo).toBe(POSTS + 10)
+    expect((await setActivity(A, 'morning-aarti', true)).rajipo).toBe(POSTS + 10) // no double count
     expect((await setActivity(A, 'mangla-aarti', true)).todayPoints).toBe(20) // bonus task
     const off = await setActivity(A, 'morning-aarti', false)
-    expect(off).toMatchObject({ rajipo: 10, todayPoints: 10 })
-    expect((await setActivity(A, 'morning-aarti', false)).rajipo).toBe(10) // no negative drift
+    expect(off).toMatchObject({ rajipo: POSTS + 10, todayPoints: 10 })
+    expect((await setActivity(A, 'morning-aarti', false)).rajipo).toBe(POSTS + 10) // no negative drift
     const t = await getTracker(A)
     expect(t.date).toBe(today)
     expect(t.done).toEqual(['mangla-aarti'])
@@ -273,14 +299,14 @@ describe('Aahanik tracker', () => {
     expect(t.activities.filter((a) => a.kind === 'bonus').length).toBeGreaterThanOrEqual(1)
   })
 
-  it('only counts toward the streak once every main task is done', async () => {
-    expect((await setActivity(B, 'pooja', true)).streak).toBe(0) // one of ten tasks isn't a full day
-    expect((await getTracker(B)).streak).toBe(0)
-    expect((await setActivity(B, 'pooja', false)).streak).toBe(0) // still 0: wasn't counted either way
+  it('starts a streak with the first task of the day, and undoes it on untick', async () => {
+    expect((await setActivity(B, 'pooja', true)).streak).toBe(1)
+    expect((await getTracker(B)).streak).toBe(1)
+    expect((await setActivity(B, 'pooja', false)).streak).toBe(0)
     expect((await getTracker(B)).streak).toBe(0)
     for (const id of MAIN.slice(0, 9)) await setActivity(B, id, true)
     const last = await setActivity(B, 'pooja', true)
-    expect(last).toMatchObject({ streak: 1, rajipo: 120, todayPoints: 120 }) // with the 100% bonus
+    expect(last).toMatchObject({ streak: 1, rajipo: 121, todayPoints: 120 }) // with the 100% bonus; 1 from praising earlier
   })
 
   it('lets you fill in a forgotten day from yesterday to keep the streak', async () => {
@@ -291,7 +317,7 @@ describe('Aahanik tracker', () => {
     expect(t.streak).toBe(1) // yesterday complete, today not yet started: streak alive
     for (const id of MAIN) await setActivity(C, id, true)
     expect((await getTracker(C)).streak).toBe(2)
-    expect((await setActivity(C, 'pooja', false, 'previous')).streak).toBe(1) // 9 of 10 is no longer a full day: restarts from today alone
+    expect((await setActivity(C, 'pooja', false, 'previous')).streak).toBe(2) // 9 of 10 still counts as a logged day
     for (const id of MAIN.slice(0, 9)) await setActivity(C, id, false, 'previous')
     expect((await getTracker(C)).streak).toBe(1) // nothing left on yesterday: the run is broken
   }, 90_000) // 29 sequential round trips to the emulator
@@ -301,15 +327,15 @@ describe('Aahanik tracker', () => {
     await expect(setActivity(C, `${run}-once2`, true, 'previous')).rejects.toThrow(/only be ticked on the day/)
   })
 
-  it('a bonus task alone does not start or add to the streak', async () => {
-    expect((await setActivity(K1, 'bhajan', true)).streak).toBe(0) // no main task done, so no streak
-    expect((await setActivity(B, 'bhajan', true)).streak).toBe(1) // B's day was already full; this doesn't change it
+  it('a bonus task alone keeps the streak too', async () => {
+    expect((await setActivity(K1, 'bhajan', true)).streak).toBe(1)
+    expect((await setActivity(B, 'bhajan', true)).streak).toBe(1) // never counts a day twice
   })
 
   it('allows a one-time task only once, ever', async () => {
     await mkActivity(`${run}-once`, { kind: 'bonus', name: 'Shibir seva', points: 50, oneTime: true })
-    expect((await setActivity(A, `${run}-once`, true)).rajipo).toBe(60)
-    expect((await setActivity(A, `${run}-once`, true)).rajipo).toBe(60)
+    expect((await setActivity(A, `${run}-once`, true)).rajipo).toBe(POSTS + 60)
+    expect((await setActivity(A, `${run}-once`, true)).rajipo).toBe(POSTS + 60)
     expect((await getTracker(A)).done).toContain(`${run}-once`)
   })
 
@@ -325,10 +351,30 @@ describe('Aahanik tracker', () => {
     const monthStart = `${today.slice(0, 7)}-01`
     const k2 = await getLeaderboard(B, 'K2', monthStart)
     expect(k2.kshetra).toBe('K2')
-    expect(k2.monthly.top[0]).toMatchObject({ displayName: 'bob', points: 130, isMe: true, tasks: 1 })
+    expect(k2.monthly.top[0]).toMatchObject({ displayName: 'bob', points: 131, isMe: true, tasks: 1 })
     const sneaky = await getLeaderboard(A, 'K2', monthStart) // A is in K1
     expect(sneaky.kshetra).toBe('K1')
     expect((await getLeaderboard(K2, 'K2', monthStart)).kshetra).toBe('K2') // K2 admin may look
+  })
+
+  it('ranks by Rajipo alone, gained this month or in a lifetime', async () => {
+    const [full, more] = await Promise.all([mkUser('fulldays', 'K9'), mkUser('morerajipo', 'K9')])
+    const month = today.slice(0, 7)
+    await adminDb().collection(COL.users).doc(full.id).update({ rajipo: 9000, perfectDaysCount: 50, monthlyPerfectDaysCount: 20, monthlyRajipo: 100, monthlyRajipoMonth: month })
+    await adminDb().collection(COL.users).doc(more.id).update({ rajipo: 200, monthlyRajipo: 200, monthlyRajipoMonth: month })
+    const { monthly, lifetime } = await getLeaderboard(full, 'K9', `${month}-01`)
+    expect(monthly.top.map((r) => [r.rank, r.points, r.isMe])).toEqual([[1, 200, false], [2, 100, true]])
+    expect(lifetime.top.map((r) => [r.rank, r.points, r.isMe])).toEqual([[1, 9000, true], [2, 200, false]])
+    // Last month's total is still on the document, and doesn't count for this one.
+    await adminDb().collection(COL.users).doc(more.id).update({ monthlyRajipoMonth: '2020-01' })
+    expect((await getLeaderboard(full, 'K9', `${month}-01`)).monthly.top.map((r) => r.points)).toEqual([100, 0])
+  })
+
+  it('still shows me when I am tied with more people than the list holds', async () => {
+    const tied = await Promise.all(Array.from({ length: 11 }, (_, i) => mkUser(`tie${String(i).padStart(2, '0')}`, 'K8')))
+    const { top, me } = (await getLeaderboard(tied[10], 'K8', `${today.slice(0, 7)}-01`)).monthly
+    expect(top).toHaveLength(10)
+    expect(top.some((r) => r.isMe) || me?.isMe).toBe(true)
   })
 
   it('never exposes Rajipo on public profiles', async () => {
@@ -340,6 +386,14 @@ describe('Aahanik tracker', () => {
 })
 
 describe('Users', () => {
+  it('takes a gender and birthday once, and never changes the gender after', async () => {
+    const old = await mkUser('joinedearly', 'K12')
+    const saved = async () => (await adminDb().collection(COL.users).doc(old.id).get()).data()
+    await setMissingDetails(old, { gender: 'female' })
+    await setMissingDetails(old, { gender: 'male', birthDate: '1999-06-15' })
+    expect(await saved()).toMatchObject({ gender: 'female', birthDate: '1999-06-15', birthMonthDay: '06-15' })
+  })
+
   it('search excludes yourself and treats wildcards literally', async () => {
     const res = await searchUsers(A, run)
     expect(res.some((u) => u.id === A.id)).toBe(false)
@@ -352,18 +406,25 @@ describe('Users', () => {
     expect(await setRole(ADMIN, `${run}_alice`.slice(0, 20), 'kshetra_admin', ['K1'])).toEqual({ ok: true })
   })
 
-  it('rejects duplicate usernames', async () => {
-    const r = await createUserFromOnboarding({
-      uid: `${run}_dup`,
-      verifiedEmail: null,
-      avatarUrl: null,
-      username: bobUsername(),
-      displayName: 'Dup',
-      kshetra: 'K1',
-      timezone: 'Asia/Kolkata',
-      birthDate: '2000-01-01',
-    })
-    expect(r).toEqual({ ok: false, error: 'That username is taken' })
+  it('gives people with the same name different usernames, even at the same moment', async () => {
+    const displayName = `Asha ${run}`
+    const join = (n: number) =>
+      createUserFromOnboarding({
+        uid: `${run}_same${n}`,
+        verifiedEmail: null,
+        avatarUrl: null,
+        displayName,
+        kshetra: 'K1',
+        timezone: 'Asia/Kolkata',
+        birthDate: '2000-01-01',
+        gender: 'female' as const,
+      })
+    await Promise.all([1, 2, 3].map(join))
+    for (const n of [4, 5, 6, 7, 8, 9, 10, 11, 12]) await join(n)
+    const all = await Promise.all(Array.from({ length: 12 }, async (_, i) => (await adminDb().collection(COL.users).doc(`${run}_same${i + 1}`).get()).data()!.username))
+    expect(all.sort()).toEqual(Array.from({ length: 12 }, (_, i) => usernameFor(displayName, i + 1)).sort())
+    const owner = await adminDb().collection(COL.usernames).doc(usernameFor(displayName, 12)).get()
+    expect(owner.data()).toEqual({ uid: `${run}_same12` })
   })
 
   it('creates a new account exactly once on double submit', async () => {
@@ -371,15 +432,27 @@ describe('Users', () => {
       uid: `${run}_fresh`,
       verifiedEmail: `${run}@example.com`,
       avatarUrl: null,
-      username: `${run}_fresh`.slice(0, 20),
       displayName: 'Fresh',
       kshetra: 'K1',
       timezone: 'Asia/Kolkata',
       birthDate: '2000-01-01',
+      gender: 'female' as const,
     }
-    expect(await createUserFromOnboarding(input)).toEqual({ ok: true })
-    expect(await createUserFromOnboarding(input)).toEqual({ ok: true }) // double submit, not a duplicate-username error
+    await createUserFromOnboarding(input)
+    await createUserFromOnboarding(input) // double submit: no second username
+    expect((await adminDb().collection(COL.usernames).where('uid', '==', input.uid).get()).size).toBe(1)
     const stats = await getMyStats({ id: input.uid, role: 'member', kshetra: 'K1', adminKshetras: [] })
     expect(stats.rajipo).toBe(0)
+  })
+
+  it('editing your own profile never changes your username or a saved bio', async () => {
+    const ref = adminDb().collection(COL.users).doc(`${run}_fresh`)
+    await ref.update({ bio: 'kept' })
+    const before = (await ref.get()).data() as UserDoc
+    const me: Actor = { id: before.uid, role: 'member', kshetra: 'K1', adminKshetras: [] }
+    const input = { displayName: 'Renamed', kshetra: 'K2', birthDate: '2000-02-03', username: 'sneaky', bio: null }
+    expect(await updateProfile(me, input)).toEqual({ ok: true })
+    const after = (await ref.get()).data() as UserDoc
+    expect(after).toMatchObject({ displayName: 'Renamed', kshetra: 'K2', birthMonthDay: '02-03', username: before.username, usernameLower: before.usernameLower, bio: 'kept' })
   })
 })

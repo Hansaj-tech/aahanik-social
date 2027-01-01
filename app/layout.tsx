@@ -1,15 +1,22 @@
 import type { Metadata, Viewport } from 'next'
-import { Noto_Sans_Gujarati, Reddit_Mono } from 'next/font/google'
+import { Instrument_Sans, Inter, Noto_Sans_Gujarati, Reddit_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { Toaster } from 'sonner'
 import { RouteProvider } from '@/providers/router-provider'
 import { ThemeScript, ThemeSync } from '@/components/theme-toggle'
 import './globals.css'
 
-// The native system UI font for both headings and body — no webfont load, matches how
-// the device's own apps look. Reddit Mono stays for handles, Kshetra tags and tabular
-// numbers. Neither has Gujarati glyphs, so Noto Sans Gujarati sits behind both in the
+// Inter for the interface, Instrument Sans for headings. Reddit Mono stays for handles, Kshetra tags
+// and tabular numbers. None has Gujarati glyphs, so Noto Sans Gujarati sits behind them in the
 // stack for ગુણ and Chaturmas readings.
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
+
+const instrumentSans = Instrument_Sans({
+  subsets: ['latin'],
+  weight: ['400', '600', '700'],
+  variable: '--font-instrument-sans',
+})
+
 const redditMono = Reddit_Mono({
   subsets: ['latin'],
   weight: ['400', '500'],
@@ -43,10 +50,10 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  // Luxe Silk (light) / Obsidian (dark) — matches whichever the <html> class picks.
+  // The page background, light and dark — matches whichever the <html> class picks.
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#F8F5F0' },
-    { media: '(prefers-color-scheme: dark)', color: '#0A0B0E' },
+    { media: '(prefers-color-scheme: light)', color: '#f2f2f7' },
+    { media: '(prefers-color-scheme: dark)', color: '#000000' },
   ],
   width: 'device-width',
   initialScale: 1,
@@ -57,7 +64,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${redditMono.variable} ${gujarati.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${instrumentSans.variable} ${redditMono.variable} ${gujarati.variable}`} suppressHydrationWarning>
       <head>
         <ThemeScript />
       </head>

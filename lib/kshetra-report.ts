@@ -1,7 +1,10 @@
+import type { Gender } from '@/lib/constants'
+
 /** One member's totals in a report. Read straight off their user document, never their daily logs. */
 export interface ReportRow {
   username: string
   displayName: string
+  gender: Gender | null
   avatarUrl: string | null
   kshetra: string
   streak: number

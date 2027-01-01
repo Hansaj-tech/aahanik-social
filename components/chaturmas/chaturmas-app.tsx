@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
+import { motion, MotionConfig } from 'framer-motion'
 import { getChaturmasDayNumber, pick, type ChaturmasSeasonConfig, type ChaturmasText, type Lang } from '@/lib/chaturmas'
 import { useReading, useChaturmasProgress } from '@/lib/chaturmas-hooks'
 import { chaturmasStrings } from '@/lib/chaturmas-i18n'
@@ -53,10 +53,11 @@ export function ChaturmasApp({ config, texts }: { config: ChaturmasSeasonConfig 
 
   return (
     <>
+        <MotionConfig reducedMotion="user">
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.25 }}
           className="mb-4 flex items-start justify-between gap-3"
         >
           <div>
@@ -65,6 +66,7 @@ export function ChaturmasApp({ config, texts }: { config: ChaturmasSeasonConfig 
           </div>
           <LanguageToggle value={lang} onChange={setLang} />
         </motion.div>
+        </MotionConfig>
 
         <div className="mb-4">
           <SeasonProgress currentDay={currentDay} totalDays={config.totalDays} label={t.seasonProgress} dayLabel={t.day} inactiveLabel={t.notActive} />

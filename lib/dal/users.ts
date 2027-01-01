@@ -1,5 +1,9 @@
 import 'server-only'
+import type { DocumentReference } from 'firebase-admin/firestore'
 import { adminDb, adminAuth, COL, type UserDoc, type Role as DocRole } from '@/db'
+import type { Gender } from '@/lib/constants'
+import { birthdaysOn } from '@/lib/birthday'
+import { usernameFor } from '@/lib/format'
 import { canModerate, escapeLike, isAppAdmin, displayStreak, type Actor, type Role } from '@/lib/policy'
 import { monthKey, weekKey } from '@/lib/rajipo-period'
 import { utcDateKey } from '@/lib/policy'
@@ -10,6 +14,7 @@ export type PublicUser = {
   id: string
   username: string
   displayName: string
+  gender: Gender | null
   avatarUrl: string | null
   bio: string | null
   kshetra: string
@@ -21,6 +26,7 @@ function toPublic(u: UserDoc): PublicUser {
     id: u.uid,
     username: u.username,
     displayName: u.displayName,
+    gender: u.gender ?? null,
     avatarUrl: u.avatarUrl,
     bio: u.bio,
     kshetra: u.kshetra,
@@ -41,20 +47,15 @@ export async function syncGoogleAvatar(uid: string, photoURL: string | null): Pr
   await userRef.update({ avatarUrl: photoURL })
 }
 
-export async function isUsernameAvailable(username: string): Promise<boolean> {
-  const snap = await adminDb().collection(COL.usernames).doc(username.toLowerCase()).get()
-  return !snap.exists
-}
-
 export interface OnboardingInput {
   uid: string
   verifiedEmail: string | null
   avatarUrl: string | null
-  username: string
   displayName: string
   kshetra: string
   timezone: string
   birthDate: string // 'YYYY-MM-DD'
+  gender: Gender
 }
 
 function bootstrapAdmins(): string[] {
@@ -64,17 +65,23 @@ function bootstrapAdmins(): string[] {
     .filter(Boolean)
 }
 
-/** Create the user doc for a signed-in Firebase account. */
-export async function createUserFromOnboarding(input: OnboardingInput): Promise<{ ok: true } | { ok: false; error: string }> {
+/** Create the user doc for a signed-in Firebase account, with the first free username for their name.
+ * It is found and taken in one transaction, so two people with the same name never share one. */
+export async function createUserFromOnboarding(input: OnboardingInput): Promise<void> {
   const email = input.verifiedEmail?.toLowerCase() ?? null
-  const usernameLower = input.username.toLowerCase()
   const userRef = adminDb().collection(COL.users).doc(input.uid)
-  const usernameRef = adminDb().collection(COL.usernames).doc(usernameLower)
+  const usernames = adminDb().collection(COL.usernames)
 
-  return adminDb().runTransaction(async (tx) => {
-    const [userSnap, usernameSnap] = await Promise.all([tx.get(userRef), tx.get(usernameRef)])
-    if (userSnap.exists) return { ok: true as const } // already onboarded (double submit)
-    if (usernameSnap.exists) return { ok: false as const, error: 'That username is taken' }
+  await adminDb().runTransaction(async (tx) => {
+    if ((await tx.get(userRef)).exists) return // already onboarded (double submit)
+
+    // Ten at a time, because many people share the common names.
+    let free: DocumentReference | undefined
+    for (let n = 1; !free; n += 10) {
+      const tries = Array.from({ length: 10 }, (_, i) => usernames.doc(usernameFor(input.displayName, n + i)))
+      free = (await tx.getAll(...tries)).find((d) => !d.exists)?.ref
+    }
+    const usernameRef = free
 
     const role: DocRole = email && bootstrapAdmins().includes(email) ? 'admin' : 'member'
     const now = new Date()
@@ -83,8 +90,8 @@ export async function createUserFromOnboarding(input: OnboardingInput): Promise<
     const doc: UserDoc = {
       uid: input.uid,
       email,
-      username: input.username,
-      usernameLower,
+      username: usernameRef.id,
+      usernameLower: usernameRef.id,
       displayName: input.displayName,
       displayNameLower: input.displayName.toLowerCase(),
       avatarUrl: input.avatarUrl,
@@ -108,14 +115,13 @@ export async function createUserFromOnboarding(input: OnboardingInput): Promise<
       timezone: input.timezone,
       birthDate: input.birthDate,
       birthMonthDay: input.birthDate.slice(5),
+      gender: input.gender,
       sawLogsNotice: false,
-      lastCelebratedBadgeIndex: -1,
       fcmTokens: [],
       createdAt: nowIso,
     }
     tx.set(usernameRef, { uid: input.uid })
     tx.set(userRef, doc)
-    return { ok: true as const }
   })
 }
 
@@ -123,21 +129,16 @@ export async function createUserFromOnboarding(input: OnboardingInput): Promise<
 // (history isn't re-attributed per entry), so it's rate-limited.
 const KSHETRA_CHANGE_COOLDOWN_DAYS = 30
 
+/** What people can change about themselves. Not the username: only an admin can. */
 export async function updateProfile(
   actor: Actor,
-  input: { displayName: string; bio: string | null; kshetra: string; username: string; birthDate: string },
+  input: { displayName: string; kshetra: string; birthDate: string },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const usernameLower = input.username.toLowerCase()
   const userRef = adminDb().collection(COL.users).doc(actor.id)
-  const newUsernameRef = adminDb().collection(COL.usernames).doc(usernameLower)
 
   return adminDb().runTransaction(async (tx) => {
     const userSnap = await tx.get(userRef)
     const current = userSnap.data() as UserDoc
-    const usernameChanged = current.usernameLower !== usernameLower
-    const usernameSnap = usernameChanged ? await tx.get(newUsernameRef) : null
-    if (usernameChanged && usernameSnap!.exists) return { ok: false as const, error: 'That username is taken' }
-
     const changingKshetra = current.kshetra !== input.kshetra
     if (changingKshetra && current.kshetraChangedAt) {
       const daysSince = (Date.now() - new Date(current.kshetraChangedAt).getTime()) / 86_400_000
@@ -147,17 +148,10 @@ export async function updateProfile(
       }
     }
 
-    if (usernameChanged) {
-      tx.delete(adminDb().collection(COL.usernames).doc(current.usernameLower))
-      tx.set(newUsernameRef, { uid: actor.id })
-    }
     tx.update(userRef, {
       displayName: input.displayName,
       displayNameLower: input.displayName.toLowerCase(),
-      bio: input.bio,
       kshetra: input.kshetra,
-      username: input.username,
-      usernameLower,
       birthDate: input.birthDate,
       birthMonthDay: input.birthDate.slice(5),
       ...(changingKshetra ? { kshetraChangedAt: new Date().toISOString() } : {}),
@@ -169,14 +163,14 @@ export async function updateProfile(
 /**
  * An admin editing someone else's profile from the admin member-detail view — an app admin
  * can edit anyone, a Kshetra admin only a member whose Kshetra (current or new) they
- * moderate. Same fields as self-service updateProfile, but the Kshetra-change cooldown
+ * moderate. The username too, and the Kshetra-change cooldown
  * doesn't apply here: this is a deliberate admin correction, not the self-service loophole
  * that cooldown guards against.
  */
 export async function adminUpdateProfile(
   actor: Actor,
   targetUsername: string,
-  input: { displayName: string; bio: string | null; kshetra: string; username: string },
+  input: { displayName: string; kshetra: string; username: string },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const targetSnap = await adminDb().collection(COL.users).where('usernameLower', '==', targetUsername.toLowerCase()).limit(1).get()
   const targetDoc = targetSnap.docs[0]
@@ -203,7 +197,6 @@ export async function adminUpdateProfile(
     tx.update(userRef, {
       displayName: input.displayName,
       displayNameLower: input.displayName.toLowerCase(),
-      bio: input.bio,
       kshetra: input.kshetra,
       username: input.username,
       usernameLower,
@@ -259,11 +252,12 @@ export async function listKshetraMembers(actor: Actor): Promise<PublicUser[]> {
  * reuses the kshetra equality query (same index as listKshetraMembers) and filters in JS — a
  * Kshetra is small, so no new composite index is needed for the birthMonthDay check. 'everyone'
  * queries birthMonthDay directly instead (plain single-field equality, already indexed), since
- * there's no kshetra bound to pull the whole collection into JS against. */
-export async function getBirthdaysToday(actor: Actor, scope: 'kshetra' | 'everyone' = 'kshetra'): Promise<PublicUser[]> {
-  const monthDay = new Date().toISOString().slice(5, 10)
+ * there's no kshetra bound to pull the whole collection into JS against.
+ * `today` is the date where the person looking is. */
+export async function getBirthdaysToday(actor: Actor, today: string, scope: 'kshetra' | 'everyone' = 'kshetra'): Promise<PublicUser[]> {
+  const monthDays = birthdaysOn(today)
   if (scope === 'everyone') {
-    const snap = await adminDb().collection(COL.users).where('birthMonthDay', '==', monthDay).get()
+    const snap = await adminDb().collection(COL.users).where('birthMonthDay', 'in', monthDays).get()
     return snap.docs
       .map((d) => d.data() as UserDoc)
       .map(toPublic)
@@ -272,18 +266,23 @@ export async function getBirthdaysToday(actor: Actor, scope: 'kshetra' | 'everyo
   const snap = await adminDb().collection(COL.users).where('kshetra', '==', actor.kshetra).get()
   return snap.docs
     .map((d) => d.data() as UserDoc)
-    .filter((u) => u.birthMonthDay === monthDay)
+    .filter((u) => u.birthMonthDay && monthDays.includes(u.birthMonthDay))
     .map(toPublic)
     .sort((a, b) => a.displayName.localeCompare(b.displayName))
 }
 
-/** Saves a birthday for an already-onboarded member who joined before this field existed —
- * same storage as onboarding's own birthDate, just a later entry point. */
-export async function setBirthDate(actor: Actor, birthDate: string): Promise<void> {
-  await adminDb()
-    .collection(COL.users)
-    .doc(actor.id)
-    .update({ birthDate, birthMonthDay: birthDate.slice(5) })
+/** Saves what an already-onboarded member wasn't asked when they joined — same storage as
+ * onboarding's own fields, just a later entry point. Never overwrites: gender is set once and
+ * can't be changed, and this is the only way in besides sign-up. */
+export async function setMissingDetails(actor: Actor, { birthDate, gender }: { birthDate?: string; gender?: Gender }): Promise<void> {
+  const ref = adminDb().collection(COL.users).doc(actor.id)
+  await adminDb().runTransaction(async (tx) => {
+    const me = (await tx.get(ref)).data() as UserDoc
+    tx.update(ref, {
+      ...(birthDate && !me.birthDate && { birthDate, birthMonthDay: birthDate.slice(5) }),
+      ...(gender && !me.gender && { gender }),
+    })
+  })
 }
 
 /**

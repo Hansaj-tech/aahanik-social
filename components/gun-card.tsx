@@ -1,24 +1,25 @@
 'use client'
 
-import { useState, useTransition } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRef, useState, useTransition } from 'react'
 import { formatDistanceToNowStrict } from 'date-fns'
-import { CommentIcon, Eye, EyeOff, Heart, Pencil, StreakIcon, Share, Trash } from '@/components/icons'
+import { CommentIcon, Heart, Share } from '@/components/icons'
 import { toast } from 'sonner'
 import { Button } from '@/components/base/buttons/button'
-import { Dropdown } from '@/components/base/dropdown/dropdown'
 import { TextArea } from '@/components/base/textarea/textarea'
-import { ConfirmDialog } from '@/components/confirm-dialog'
+import { GunComments } from '@/components/gun-comments'
 import { PhotoLightbox } from '@/components/photo-lightbox'
 import { PraiseHeart } from '@/components/praise-heart'
 import { TapLink } from '@/components/tap-link'
 import { UserAvatar } from '@/components/user-avatar'
-import { deleteGunAction, editGunAction, hideGunAction, praiseAction } from '@/app/actions/guns'
+import { editGunAction, praiseAction } from '@/app/actions/guns'
 import { GUN_MAX, GUN_MIN } from '@/lib/constants'
 import { shareImage } from '@/lib/share-image'
-import { withBhai } from '@/lib/format'
+import { politeName } from '@/lib/format'
 import type { GunView } from '@/lib/dal/guns'
 import { cn } from '@/lib/utils'
+
+/** How long a tap on a post waits for a second one before it opens the post or the photo. */
+const DOUBLE_TAP_MS = 300
 
 const STATUS_NOTE: Record<GunView['status'], string | null> = {
   approved: null,
@@ -30,31 +31,26 @@ const STATUS_NOTE: Record<GunView['status'], string | null> = {
 export function GunCard({
   gun,
   viewerUsername,
-  isDetailPage,
 }: {
   gun: GunView
   viewerUsername: string
-  /** On its own page (not a list), there's nothing left to show once deleted — go back to the feed instead of leaving a blank card. */
-  isDetailPage?: boolean
 }) {
-  const router = useRouter()
   const [praised, setPraised] = useState(gun.praisedByMe)
   // Plays only for the tap that praises, never on load.
   const [burst, setBurst] = useState(false)
-  // The big double-tap heart overlay — its own flag, since its animation runs longer
-  // than the footer heart's pop (see heart-burst in globals.css).
-  const [tapBurst, setTapBurst] = useState(false)
+  // The big double-tap heart, at the spot that was tapped — its own state, since its animation
+  // runs longer than the footer heart's pop (see heart-burst in globals.css).
+  const [tapBurst, setTapBurst] = useState<{ x: number; y: number } | null>(null)
+  const tapTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const [count, setCount] = useState(gun.praiseCount)
+  const [commentCount, setCommentCount] = useState(gun.commentCount)
+  const [commenting, setCommenting] = useState(false)
   const [status, setStatus] = useState(gun.status)
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [body, setBody] = useState(gun.body)
-  const [editedAt, setEditedAt] = useState(gun.editedAt)
   const [editing, setEditing] = useState(false)
   const [editDraft, setEditDraft] = useState(gun.body)
-  const [confirmingDelete, setConfirmingDelete] = useState(false)
-  const [deleted, setDeleted] = useState(false)
   const [pending, startTransition] = useTransition()
-  const isSubject = viewerUsername === gun.subject.username
   const isAuthor = viewerUsername === gun.author.username
   const when = gun.approvedAt ?? gun.createdAt
 
@@ -76,29 +72,36 @@ export function GunCard({
 
   // Double-tap always praises (never un-praises) and always plays the burst, same as a
   // photo app's double-tap-to-like — the footer button is still there for the toggle.
-  const onDoubleTapPraise = () => {
+  // The first tap is held back, or it would open the post or the photo before the second one lands.
+  const onTap = (e: React.MouseEvent<HTMLDivElement>) => {
+    // Keyboard clicks, and our own held-back click below, have no click count: let them through.
+    if (e.detail === 0 || e.metaKey || e.ctrlKey || e.shiftKey) return
+    e.preventDefault()
+    e.stopPropagation()
+    const isSecond = tapTimer.current !== undefined
+    const target = (e.target as Element).closest<HTMLElement>('a, button')
+    clearTimeout(tapTimer.current)
+    tapTimer.current = setTimeout(() => {
+      tapTimer.current = undefined
+      // After a double tap there is nothing to open; the wait only swallows a fast third tap.
+      if (!isSecond && target?.isConnected) target.click()
+    }, DOUBLE_TAP_MS)
+    if (!isSecond) return
     if (!praised) onPraise()
-    setTapBurst(true)
-  }
-
-  const onHide = () => {
-    const hide = status === 'approved'
-    startTransition(async () => {
-      const res = await hideGunAction(gun.id, hide)
-      if (res.ok) {
-        setStatus(hide ? 'hidden' : 'approved')
-        toast.success(hide ? 'Hidden from your profile' : 'Shown on your profile again')
-      } else toast.error(res.error)
-    })
+    const box = e.currentTarget.getBoundingClientRect()
+    // Half the heart's width in from the sides, so it never hangs off the card.
+    const spot = { x: Math.min(Math.max(e.clientX - box.left, 32), box.width - 32), y: e.clientY - box.top }
+    // A heart already on its way finishes, rather than jumping.
+    setTapBurst((playing) => playing ?? spot)
   }
 
   const onCopy = async () => {
-    const shared = await shareImage(`/api/share-card/gun/${gun.id}`, 'aahanik-gun.png', `A ગુણ about ${withBhai(gun.subject.displayName)}`)
+    const shared = await shareImage(`/api/share-card/gun/${gun.id}`, 'aahanik-gun.png', `A ગુણ about ${politeName(gun.subject)}`)
     if (shared) return
     // The image share failed outright (not just a dismissed share sheet) — fall back to a plain link.
     const url = `${window.location.origin}/gun/${gun.id}`
     try {
-      if (navigator.share) await navigator.share({ title: `A ગુણ about ${withBhai(gun.subject.displayName)}`, url })
+      if (navigator.share) await navigator.share({ title: `A ગુણ about ${politeName(gun.subject)}`, url })
       else {
         await navigator.clipboard.writeText(url)
         toast.success('Link copied')
@@ -119,151 +122,79 @@ export function GunCard({
       if (res.ok) {
         setBody(trimmed)
         setEditing(false)
-        if (status === 'rejected') {
-          setStatus(res.data)
-          toast.success('Sent for approval again')
-        } else if (status === 'approved') {
-          setStatus(res.data)
-          toast.success('Edited — sent for approval again')
-        } else setEditedAt(new Date().toISOString())
-      } else toast.error(res.error)
-    })
-  }
-
-  const onDelete = () => {
-    startTransition(async () => {
-      const res = await deleteGunAction(gun.id)
-      if (res.ok) {
-        setConfirmingDelete(false)
-        if (isDetailPage) router.push('/feed')
-        else setDeleted(true)
+        setStatus(res.data)
+        toast.success('Sent for approval again')
       } else toast.error(res.error)
     })
   }
 
   const press = 'transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.96]'
 
-  if (deleted) return null
-
   return (
-    <article className="rounded-3xl border border-orange-100 bg-white px-4 pb-3 pt-4 shadow-card dark:border-hairline dark:bg-background">
-      {/* Author — the one who posted, same as any ordinary post. */}
-      <header className="flex items-center gap-3">
+    <article className="rounded-2xl border border-hairline bg-background px-4 pb-1 pt-4 shadow-card">
+      <header className="flex items-start gap-3">
         <TapLink href={`/u/${gun.author.username}`} className="shrink-0">
-          <UserAvatar name={gun.author.displayName} src={gun.author.avatarUrl} streak={gun.author.streak} className="h-11 w-11" />
+          <UserAvatar name={gun.author.displayName} src={gun.author.avatarUrl} className="h-8 w-8" />
         </TapLink>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <TapLink href={`/u/${gun.author.username}`} className="truncate font-display text-body leading-tight text-orange-900 dark:text-ink">
-              {withBhai(gun.author.displayName)}
-            </TapLink>
-            {gun.author.streak > 0 && (
-              <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium tabular-nums text-orange-500 dark:text-genda" title={`${gun.author.streak}-day streak`}>
-                <StreakIcon className="h-3.5 w-3.5" />
-                {gun.author.streak}
-              </span>
-            )}
-          </div>
+          {/* Who wrote it, then the person it is about, in bold on their own line. */}
+          <p className="break-words text-subhead text-ink">
+            <TapLink href={`/u/${gun.author.username}`}>{politeName(gun.author)}</TapLink> <span className="text-muted-foreground">took ગુણ of</span>
+            <span className="block text-body font-display font-semibold">
+              {gun.subject.otherType ? (
+                // Someone without an account: no profile to open.
+                <>
+                  {gun.subject.displayName} <span className="font-sans text-caption font-normal text-muted-foreground">({gun.subject.otherType})</span>
+                </>
+              ) : (
+                <TapLink href={`/u/${gun.subject.username}`}>{politeName(gun.subject)}</TapLink>
+              )}
+            </span>
+          </p>
           {/* The age can tick over between the server's render and the browser's; that is not an error. */}
-          <p suppressHydrationWarning className="text-caption text-orange-400 dark:text-muted-foreground">
-            <span className="font-mono">{gun.kshetra}</span> · {formatDistanceToNowStrict(new Date(when), { addSuffix: true })}
-            {editedAt && ' · edited'}
+          <p suppressHydrationWarning className="text-caption text-muted-foreground">
+            {formatDistanceToNowStrict(new Date(when), { addSuffix: true })}
           </p>
         </div>
-        {isAuthor && !editing && (
-          <Dropdown.Root>
-            <Dropdown.DotsButton aria-label="Post options" className="-mr-1.5 h-9 w-9 shrink-0 self-start" />
-            <Dropdown.Popover placement="bottom end" className="w-40">
-              <Dropdown.Menu
-                aria-label="Post options"
-                onAction={(key) => {
-                  if (key === 'edit') {
-                    setEditDraft(body)
-                    setEditing(true)
-                  } else if (key === 'delete') setConfirmingDelete(true)
-                }}
-              >
-                <Dropdown.Item id="edit" label="Edit" icon={Pencil} />
-                <Dropdown.Item id="delete" label="Delete" icon={Trash} />
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown.Root>
-        )}
       </header>
 
-      {/* Who this is about — a single restrained mention line, not a boxed banner.
-          The sentence still reads naturally even without it. */}
-      <p className="mt-1 text-caption text-orange-400 dark:text-muted-foreground">
-        took ગુણ of{' '}
-        {gun.subject.otherType ? (
-          <span className="font-semibold text-orange-600 dark:text-genda">
-            {withBhai(gun.subject.displayName)} <span className="font-normal">({gun.subject.otherType})</span>
-          </span>
-        ) : (
-          <TapLink href={`/u/${gun.subject.username}`} className="font-semibold text-orange-600 dark:text-genda">
-            {withBhai(gun.subject.displayName)}
-          </TapLink>
-        )}
-        {gun.subject.streak > 0 && (
-          <span className="ml-1.5 inline-flex items-center gap-0.5 tabular-nums">
-            <StreakIcon className="inline h-3 w-3 -translate-y-px" />
-            {gun.subject.streak}
-          </span>
-        )}
-      </p>
-
-      {gun.hashtag && (
-        <TapLink
-          href={`/feed?tag=${gun.hashtag}`}
-          className="mt-1.5 inline-block rounded-full bg-orange-50 px-2.5 py-1 text-caption font-medium text-orange-600 dark:bg-surface-elevated dark:text-genda"
-        >
-          #{gun.hashtag}
-        </TapLink>
-      )}
-
       {editing ? (
-        <div className="mt-2">
+        <div className="mt-4">
           <TextArea aria-label="Edit your ગુણ" value={editDraft} onChange={setEditDraft} rows={3} maxLength={GUN_MAX} autoFocus />
           <div className="mt-2 flex justify-end gap-2">
             <Button size="sm" color="secondary" onPress={() => setEditing(false)} isDisabled={pending}>
               Cancel
             </Button>
             <Button size="sm" color="primary" onPress={onSaveEdit} isDisabled={pending}>
-              {status === 'rejected' ? (pending ? 'Sending…' : 'Send again') : pending ? 'Saving…' : 'Save'}
+              {pending ? 'Sending…' : 'Send again'}
             </Button>
           </div>
         </div>
       ) : (
         <>
-          {/* Double-tap the text to praise, same as a photo app — the explicit button
+          {/* Double-tap to praise, same as a photo app — the explicit button
               below still works too, for anyone who didn't know that gesture. */}
-          <div onDoubleClick={status === 'approved' ? onDoubleTapPraise : undefined} className="relative mt-2">
-            <TapLink href={`/gun/${gun.id}`} className="block">
-              <p className="whitespace-pre-wrap break-words text-body leading-[1.6] text-ink">
-                <span aria-hidden className="mr-0.5 font-serif text-[1.4em] font-bold leading-[0] text-orange-200 dark:text-genda-soft">&ldquo;</span>
-                {body}
-              </p>
-              {gun.photoPath && (
-                // eslint-disable-next-line @next/next/no-img-element -- served from our own private-blob proxy, not worth an allowlist
-                <img
-                  src={`/api/gun-photo/${gun.id}`}
-                  alt=""
-                  onClick={(e) => {
-                    // The photo opens the full view instead of following the card's link to the detail page.
-                    e.preventDefault()
-                    e.stopPropagation()
-                    setLightboxOpen(true)
-                  }}
-                  className="mt-3 max-h-80 w-full rounded-2xl object-cover"
-                  loading="lazy"
-                />
-              )}
+          <div
+            onClickCapture={status === 'approved' ? onTap : undefined}
+            // A double click would otherwise select a word.
+            onMouseDown={(e) => status === 'approved' && e.detail > 1 && e.preventDefault()}
+            className="relative mt-4 touch-manipulation"
+          >
+            <TapLink href={`/gun/${gun.id}`} className="block whitespace-pre-wrap break-words text-subhead text-ink">
+              {body}
             </TapLink>
+            {gun.photoPath && (
+              <button type="button" aria-label="Open photo" onClick={() => setLightboxOpen(true)} className="mt-4 block w-full overflow-hidden rounded-lg bg-surface-elevated">
+                {/* eslint-disable-next-line @next/next/no-img-element -- served from our own private-blob proxy, not worth an allowlist */}
+                <img src={`/api/gun-photo/${gun.id}`} alt="" className="aspect-[4/3] w-full object-cover" loading="lazy" />
+              </button>
+            )}
             {tapBurst && (
               <span
                 aria-hidden
-                onAnimationEnd={() => setTapBurst(false)}
-                className="heart-burst pointer-events-none absolute left-1/2 top-1/2 text-rose-600"
+                onAnimationEnd={(e) => e.animationName === 'heart-out' && setTapBurst(null)}
+                style={{ left: tapBurst.x, top: tapBurst.y }}
+                className="heart-burst pointer-events-none absolute -ml-8 -mt-8 text-(--praise)"
               >
                 <Heart weight="fill" className="h-16 w-16 drop-shadow-lg" />
               </span>
@@ -272,18 +203,8 @@ export function GunCard({
           {gun.photoPath && <PhotoLightbox src={`/api/gun-photo/${gun.id}`} isOpen={lightboxOpen} onOpenChange={setLightboxOpen} />}
         </>
       )}
-      <ConfirmDialog
-        isOpen={confirmingDelete}
-        title="Delete this ગુણ?"
-        body="This removes it for everyone — it can't be undone."
-        confirmLabel={pending ? 'Deleting…' : 'Delete'}
-        pending={pending}
-        onConfirm={onDelete}
-        onCancel={() => setConfirmingDelete(false)}
-      />
-
       {STATUS_NOTE[status] && (
-        <div className="mt-3 rounded-2xl bg-orange-50 px-3 py-2 text-body dark:bg-surface-elevated">
+        <div className="mt-4 rounded-lg bg-surface-elevated p-3 text-subhead">
           <p>
             {STATUS_NOTE[status]}
             {status === 'rejected' && gun.rejectReason ? ` What to change: ${gun.rejectReason}` : ''}
@@ -292,7 +213,7 @@ export function GunCard({
             <Button
               size="sm"
               color="secondary"
-              className="my-2"
+              className="mt-3"
               onPress={() => {
                 setEditDraft(body)
                 setEditing(true)
@@ -304,55 +225,32 @@ export function GunCard({
         </div>
       )}
 
-      <footer className="mt-2 flex items-center gap-1">
-        {isSubject && (status === 'approved' || status === 'hidden') && (
+      {status === 'approved' ? (
+        // The icons' tap areas are 48 wide; the negative margins put the icons themselves on the card's edges.
+        <footer className="-mx-3 mt-1 flex items-center text-caption font-medium tabular-nums text-ink">
           <button
             type="button"
-            onClick={onHide}
+            onClick={onPraise}
             disabled={pending}
-            aria-label={status === 'approved' ? 'Hide from my profile' : 'Show on my profile again'}
-            className={cn('flex h-11 w-11 items-center justify-center rounded-full text-orange-400 active:bg-orange-50 dark:text-muted-foreground dark:active:bg-surface', press)}
+            aria-pressed={praised}
+            aria-label={`Praise, ${count}`}
+            className={cn('inline-flex h-12 items-center gap-1 px-3', press)}
           >
-            {status === 'approved' ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+            <PraiseHeart on={praised} burst={burst} onDone={() => setBurst(false)} />
+            {count > 0 && count}
           </button>
-        )}
-        {status === 'approved' && (
-          <button
-            type="button"
-            onClick={onCopy}
-            aria-label="Share"
-            className={cn('flex h-11 w-11 items-center justify-center rounded-full text-orange-400 active:bg-orange-50 dark:text-muted-foreground dark:active:bg-surface', press)}
-          >
-            <Share className="h-[18px] w-[18px]" />
+          <button type="button" onClick={() => setCommenting(true)} aria-label={`Comments, ${commentCount}`} className={cn('inline-flex h-12 items-center gap-1 px-3', press)}>
+            <CommentIcon className="h-6 w-6" />
+            {commentCount > 0 && commentCount}
           </button>
-        )}
-        <span className="flex-1" />
-        {status === 'approved' && (
-          <TapLink
-            href={`/gun/${gun.id}#comments`}
-            aria-label={`${gun.commentCount} comment${gun.commentCount === 1 ? '' : 's'}`}
-            className={cn('inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-body font-medium tabular-nums text-orange-400 dark:text-muted-foreground', press)}
-          >
-            <CommentIcon className="h-[18px] w-[18px]" />
-            {gun.commentCount > 0 && gun.commentCount}
-          </TapLink>
-        )}
-        <button
-          type="button"
-          onClick={onPraise}
-          disabled={pending || status !== 'approved'}
-          aria-pressed={praised}
-          aria-label={praised ? 'Remove praise' : 'Praise'}
-          className={cn(
-            'inline-flex h-11 items-center -mr-3 gap-1.5 rounded-full px-3 text-body font-medium tabular-nums',
-            press,
-            praised ? 'text-rose-600' : 'text-orange-400 dark:text-muted-foreground',
-          )}
-        >
-          <PraiseHeart on={praised} burst={burst} onDone={() => setBurst(false)} />
-          {count}
-        </button>
-      </footer>
+          <button type="button" onClick={onCopy} aria-label="Share" className={cn('ml-auto inline-flex h-12 items-center px-3', press)}>
+            <Share className="h-6 w-6" />
+          </button>
+        </footer>
+      ) : (
+        <div className="h-3" />
+      )}
+      <GunComments gunId={gun.id} isOpen={commenting} onClose={() => setCommenting(false)} onCount={(n) => setCommentCount((c) => c + n)} />
     </article>
   )
 }

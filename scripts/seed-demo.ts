@@ -35,6 +35,8 @@ const PEOPLE = [
   ['hetal_vyas', 'Hetal Vyas', 'K3', 0.55, 700],
 ] as const
 
+const WOMEN: string[] = ['riya_patel', 'meera_desai', 'nisha_rao', 'krupa_trivedi', 'ishita_amin', 'hetal_vyas']
+
 const BIOS = ['Seva in the kitchen on Sundays.', 'Bal sabha karyakar.', 'Learning Vachnamrut one prakaran at a time.', null, null]
 
 const STORIES = [
@@ -175,8 +177,8 @@ async function add() {
       timezone: 'Asia/Kolkata',
       birthDate: null,
       birthMonthDay: null,
+      gender: WOMEN.includes(username) ? 'female' : 'male',
       sawLogsNotice: true,
-      lastCelebratedBadgeIndex: -1,
       fcmTokens: [],
       createdAt,
     }
