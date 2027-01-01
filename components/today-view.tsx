@@ -8,6 +8,7 @@ import { ReminderSheet } from '@/components/home/reminder-sheet'
 import { BellIcon, ChevronLeft, ChevronRight } from '@/components/icons'
 import { NoAahanik } from '@/components/home/no-aahanik'
 import { RajipoCard } from '@/components/home/rajipo-card'
+import { StatTilesRow } from '@/components/home/stat-tiles-row'
 import { Celebration, shouldCelebrate } from '@/components/home/celebration'
 import { GuruStrip } from '@/components/home/guru-strip'
 import { DailyQuoteCard } from '@/components/home/daily-quote-card'
@@ -255,6 +256,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, g
           {count} of {main.length} Aahanik done. {bonusCount} of {bonus.length} bonus done. <span key={view.days[dayDate].points}>{view.days[dayDate].points} Rajipo {isToday ? 'today' : 'that day'}.</span>
         </p>
         {showLogsNotice && <LogsNotice />}
+        <StatTilesRow streak={view.streak} rajipo={view.rajipo} points={view.days[dayDate].points} pointsLabel={isToday ? 'Today' : 'That day'} />
         {/* The picture sits 12 from the edge, so its corners are smaller than the card's. */}
         <div className="rounded-2xl border border-hairline bg-background p-3 shadow-card">
           <GuruStrip images={config.guruImages ?? []} />

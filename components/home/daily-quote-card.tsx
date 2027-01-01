@@ -1,8 +1,4 @@
-import { Instrument_Serif } from 'next/font/google'
 import { cn } from '@/lib/utils'
-
-// For the quote only, so it is loaded here and not in the root layout.
-const instrumentSerif = Instrument_Serif({ subsets: ['latin'], weight: '400', variable: '--font-instrument-serif' })
 
 /** A large yellow mark right beside the first or last word. It takes no width, so only the words are
  * centred, and no height, so it does not push the lines apart. */
@@ -13,14 +9,17 @@ const Mark = ({ children, className }: { children: string; className: string }) 
 )
 
 /** The day's quote, centred under the guru picture in the same card. The space at the sides is where
- * the marks hang. */
+ * the marks hang. "Daily Inspiration" mirrors the sibling app's daily-quote.tsx label above its quote. */
 export function DailyQuoteCard({ quote }: { quote: string | null }) {
   if (!quote) return null
   return (
-    <blockquote className={cn(instrumentSerif.variable, 'text-balance px-5 pb-1 pt-3 text-center font-[family-name:var(--font-instrument-serif),var(--font-gujarati),serif] text-body leading-relaxed text-ink')}>
-      <Mark className="-translate-x-1 justify-end">“</Mark>
-      {quote}
-      <Mark className="translate-x-1">”</Mark>
-    </blockquote>
+    <div className="px-5 pb-1 pt-3 text-center">
+      <p className="text-[11px] font-semibold uppercase tracking-widest text-tint">Daily Inspiration</p>
+      <blockquote className="mt-1 text-balance font-sans text-body italic leading-relaxed text-tint">
+        <Mark className="-translate-x-1 justify-end">“</Mark>
+        {quote}
+        <Mark className="translate-x-1">”</Mark>
+      </blockquote>
+    </div>
   )
 }
