@@ -33,12 +33,12 @@ describe('tracker summary', () => {
           s = { ...s, days: { ...s.days, [date]: { ids: [...ids], points: ids.size * 10, full: full.has(date), none: none.has(date) } } }
         }
         for (const id of IDS) expect(taskStreak(s, id, active)).toBe(streakFromDates([...history].filter(([, i]) => i.has(id)).map(([d]) => d), active))
-        const recorded = new Set([...history].filter(([d, i]) => i.size > 0 || none.has(d)).map(([d]) => d))
-        expect(recordedStreak(s, active)).toBe(streakFromDates(recorded, active))
+        // The streak only counts a full day (every task ticked), same set the summary tracks as `full`.
+        expect(recordedStreak(s, active)).toBe(streakFromDates(full, active))
         // A streak ending exactly two days ago, whatever happened since.
         const old = addDays(active, -2)
-        expect(settledStreak(s, active)).toBe(recorded.has(old) ? streakFromDates([...recorded].filter((d) => d <= old), old) : 0)
-        expect(lastRecordedDate(s)).toBe([...recorded].sort().at(-1) ?? null)
+        expect(settledStreak(s, active)).toBe(full.has(old) ? streakFromDates([...full].filter((d) => d <= old), old) : 0)
+        expect(lastRecordedDate(s)).toBe([...full].sort().at(-1) ?? null)
         const rebuilt = from(active)
         for (const id of IDS) expect(taskStreak(rebuilt, id, active)).toBe(taskStreak(s, id, active))
         // Same size however long it runs.

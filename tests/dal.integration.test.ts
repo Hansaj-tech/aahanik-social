@@ -273,10 +273,10 @@ describe('Aahanik tracker', () => {
     expect(t.activities.filter((a) => a.kind === 'bonus').length).toBeGreaterThanOrEqual(1)
   })
 
-  it('starts a streak with the first task of the day, and undoes it on untick', async () => {
-    expect((await setActivity(B, 'pooja', true)).streak).toBe(1)
-    expect((await getTracker(B)).streak).toBe(1)
-    expect((await setActivity(B, 'pooja', false)).streak).toBe(0)
+  it('only counts toward the streak once every main task is done', async () => {
+    expect((await setActivity(B, 'pooja', true)).streak).toBe(0) // one of ten tasks isn't a full day
+    expect((await getTracker(B)).streak).toBe(0)
+    expect((await setActivity(B, 'pooja', false)).streak).toBe(0) // still 0: wasn't counted either way
     expect((await getTracker(B)).streak).toBe(0)
     for (const id of MAIN.slice(0, 9)) await setActivity(B, id, true)
     const last = await setActivity(B, 'pooja', true)
@@ -291,7 +291,7 @@ describe('Aahanik tracker', () => {
     expect(t.streak).toBe(1) // yesterday complete, today not yet started: streak alive
     for (const id of MAIN) await setActivity(C, id, true)
     expect((await getTracker(C)).streak).toBe(2)
-    expect((await setActivity(C, 'pooja', false, 'previous')).streak).toBe(2) // 9 of 10 still counts as a logged day
+    expect((await setActivity(C, 'pooja', false, 'previous')).streak).toBe(1) // 9 of 10 is no longer a full day: restarts from today alone
     for (const id of MAIN.slice(0, 9)) await setActivity(C, id, false, 'previous')
     expect((await getTracker(C)).streak).toBe(1) // nothing left on yesterday: the run is broken
   }, 90_000) // 29 sequential round trips to the emulator
@@ -301,9 +301,9 @@ describe('Aahanik tracker', () => {
     await expect(setActivity(C, `${run}-once2`, true, 'previous')).rejects.toThrow(/only be ticked on the day/)
   })
 
-  it('a bonus task alone keeps the streak too', async () => {
-    expect((await setActivity(K1, 'bhajan', true)).streak).toBe(1)
-    expect((await setActivity(B, 'bhajan', true)).streak).toBe(1) // never counts a day twice
+  it('a bonus task alone does not start or add to the streak', async () => {
+    expect((await setActivity(K1, 'bhajan', true)).streak).toBe(0) // no main task done, so no streak
+    expect((await setActivity(B, 'bhajan', true)).streak).toBe(1) // B's day was already full; this doesn't change it
   })
 
   it('allows a one-time task only once, ever', async () => {

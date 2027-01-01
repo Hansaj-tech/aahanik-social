@@ -64,8 +64,8 @@ describe('saving ticks', () => {
   it('takes the bonus back when a 100% day is broken', async () => {
     const a = await person('broken')
     await applyTicks(a, on(MAIN), TZ)
-    expect(await applyTicks(a, on([MAIN[0]], false), TZ)).toMatchObject({ rajipo: 20, streak: 1, days: { [today]: { points: 20 } } })
-    expect(await read(a)).toMatchObject({ rajipo: 20, perfectDaysCount: 0, streak: 1, longestStreak: 1, lastSubmittedDate: today })
+    expect(await applyTicks(a, on([MAIN[0]], false), TZ)).toMatchObject({ rajipo: 20, streak: 0, days: { [today]: { points: 20 } } }) // no longer a full day
+    expect(await read(a)).toMatchObject({ rajipo: 20, perfectDaysCount: 0, streak: 0, longestStreak: 1, lastSubmittedDate: null })
   })
 
   it('keeps the 100% bonus in the day’s points when something else is ticked afterwards', async () => {
@@ -106,11 +106,14 @@ describe('saving ticks', () => {
     expect(res.rajipo).toBe(10)
   })
 
-  it('counts a late save for the day it was made, and refuses anything older', async () => {
+  it('counts a late save for the day it was made, and refuses anything further back than the backfill window', async () => {
     const a = await person('late')
     const res = await applyTicks(a, [...on([MAIN[0]], true, yesterday), ...on([MAIN[1]], true, addDays(today, -2)), ...on([MAIN[2]], true, addDays(today, 1))], TZ)
-    expect(res.rejected.map((r) => r.id)).toEqual([MAIN[1], MAIN[2]])
-    expect(await getTracker(a, TZ)).toMatchObject({ done: [], rajipo: 0 + 10, previous: { done: [MAIN[0]], points: 10 } })
+    expect(res.rejected.map((r) => r.id)).toEqual([MAIN[2]])
+    const t = await getTracker(a, TZ)
+    expect(t).toMatchObject({ done: [], rajipo: 20 })
+    expect(t.pastDays[0]).toMatchObject({ done: [MAIN[0]], points: 10 })
+    expect(t.pastDays[1]).toMatchObject({ done: [MAIN[1]], points: 10 })
   })
 
   it('allows a one-time task once, and gives the points back if it is unticked', async () => {
@@ -122,29 +125,31 @@ describe('saving ticks', () => {
   })
 })
 
-describe('the streak is days with anything recorded', () => {
-  it('starts with one bonus task, and ends when it is unticked', async () => {
+describe('the streak is days with every main task done', () => {
+  it('a bonus task alone never starts it; every main task does', async () => {
     const a = await person('one')
-    expect((await applyTicks(a, on([EXTRA]), TZ)).streak).toBe(1)
-    expect(await read(a)).toMatchObject({ streak: 1, longestStreak: 1, lastSubmittedDate: today, perfectDaysCount: 0 })
-    expect((await applyTicks(a, on([EXTRA], false), TZ)).streak).toBe(0)
+    expect((await applyTicks(a, on([EXTRA]), TZ)).streak).toBe(0) // a bonus task alone isn't a full day
+    expect(await read(a)).toMatchObject({ streak: 0, longestStreak: 0, lastSubmittedDate: null, perfectDaysCount: 0 })
+    expect((await applyTicks(a, on(MAIN), TZ)).streak).toBe(1)
+    expect(await read(a)).toMatchObject({ streak: 1, longestStreak: 1, lastSubmittedDate: today, perfectDaysCount: 1 })
+    expect((await applyTicks(a, on([MAIN[0]], false), TZ)).streak).toBe(0)
     expect(await read(a)).toMatchObject({ streak: 0, lastSubmittedDate: null })
   })
 
-  it('“No Aahanik” keeps it, earns nothing, and is not a day of Aahanik on the leaderboard', async () => {
+  it('“No Aahanik” is recorded and earns nothing, but does not extend the streak', async () => {
     const a = await person('none')
-    await applyTicks(a, on([MAIN[0]], true, yesterday), TZ)
+    await applyTicks(a, on([MAIN[0]], true, yesterday), TZ) // one of three mains: not a full day
     const res = await applyTicks(a, on([NO_AAHANIK]), TZ)
-    expect(res).toMatchObject({ streak: 2, rajipo: 10, rejected: [], days: { [today]: { none: true, done: [], points: 0 } } })
-    expect(await read(a)).toMatchObject({ streak: 2, lastSubmittedDate: today, rajipo: 10, daysLoggedCount: 1, monthlyDaysLoggedCount: 1, perfectDaysCount: 0 })
-    expect(await view(a)).toMatchObject({ none: true, streak: 2, week: expect.arrayContaining([{ date: today, mark: 'none' }]) })
-    expect((await applyTicks(a, on([NO_AAHANIK], false), TZ)).streak).toBe(1)
+    expect(res).toMatchObject({ streak: 0, rajipo: 10, rejected: [], days: { [today]: { none: true, done: [], points: 0 } } })
+    expect(await read(a)).toMatchObject({ streak: 0, lastSubmittedDate: null, rajipo: 10, daysLoggedCount: 1, monthlyDaysLoggedCount: 1, perfectDaysCount: 0 })
+    expect(await view(a)).toMatchObject({ none: true, streak: 0, week: expect.arrayContaining([{ date: today, mark: 'none' }]) })
+    expect((await applyTicks(a, on([NO_AAHANIK], false), TZ)).streak).toBe(0)
   })
 
   it('ticking something replaces “No Aahanik”, and counts the day once', async () => {
     const a = await person('changed')
     await applyTicks(a, on([NO_AAHANIK]), TZ)
-    expect(await applyTicks(a, on([MAIN[0]]), TZ)).toMatchObject({ streak: 1, days: { [today]: { none: false, done: [MAIN[0]] } } })
+    expect(await applyTicks(a, on([MAIN[0]]), TZ)).toMatchObject({ streak: 0, days: { [today]: { none: false, done: [MAIN[0]] } } }) // one of three mains still isn't a full day
     expect((await read(a)).daysLoggedCount).toBe(1)
     // Refused while something is ticked.
     expect((await applyTicks(a, on([NO_AAHANIK]), TZ)).days[today].none).toBe(false)
@@ -154,10 +159,10 @@ describe('the streak is days with anything recorded', () => {
     expect((await read(a)).daysLoggedCount).toBe(1)
   })
 
-  it('can be reported for yesterday, but no further back', async () => {
+  it('can be reported for any backfillable day, but no further back', async () => {
     const a = await person('nonelate')
-    expect((await applyTicks(a, on([NO_AAHANIK], true, yesterday), TZ)).streak).toBe(1)
-    expect((await applyTicks(a, on([NO_AAHANIK], true, addDays(today, -2)), TZ)).rejected).toHaveLength(1)
+    expect((await applyTicks(a, on([NO_AAHANIK], true, yesterday), TZ)).streak).toBe(0) // never extends the streak
+    expect((await applyTicks(a, on([NO_AAHANIK], true, addDays(today, -4)), TZ)).rejected).toHaveLength(1)
   })
 
   it('saves a swap between two tasks worth the same', async () => {
@@ -184,15 +189,19 @@ describe('the summary', () => {
     await w.close()
     return a
   }
-  const EXPECT = { streak: 24, streaks: { [MAIN[0]]: 24, [MAIN[1]]: 4, [MAIN[2]]: 24, [EXTRA]: 0 } }
+  // m2 missing on the 5th breaks the day-streak there too (not just m2's own task-streak), so the
+  // unbroken run of full days is only the 4 most recent (d1-d4) — the longer 19-day run further
+  // back (d6-d24, broken by d25's gap) is still the longest for longestStreak.
+  const EXPECT = { streak: 4, streaks: { [MAIN[0]]: 24, [MAIN[1]]: 4, [MAIN[2]]: 24, [EXTRA]: 0 } }
 
   it('is made from someone’s existing history on their first visit', async () => {
     const a = await longTime('visit')
     const first = await view(a)
-    expect(first).toMatchObject({ ...EXPECT, previous: { points: 30 } })
+    expect(first).toMatchObject(EXPECT)
+    expect(first.pastDays[0]).toMatchObject({ points: 30 })
     expect(first.week.map((d) => d.mark)).toEqual(['full', 'some', 'full', 'full', 'full', 'full', 'empty'])
     // Everyone else sees the same streak, from the person's own document.
-    expect(await read(a)).toMatchObject({ streak: 24, longestStreak: 24, lastSubmittedDate: yesterday })
+    expect(await read(a)).toMatchObject({ streak: 4, longestStreak: 19, lastSubmittedDate: yesterday })
     expect((await user(a.id).collection(SUBCOL.summary).doc('tracker').get()).exists).toBe(true)
     expect(await view(a)).toEqual(first)
   })
@@ -200,7 +209,8 @@ describe('the summary', () => {
   it('is made by their first tick just as well', async () => {
     const a = await longTime('tick')
     const res = await applyTicks(a, on(MAIN), TZ)
-    expect(res).toMatchObject({ streak: 25, streaks: { [MAIN[0]]: 25, [MAIN[1]]: 5 } })
+    // Today joins yesterday's 4-day full run (d1-d4); the task streaks are unaffected.
+    expect(res).toMatchObject({ streak: 5, streaks: { [MAIN[0]]: 25, [MAIN[1]]: 5 } })
   })
 
   it('matches a fresh reading of the full history after many changes', async () => {

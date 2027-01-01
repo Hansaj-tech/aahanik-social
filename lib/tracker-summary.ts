@@ -28,8 +28,13 @@ export interface SummaryDay {
   none: boolean
 }
 
-/** A day counts for the streak once anything is recorded for it, including "No Aahanik". */
+/** A day is "attended" once anything is recorded for it, including "No Aahanik" — used for
+ * attendance reporting (lib/dal/monthly-report.ts), not the streak. */
 export const isRecorded = (d: { ids: string[]; none: boolean } | undefined) => !!d && (d.none || d.ids.length > 0)
+
+/** A day counts for the streak only once it's a full day — every main task done. Reporting
+ * "No Aahanik", or ticking only bonus tasks, keeps a record but doesn't extend the streak. */
+export const isFullDay = (d: { full: boolean } | undefined) => !!d && d.full
 
 export type DayMark = 'empty' | 'none' | 'some' | 'full'
 /** How a day shows in the week strip. */
@@ -64,8 +69,8 @@ export function advance(s: TrackerSummary, active: string): TrackerSummary {
     date = addDays(date, 1)
     const day = days[date]
     runs = Object.fromEntries((day?.ids ?? []).map((id) => [id, (runs[id] ?? 0) + 1]))
-    recordedRun = isRecorded(day) ? recordedRun + 1 : 0
-    if (isRecorded(day)) lastRecorded = date
+    recordedRun = isFullDay(day) ? recordedRun + 1 : 0
+    if (isFullDay(day)) lastRecorded = date
     delete days[date]
   }
   return { ...s, base: { date, runs, recordedRun, lastRecorded }, days }
@@ -89,11 +94,11 @@ const run = (s: TrackerSummary, active: string, on: (d: SummaryDay) => boolean, 
   runTo(s, s.days[active] && on(s.days[active]) ? active : addDays(active, -1), on, before)
 
 export const taskStreak = (s: TrackerSummary, id: string, active: string) => run(s, active, (d) => d.ids.includes(id), s.base.runs[id] ?? 0)
-export const recordedStreak = (s: TrackerSummary, active: string) => run(s, active, isRecorded, s.base.recordedRun)
+export const recordedStreak = (s: TrackerSummary, active: string) => run(s, active, isFullDay, s.base.recordedRun)
 /** Days in a row up to two days ago: the part of the streak that can no longer change. */
-export const settledStreak = (s: TrackerSummary, active: string) => runTo(s, addDays(active, -2), isRecorded, s.base.recordedRun)
+export const settledStreak = (s: TrackerSummary, active: string) => runTo(s, addDays(active, -2), isFullDay, s.base.recordedRun)
 
 export function lastRecordedDate(s: TrackerSummary): string | null {
-  const recent = Object.keys(s.days).filter((d) => isRecorded(s.days[d])).sort()
+  const recent = Object.keys(s.days).filter((d) => isFullDay(s.days[d])).sort()
   return recent.at(-1) ?? s.base.lastRecorded
 }
