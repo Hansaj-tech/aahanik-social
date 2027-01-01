@@ -21,6 +21,7 @@ async function person(name: string, extra: Partial<UserDoc> = {}): Promise<Actor
   const id = `${run}_${name}`
   await user(id).set({
     uid: id, email: null, username: id, usernameLower: id, displayName: name, displayNameLower: name, avatarUrl: null, bio: null, kshetra: 'K1', kshetraChangedAt: null,
+    birthDate: null, birthMonthDay: null,
     role: 'member', adminKshetras: [], streak: 0, rajipo: 0, monthlyRajipo: 0, monthlyRajipoMonth: monthKey(today), weeklyRajipo: 0, weeklyRajipoWeek: weekKey(today),
     daysLoggedCount: 0, monthlyDaysLoggedCount: 0, perfectDaysCount: 0, monthlyPerfectDaysCount: 0, longestStreak: 0, lastSubmittedDate: null, timezone: TZ,
     sawLogsNotice: true, lastCelebratedBadgeIndex: -1, fcmTokens: [], createdAt: '', ...extra,

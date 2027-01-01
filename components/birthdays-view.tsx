@@ -2,16 +2,17 @@
 
 import { useState, useTransition } from 'react'
 import { toast } from 'sonner'
-import { CakeIcon } from '@/components/icons'
+import { CakeIcon, PenLine } from '@/components/icons'
 import { TapLink } from '@/components/tap-link'
 import { UserAvatar } from '@/components/user-avatar'
 import { getBirthdaysAction } from '@/app/actions/profile'
 import type { PublicUser } from '@/lib/dal/users'
+import { withBhai } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type Scope = 'kshetra' | 'everyone'
 
-export function BirthdaysView({ myKshetra, initial }: { myKshetra: string; initial: PublicUser[] }) {
+export function BirthdaysView({ myKshetra, myId, initial }: { myKshetra: string; myId: string; initial: PublicUser[] }) {
   const [scope, setScope] = useState<Scope>('kshetra')
   const [people, setPeople] = useState(initial)
   const [loading, startLoading] = useTransition()
@@ -67,12 +68,21 @@ export function BirthdaysView({ myKshetra, initial }: { myKshetra: string; initi
       ) : (
         <ul className="flex flex-col gap-2">
           {people.map((p) => (
-            <li key={p.id}>
-              <TapLink href={`/u/${p.username}`} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-card dark:bg-background">
+            <li key={p.id} className="flex items-center gap-2 rounded-2xl bg-white px-4 py-3 shadow-card dark:bg-background">
+              <TapLink href={`/u/${p.username}`} className="flex min-w-0 flex-1 items-center gap-3">
                 <UserAvatar name={p.displayName} src={p.avatarUrl} className="h-11 w-11" />
-                <span className="min-w-0 flex-1 text-body font-medium text-foreground">{p.displayName}</span>
+                <span className="min-w-0 flex-1 text-body font-medium text-foreground">{withBhai(p.displayName)}</span>
                 {scope === 'everyone' && <span className="text-caption text-muted-foreground">{p.kshetra}</span>}
               </TapLink>
+              {p.id !== myId && (
+                <TapLink
+                  href={`/gun/new?to=${p.username}`}
+                  aria-label={`Write a ગુણ about ${p.displayName}`}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-orange-600 hover:bg-orange-50 dark:text-genda dark:hover:bg-muted"
+                >
+                  <PenLine className="h-4.5 w-4.5" />
+                </TapLink>
+              )}
             </li>
           ))}
         </ul>

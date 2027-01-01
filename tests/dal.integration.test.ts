@@ -224,7 +224,7 @@ describe('Who can do what', () => {
   const alice = () => `${run}_alice`.slice(0, 20)
 
   it('sends a Gun back with what to change, and takes it again once edited', async () => {
-    const mod = await mkUser('mod', 'K5', 'moderator', ['K2'])
+    const mod = await mkUser('mod', 'K5', 'kshetra_admin', ['K2'])
     const { id } = await createGun(A, { subjectUsername: bobUsername(), body: 'Bob is always good at everything.' })
     expect((await listPending(mod)).some((g) => g.id === id)).toBe(true)
     await expect(reviewGun(mod, id, false, null)).rejects.toThrow(/what the writer should change/)
@@ -238,16 +238,6 @@ describe('Who can do what', () => {
     await reviewGun(mod, id, true, null)
     expect((await getGun(B, id))?.status).toBe('approved')
     await adminDb().collection(COL.guns).doc(id).delete()
-  })
-
-  it('keeps members’ data from moderators, whatever they call', async () => {
-    const mod = await mkUser('mod2', 'K5', 'moderator', ['K1'])
-    expect(await listMembers(mod)).toEqual([])
-    expect((await getReportRows(mod)).rows).toEqual([])
-    await expect(getMemberLogs(mod, alice())).rejects.toThrow(/Not authorized/)
-    await expect(getMemberBreakdown(mod, alice(), 'month')).rejects.toThrow(/Not authorized/)
-    await expect(getMemberGuns(mod, alice(), 'written')).rejects.toThrow(/Not authorized/)
-    expect((await getLeaderboard(mod, 'K1', `${today.slice(0, 7)}-01`)).kshetra).toBe('K5')
   })
 
   it('gives Kshetra admins a report on their Kshetras only, and super admins all of them', async () => {
@@ -294,15 +284,15 @@ describe('Aahanik tracker', () => {
   })
 
   it('lets you fill in a forgotten day from yesterday to keep the streak', async () => {
-    for (const id of MAIN) await setActivity(C, id, true, 1)
+    for (const id of MAIN) await setActivity(C, id, true, 'previous')
     const t = await getTracker(C)
     expect(t.previous.done).toHaveLength(10)
     expect(t.previous.points).toBe(120)
     expect(t.streak).toBe(1) // yesterday complete, today not yet started: streak alive
     for (const id of MAIN) await setActivity(C, id, true)
     expect((await getTracker(C)).streak).toBe(2)
-    expect((await setActivity(C, 'pooja', false, 1)).streak).toBe(2) // 9 of 10 still counts as a logged day
-    for (const id of MAIN.slice(0, 9)) await setActivity(C, id, false, 1)
+    expect((await setActivity(C, 'pooja', false, 'previous')).streak).toBe(2) // 9 of 10 still counts as a logged day
+    for (const id of MAIN.slice(0, 9)) await setActivity(C, id, false, 'previous')
     expect((await getTracker(C)).streak).toBe(1) // nothing left on yesterday: the run is broken
   }, 90_000) // 29 sequential round trips to the emulator
 

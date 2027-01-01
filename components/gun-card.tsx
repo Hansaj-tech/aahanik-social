@@ -16,6 +16,7 @@ import { UserAvatar } from '@/components/user-avatar'
 import { deleteGunAction, editGunAction, hideGunAction, praiseAction } from '@/app/actions/guns'
 import { GUN_MAX, GUN_MIN } from '@/lib/constants'
 import { shareImage } from '@/lib/share-image'
+import { withBhai } from '@/lib/format'
 import type { GunView } from '@/lib/dal/guns'
 import { cn } from '@/lib/utils'
 
@@ -92,12 +93,12 @@ export function GunCard({
   }
 
   const onCopy = async () => {
-    const shared = await shareImage(`/api/share-card/gun/${gun.id}`, 'aahanik-gun.png', `A ગુણ about ${gun.subject.displayName}`)
+    const shared = await shareImage(`/api/share-card/gun/${gun.id}`, 'aahanik-gun.png', `A ગુણ about ${withBhai(gun.subject.displayName)}`)
     if (shared) return
     // The image share failed outright (not just a dismissed share sheet) — fall back to a plain link.
     const url = `${window.location.origin}/gun/${gun.id}`
     try {
-      if (navigator.share) await navigator.share({ title: `A ગુણ about ${gun.subject.displayName}`, url })
+      if (navigator.share) await navigator.share({ title: `A ગુણ about ${withBhai(gun.subject.displayName)}`, url })
       else {
         await navigator.clipboard.writeText(url)
         toast.success('Link copied')
@@ -151,7 +152,7 @@ export function GunCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <TapLink href={`/u/${gun.author.username}`} className="truncate font-display text-body leading-tight text-orange-900 dark:text-ink">
-              {gun.author.displayName}
+              {withBhai(gun.author.displayName)}
             </TapLink>
             {gun.author.streak > 0 && (
               <span className="inline-flex shrink-0 items-center gap-1 text-caption font-medium tabular-nums text-orange-500 dark:text-genda" title={`${gun.author.streak}-day streak`}>
@@ -193,11 +194,11 @@ export function GunCard({
         took ગુણ of{' '}
         {gun.subject.otherType ? (
           <span className="font-semibold text-orange-600 dark:text-genda">
-            {gun.subject.displayName} <span className="font-normal">({gun.subject.otherType})</span>
+            {withBhai(gun.subject.displayName)} <span className="font-normal">({gun.subject.otherType})</span>
           </span>
         ) : (
           <TapLink href={`/u/${gun.subject.username}`} className="font-semibold text-orange-600 dark:text-genda">
-            {gun.subject.displayName}
+            {withBhai(gun.subject.displayName)}
           </TapLink>
         )}
         {gun.subject.streak > 0 && (

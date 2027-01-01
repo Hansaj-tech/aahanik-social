@@ -14,6 +14,7 @@ import { setRoleAction } from '@/app/actions/admin'
 import { searchUsersAction } from '@/app/actions/guns'
 import { KSHETRAS, type Kshetra } from '@/lib/constants'
 import { ROLE_LABEL, type Role } from '@/lib/policy'
+import { withBhai } from '@/lib/format'
 import type { PublicUser } from '@/lib/dal/users'
 
 interface Staff {
@@ -24,7 +25,7 @@ interface Staff {
   adminKshetras: string[]
 }
 
-const hasKshetras = (r: Role) => r === 'moderator' || r === 'kshetra_admin'
+const hasKshetras = (r: Role) => r === 'kshetra_admin'
 
 export function RoleManager({ staff }: { staff: Staff[] }) {
   const router = useRouter()
@@ -79,7 +80,7 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
             <div className="flex items-center gap-3 rounded-xl border border-border px-3 py-2">
               <UserAvatar name={person.displayName} src={person.avatarUrl} className="h-8 w-8" />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium leading-tight">{person.displayName}</p>
+                <p className="truncate font-medium leading-tight">{withBhai(person.displayName)}</p>
                 <p className="truncate text-caption text-muted-foreground">@{person.username}</p>
               </div>
               <Button color="tertiary" size="sm" onPress={() => setPerson(null)}>
@@ -125,7 +126,7 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
                         >
                           <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-9 w-9" />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium">{u.displayName}</span>
+                            <span className="block truncate font-medium">{withBhai(u.displayName)}</span>
                             <span className="block truncate text-caption text-muted-foreground">
                               @{u.username}, {u.kshetra}
                             </span>
@@ -176,7 +177,7 @@ export function RoleManager({ staff }: { staff: Staff[] }) {
             <div key={s.username} className="flex flex-wrap items-center gap-3 rounded-2xl p-3 text-body ring-1 ring-hairline">
               <UserAvatar name={s.displayName} src={s.avatarUrl} className="h-9 w-9" />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{s.displayName}</p>
+                <p className="truncate font-medium">{withBhai(s.displayName)}</p>
                 <p className="truncate text-caption text-muted-foreground">@{s.username}</p>
               </div>
               <Badge size="sm" color={s.role === 'admin' ? 'brand' : 'gray'}>{ROLE_LABEL[s.role]}</Badge>

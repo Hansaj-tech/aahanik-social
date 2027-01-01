@@ -8,6 +8,7 @@ import { TapLink } from '@/components/tap-link'
 import { Trash } from '@/components/icons'
 import { addCommentAction, deleteCommentAction } from '@/app/actions/guns'
 import { GUN_COMMENT_MAX } from '@/lib/constants'
+import { withBhai } from '@/lib/format'
 import type { GunComment } from '@/lib/dal/guns'
 
 export function GunComments({ gunId, initial, canComment, canDelete }: { gunId: string; initial: GunComment[]; canComment: boolean; canDelete: boolean }) {
@@ -56,7 +57,7 @@ export function GunComments({ gunId, initial, canComment, canDelete }: { gunId: 
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-baseline gap-x-1.5 text-caption">
                   <TapLink href={`/u/${c.author.username}`} className="font-semibold text-orange-900 dark:text-ink">
-                    {c.author.displayName}
+                    {withBhai(c.author.displayName)}
                   </TapLink>
                   <span suppressHydrationWarning className="text-orange-400 dark:text-muted-foreground">
                     {formatDistanceToNowStrict(new Date(c.createdAt), { addSuffix: true })}

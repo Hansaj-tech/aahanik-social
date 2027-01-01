@@ -3,7 +3,7 @@
 // the DAL functions that read/write these shapes (lib/dal/*.ts), same as
 // authorization already does.
 
-export type Role = 'member' | 'moderator' | 'kshetra_admin' | 'admin'
+export type Role = 'member' | 'kshetra_admin' | 'admin'
 export type GunStatus = 'pending' | 'approved' | 'rejected' | 'hidden'
 export type ActivityKind = 'main' | 'bonus'
 
@@ -20,7 +20,7 @@ export interface UserDoc {
   kshetra: string
   kshetraChangedAt: string | null // ISO datetime, null until first change
   role: Role
-  /** The Kshetras a moderator or Kshetra admin looks after. Empty for everyone else. */
+  /** The Kshetras a Kshetra admin looks after. Empty for everyone else. */
   adminKshetras: string[]
   streak: number
   rajipo: number
@@ -43,6 +43,8 @@ export interface UserDoc {
   sawLogsNotice: boolean
   /** Highest badge tier index (into achievementStages) already celebrated — server-tracked so it survives across devices. -1 = none yet. */
   lastCelebratedBadgeIndex: number
+  /** Calendar year the "Year in Aahanik" birthday celebration last showed for, so it shows at most once per birthday even across devices. Undefined/null = never shown. */
+  lastCelebratedBirthdayYear?: number | null
   fcmTokens: string[]
   createdAt: string // ISO datetime
 }

@@ -10,7 +10,7 @@ const KEY = 'aahanik-celebrated'
 const PETAL_COLORS = ['#f5a623', '#ffffff', '#fdebc8']
 
 /** A handful of petals, each with its own fall: randomized once per celebration, not re-rolled on re-render. */
-function PetalShower() {
+export function PetalShower() {
   const [petals] = useState(() =>
     Array.from({ length: 14 }, (_, i) => ({
       id: i,

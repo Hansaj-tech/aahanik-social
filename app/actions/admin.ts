@@ -47,7 +47,7 @@ export async function updateAnnouncementAction(input: z.input<typeof updateAnnou
 
 const roleSchema = z.object({
   username,
-  role: z.enum(['member', 'moderator', 'kshetra_admin', 'admin']),
+  role: z.enum(['member', 'kshetra_admin', 'admin']),
   // One per real Kshetra, not an arbitrary cap — there are KSHETRAS.length of them.
   adminKshetras: z.array(kshetra).max(KSHETRAS.length),
 })
@@ -56,7 +56,7 @@ export async function setRoleAction(input: z.input<typeof roleSchema>): Promise<
   return run(async () => {
     const me = await requireUser()
     const data = roleSchema.parse(input)
-    if ((data.role === 'kshetra_admin' || data.role === 'moderator') && data.adminKshetras.length === 0) throw new UserError('Pick at least one Kshetra')
+    if (data.role === 'kshetra_admin' && data.adminKshetras.length === 0) throw new UserError('Pick at least one Kshetra')
     const res = await setRole(toActor(me), data.username, data.role, data.adminKshetras)
     if (!res.ok) throw new UserError(res.error)
     revalidatePath('/admin')

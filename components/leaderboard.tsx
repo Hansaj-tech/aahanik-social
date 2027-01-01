@@ -7,6 +7,7 @@ import { FilterMenu } from '@/components/filter-menu'
 import { TapLink } from '@/components/tap-link'
 import { UserAvatar } from '@/components/user-avatar'
 import type { LeaderboardView, LeaderRow } from '@/lib/dal/leaderboard'
+import { withBhai } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type Mode = 'monthly' | 'lifetime'
@@ -37,7 +38,7 @@ function Place({ r, place, delay }: { r: LeaderRow | undefined; place: 1 | 2 | 3
             className={cn('ring-2 ring-white/90 [&_span]:text-ink', place === 1 ? 'h-18 w-18' : 'h-16 w-16')}
             fallbackClassName="bg-white"
           />
-          <span className="mt-2 max-w-full truncate px-1 text-caption font-medium text-white">{r.isMe ? 'You' : r.displayName}</span>
+          <span className="mt-2 max-w-full truncate px-1 text-caption font-medium text-white">{r.isMe ? 'You' : withBhai(r.displayName)}</span>
           <span className="text-caption tabular-nums text-white/90">{pts(r.points)}</span>
         </TapLink>
       ) : (
@@ -64,7 +65,7 @@ function Row({ r }: { r: LeaderRow }) {
         <span className="w-6 shrink-0 text-body tabular-nums text-muted-foreground">{r.rank}</span>
         <UserAvatar name={r.displayName} src={r.avatarUrl} streak={r.streak} className="h-11 w-11" />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-body font-medium">{r.isMe ? `${r.displayName} (you)` : r.displayName}</span>
+          <span className="block truncate text-body font-medium">{r.isMe ? `${withBhai(r.displayName)} (you)` : withBhai(r.displayName)}</span>
           <span className="block truncate text-caption text-muted-foreground">@{r.username}</span>
         </span>
         <span className="font-display text-body tabular-nums">{pts(r.points)}</span>

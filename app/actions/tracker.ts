@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { requireUser, toActor } from '@/lib/dal/session'
-import { acknowledgeBadgeCelebration, acknowledgeLogsNotice, applyTicks, setTimezone, type TickResult } from '@/lib/dal/tracker'
+import { acknowledgeBadgeCelebration, acknowledgeLogsNotice, acknowledgeYearInAahanik, applyTicks, setTimezone, type TickResult } from '@/lib/dal/tracker'
 import type { TickChange } from '@/lib/ticks'
 import { dateKey } from './schemas'
 import { run, type Result } from '@/lib/dal/result'
@@ -57,6 +57,14 @@ export async function acknowledgeBadgeCelebrationAction(index: number): Promise<
   return run(async () => {
     const me = await requireUser()
     await acknowledgeBadgeCelebration(toActor(me), z.number().int().min(0).max(20).parse(index))
+    return undefined
+  })
+}
+
+export async function acknowledgeYearInAahanikAction(year: number): Promise<Result> {
+  return run(async () => {
+    const me = await requireUser()
+    await acknowledgeYearInAahanik(toActor(me), z.number().int().min(2020).max(2100).parse(year))
     return undefined
   })
 }

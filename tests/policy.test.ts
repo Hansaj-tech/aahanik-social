@@ -31,13 +31,6 @@ describe('moderation', () => {
 })
 
 describe('the role ladder', () => {
-  const moderator: Actor = { id: 'mod', role: 'moderator', kshetra: 'K1', adminKshetras: ['K2'] }
-  it('moderators approve in their Kshetras, but never see members’ data', () => {
-    expect(canModerate(moderator, 'K2')).toBe(true)
-    expect(canModerate(moderator, 'K1')).toBe(false) // their own Kshetra, but not one they look after
-    expect(canSeeMembers(moderator, 'K2')).toBe(false)
-    expect(memberKshetras(moderator)).toEqual([])
-  })
   it('Kshetra admins do both, in their Kshetras only', () => {
     expect(canModerate(k2Admin, 'K2') && canSeeMembers(k2Admin, 'K2')).toBe(true)
     expect(canModerate(k2Admin, 'K1') || canSeeMembers(k2Admin, 'K1')).toBe(false)

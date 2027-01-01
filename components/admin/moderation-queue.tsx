@@ -10,6 +10,7 @@ import { Button } from '@/components/base/buttons/button'
 import { Input } from '@/components/base/input/input'
 import { UserAvatar } from '@/components/user-avatar'
 import { reviewGunAction } from '@/app/actions/guns'
+import { withBhai } from '@/lib/format'
 import type { GunView } from '@/lib/dal/guns'
 
 export function ModerationQueue({ initial, scope }: { initial: GunView[]; scope: string }) {
@@ -52,7 +53,7 @@ export function ModerationQueue({ initial, scope }: { initial: GunView[]; scope:
                 {g.subject.otherType ? (
                   <span className="flex items-center gap-1.5 font-medium">
                     <UserAvatar name={g.subject.displayName} src={g.subject.avatarUrl} className="h-6 w-6" />
-                    {g.subject.displayName} <span className="text-muted-foreground">({g.subject.otherType})</span>
+                    {withBhai(g.subject.displayName)} <span className="text-muted-foreground">({g.subject.otherType})</span>
                   </span>
                 ) : (
                   <Link href={`/u/${g.subject.username}`} className="flex items-center gap-1.5 font-medium hover:underline">

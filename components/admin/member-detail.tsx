@@ -16,6 +16,7 @@ import type { ActivityStat, DailyLogDay, LogMember } from '@/lib/dal/admin-logs'
 import type { GunView } from '@/lib/dal/guns'
 import type { Role } from '@/db'
 import { KSHETRAS, type Kshetra } from '@/lib/constants'
+import { withBhai } from '@/lib/format'
 import { toast } from 'sonner'
 import { ROLE_LABEL } from '@/lib/policy'
 import { cn } from '@/lib/utils'
@@ -300,7 +301,7 @@ export function MemberDetail({
         <div className="flex items-center gap-3">
           <UserAvatar name={member.displayName} src={member.avatarUrl} className="h-11 w-11" />
           <div className="min-w-0">
-            <p className="truncate font-medium leading-tight">{member.displayName}</p>
+            <p className="truncate font-medium leading-tight">{withBhai(member.displayName)}</p>
             <p className="truncate text-caption text-muted-foreground">@{member.username}, {member.kshetra}</p>
             {member.role !== 'member' && (
               <Badge size="sm" color={member.role === 'admin' ? 'brand' : 'gray'} className="mt-1">

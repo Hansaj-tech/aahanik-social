@@ -12,6 +12,7 @@ import { UserAvatar } from '@/components/user-avatar'
 // language entirely. Matching "exactly" means matching the icon style, not just the color.
 import { User, Trophy, FileText, Moon, Sun, LogOut, ChevronDown } from 'lucide-react'
 import { useThemePref } from '@/components/theme-toggle'
+import { withBhai } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 interface AppHeaderProps {
@@ -102,7 +103,7 @@ export function AppHeader({ username, displayName, avatarUrl, kshetra, needsAtte
             <div className="mb-1 flex items-center gap-2.5 border-b border-orange-50 px-3 py-3 dark:border-divider">
               <UserAvatar name={displayName} src={avatarUrl} rounded={false} className="h-9 w-9" />
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-orange-900 dark:text-ink">{displayName}</p>
+                <p className="truncate text-sm font-semibold text-orange-900 dark:text-ink">{withBhai(displayName)}</p>
                 <p className="truncate text-xs text-orange-400 dark:text-muted-foreground">{kshetra}</p>
               </div>
             </div>

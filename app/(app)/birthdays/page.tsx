@@ -10,7 +10,7 @@ export default async function BirthdaysPage() {
   return (
     <div className="flex flex-col gap-4 px-4 pb-24 pt-2">
       <BackLink fallback="/feed" />
-      <BirthdaysView myKshetra={me.kshetra} initial={people} />
+      <BirthdaysView myKshetra={me.kshetra} myId={me.uid} initial={people} />
     </div>
   )
 }

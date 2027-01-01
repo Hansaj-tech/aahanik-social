@@ -11,6 +11,7 @@ import { createGunAction, listKshetraMembersAction, searchUsersAction, uploadGun
 import { callAction } from '@/lib/call-action'
 import { GUN_MAX, GUN_MIN, GUN_OTHER_PERSON_NAME_MAX, GUN_OTHER_PERSON_TYPES } from '@/lib/constants'
 import type { PublicUser } from '@/lib/dal/users'
+import { withBhai } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type OtherSubject = { type: (typeof GUN_OTHER_PERSON_TYPES)[number]; name: string }
@@ -255,7 +256,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
         removePhoto()
         setHashtag(null)
         toast.success('Sent for approval', {
-          description: other ? 'It will appear once a moderator approves it.' : `It will appear on ${subject!.displayName}’s profile once a moderator approves it.`,
+          description: other ? 'It will appear once a moderator approves it.' : `It will appear on ${withBhai(subject!.displayName)}’s profile once a moderator approves it.`,
         })
         router.replace(`/gun/${res.data.id}`)
       } else toast.error(res.error)
@@ -274,7 +275,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
           <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-orange-100 bg-orange-50/60 px-3 py-2.5 dark:border-hairline dark:bg-surface-elevated">
             <UserAvatar name={subject.displayName} src={subject.avatarUrl} className="h-10 w-10 shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="truncate font-display text-heading leading-tight text-orange-900 dark:text-ink">{subject.displayName}</p>
+              <p className="truncate font-display text-heading leading-tight text-orange-900 dark:text-ink">{withBhai(subject.displayName)}</p>
               <p className="truncate text-caption text-muted-foreground">
                 @{subject.username}, {subject.kshetra}
               </p>
@@ -374,7 +375,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
                       <button type="button" onClick={() => pick(u)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-orange-50 dark:hover:bg-muted">
                         <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-9 w-9" />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium text-orange-900 dark:text-ink">{u.displayName}</span>
+                          <span className="block truncate font-medium text-orange-900 dark:text-ink">{withBhai(u.displayName)}</span>
                           <span className="block truncate text-caption text-muted-foreground">
                             @{u.username}, {u.kshetra}
                           </span>
@@ -392,7 +393,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
                   {kshetraMembers.map((u) => (
                     <button key={u.id} type="button" onClick={() => pick(u)} className="flex w-16 shrink-0 flex-col items-center gap-1 text-center">
                       <UserAvatar name={u.displayName} src={u.avatarUrl} className="h-12 w-12" />
-                      <span className="line-clamp-2 text-caption leading-tight text-ink">{u.displayName}</span>
+                      <span className="line-clamp-2 text-caption leading-tight text-ink">{withBhai(u.displayName)}</span>
                     </button>
                   ))}
                 </div>
@@ -426,9 +427,9 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
               listening
                 ? 'Listening…'
                 : subject
-                  ? `What good quality did you notice in ${subject.displayName.split(' ')[0]}?`
+                  ? `What good quality did you notice in ${withBhai(subject.displayName.split(' ')[0])}?`
                   : other?.name.trim()
-                    ? `What good quality did you notice in ${other.name.trim().split(' ')[0]}?`
+                    ? `What good quality did you notice in ${withBhai(other.name.trim().split(' ')[0])}?`
                     : 'What good quality did you notice?'
             }
             className={cn(

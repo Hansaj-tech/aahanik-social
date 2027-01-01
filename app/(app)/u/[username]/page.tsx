@@ -13,6 +13,7 @@ import { MonthlyReportQuickButton } from '@/components/profile/monthly-report-qu
 import { ShareStreakButton } from '@/components/profile/share-streak-button'
 import { getConfig } from '@/lib/dal/config'
 import { USERNAME_RE } from '@/lib/constants'
+import { withBhai } from '@/lib/format'
 
 export default async function ProfilePage({
   params,
@@ -48,7 +49,7 @@ export default async function ProfilePage({
           )}
         </div>
 
-        <h1 className="mt-3 text-display font-display">{profile.displayName}</h1>
+        <h1 className="mt-3 text-display font-display">{withBhai(profile.displayName)}</h1>
         <p className="text-body text-muted-foreground">
           @{profile.username}, {profile.kshetra}
         </p>
@@ -112,8 +113,8 @@ export default async function ProfilePage({
         label="Profile sections"
         className="mx-4 mt-6"
         items={[
-          { href: `/u/${profile.username}`, label: `About ${isMe ? 'you' : first}`, active: tab === 'received' },
-          { href: `/u/${profile.username}?tab=written`, label: `Written by ${isMe ? 'you' : first}`, active: tab === 'written' },
+          { href: `/u/${profile.username}`, label: `About ${isMe ? 'you' : withBhai(first)}`, active: tab === 'received' },
+          { href: `/u/${profile.username}?tab=written`, label: `Written by ${isMe ? 'you' : withBhai(first)}`, active: tab === 'written' },
         ]}
       />
 
@@ -123,16 +124,16 @@ export default async function ProfilePage({
             {tab === 'received'
               ? isMe
                 ? 'When a friend writes about a good quality they’ve seen in you, it will show up here.'
-                : `No one has written about ${first} yet. Be the first to share what you’ve noticed.`
+                : `No one has written about ${withBhai(first)} yet. Be the first to share what you’ve noticed.`
               : isMe
                 ? 'ગુણ you write about others will show up here.'
-                : `${first} hasn’t written any ગુણ yet.`}
+                : `${withBhai(first)} hasn’t written any ગુણ yet.`}
           </p>
           {tab === 'written' && isMe && (
             <Button className="mt-4 h-11 gap-2 rounded-full px-6" href="/gun/new" iconLeading={<PenLine data-icon="leading" />}>Write a ગુણ</Button>
           )}
           {tab === 'received' && !isMe && (
-            <Button color="secondary" className="mt-4 h-11 gap-2 rounded-full px-5" href={`/gun/new?to=${profile.username}`} iconLeading={<PenLine data-icon="leading" />}>Write about {first}</Button>
+            <Button color="secondary" className="mt-4 h-11 gap-2 rounded-full px-5" href={`/gun/new?to=${profile.username}`} iconLeading={<PenLine data-icon="leading" />}>Write about {withBhai(first)}</Button>
           )}
         </div>
       ) : (

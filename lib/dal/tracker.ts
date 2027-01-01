@@ -357,3 +357,13 @@ export async function acknowledgeBadgeCelebration(actor: Actor, index: number): 
     if (index > me.lastCelebratedBadgeIndex) tx.update(ref, { lastCelebratedBadgeIndex: index })
   })
 }
+
+/** Marks this year's birthday "Year in Aahanik" celebration as shown — same ratchet as
+ * acknowledgeBadgeCelebration, so it can't be shown twice even if two requests race. */
+export async function acknowledgeYearInAahanik(actor: Actor, year: number): Promise<void> {
+  const ref = adminDb().collection(COL.users).doc(actor.id)
+  await adminDb().runTransaction(async (tx) => {
+    const me = (await tx.get(ref)).data() as UserDoc
+    if (year > (me.lastCelebratedBirthdayYear ?? 0)) tx.update(ref, { lastCelebratedBirthdayYear: year })
+  })
+}

@@ -9,12 +9,13 @@ import { StarIcon, SparkleIcon, StreakIcon } from '@/components/icons'
 import { StatTiles } from '@/components/stat-tiles'
 import { Celebration, shouldCelebrate } from '@/components/home/celebration'
 import { BadgeCelebration } from '@/components/home/badge-celebration'
+import { YearInAahanikCelebration } from '@/components/home/year-in-aahanik'
 import { GuruStrip } from '@/components/home/guru-strip'
 import { DailyQuoteCard } from '@/components/home/daily-quote-card'
 import { LogsNotice } from '@/components/home/logs-notice'
 import { BadgeRow } from '@/components/home/badge-row'
 import { useTicks } from '@/components/home/use-ticks'
-import { acknowledgeBadgeCelebrationAction } from '@/app/actions/tracker'
+import { acknowledgeBadgeCelebrationAction, acknowledgeYearInAahanikAction } from '@/app/actions/tracker'
 import { WeekStrip, type WeekDay } from '@/components/home/week-strip'
 import { encouragement, nextTaskLabel } from '@/lib/encouragement'
 import { ACTIVITY_GROUPS, type ActivityGroup } from '@/lib/constants'
@@ -24,7 +25,9 @@ import { dayMark } from '@/lib/tracker-summary'
 import { NO_AAHANIK } from '@/lib/ticks'
 import type { TrackerState } from '@/lib/dal/tracker'
 import type { ReminderPref } from '@/lib/dal/push'
+import type { YearInAahanikData } from '@/lib/dal/year-in-aahanik'
 import type { AppConfigData } from '@/db'
+import { withBhai } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 type Day = 'today' | 'previous'
@@ -40,6 +43,9 @@ interface Props {
   showLogsNotice: boolean
   /** Highest badge tier already celebrated, server-tracked — -1 if none yet. */
   lastCelebratedBadgeIndex: number
+  /** Set only the first time this member opens the app on their own birthday each year —
+   * server-gated (lib/dal/year-in-aahanik.ts + app/(app)/(home)/page.tsx), never recomputed client-side. */
+  yearInAahanik: YearInAahanikData | null
   /** First name, for the greeting line. */
   firstName: string
   username: string
@@ -59,11 +65,12 @@ const groupOf = (g: string): ActivityGroup => ((ACTIVITY_GROUPS as readonly stri
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString('en-IN', o)
 
 
-export function TodayView({ initial, config, quote, reminders, showLogsNotice, lastCelebratedBadgeIndex, firstName, username, ticksKey }: Props) {
+export function TodayView({ initial, config, quote, reminders, showLogsNotice, lastCelebratedBadgeIndex, yearInAahanik, firstName, username, ticksKey }: Props) {
   const [reminderBy, setReminderBy] = useState(() => new Map(reminders.map((r) => [r.activityId, r])))
   const [day, setDay] = useState<Day>('today')
   const [celebrate, setCelebrate] = useState(false)
   const [badgeCelebrate, setBadgeCelebrate] = useState<number | null>(null)
+  const [yearWrap, setYearWrap] = useState(yearInAahanik)
   const ackedBadgeIndex = useRef(lastCelebratedBadgeIndex)
   const pendingBadgeTier = useRef<number | null>(null)
   const stages = config.achievementStages ?? []
@@ -209,6 +216,14 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
         }}
       />
       <BadgeCelebration tierIndex={badgeCelebrate} rajipo={view.rajipo} isOpen={badgeCelebrate !== null} onClose={() => setBadgeCelebrate(null)} />
+      <YearInAahanikCelebration
+        data={yearWrap}
+        firstName={firstName}
+        onClose={() => {
+          if (yearWrap) void acknowledgeYearInAahanikAction(yearWrap.year)
+          setYearWrap(null)
+        }}
+      />
     </>
   )
 
@@ -222,7 +237,7 @@ export function TodayView({ initial, config, quote, reminders, showLogsNotice, l
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-orange-400 dark:text-genda">{fmt(dayDate, { weekday: 'long', month: 'short', day: 'numeric' })}</p>
             <h1 className="mt-0.5 text-xl font-bold text-orange-900 dark:text-ink">
-              {day === 'today' ? `${greeting(initial.hour)}, ${firstName} 🙏` : 'Aahanik'}
+              {day === 'today' ? `${greeting(initial.hour)}, ${withBhai(firstName)} 🙏` : 'Aahanik'}
             </h1>
           </div>
           {/* The sibling's dashboard header has no streak pill here at all — the streak only

@@ -323,3 +323,16 @@ button, [role='button'], [role='tab'] {
 @media (prefers-reduced-motion: reduce) {
   .petal-shower { display: none; }
 }
+
+/* Year-in-Aahanik story: the active segment of the top progress bar fills left to right,
+   purely decorative — slides still only advance on a tap, never on a timer. */
+.story-bar-fill {
+  animation: story-bar-fill 4500ms linear forwards;
+}
+@keyframes story-bar-fill {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-bar-fill { animation: none; width: 60%; }
+}

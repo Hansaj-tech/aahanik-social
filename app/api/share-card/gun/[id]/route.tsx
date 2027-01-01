@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og'
 import { NextRequest } from 'next/server'
 import { getApprovedGunForShare } from '@/lib/dal/guns'
+import { withBhai } from '@/lib/format'
 
 const WIDTH = 1080
 const HEIGHT = 1080
@@ -39,8 +40,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         >
           <div style={{ fontSize: 44, lineHeight: 1.45, color: '#1c1c1e', display: 'flex' }}>{gun.body}</div>
           <div style={{ marginTop: 40, fontSize: 30, color: '#6b6b70', display: 'flex' }}>
-            A ગુણ about <span style={{ color: '#1c1c1e', fontWeight: 600, marginLeft: 10, marginRight: 10 }}>{gun.subject.displayName}</span>, noticed by{' '}
-            <span style={{ color: '#1c1c1e', fontWeight: 600, marginLeft: 10 }}>{gun.author.displayName}</span>
+            A ગુણ about <span style={{ color: '#1c1c1e', fontWeight: 600, marginLeft: 10, marginRight: 10 }}>{withBhai(gun.subject.displayName)}</span>, noticed by{' '}
+            <span style={{ color: '#1c1c1e', fontWeight: 600, marginLeft: 10 }}>{withBhai(gun.author.displayName)}</span>
           </div>
         </div>
         <div style={{ fontSize: 26, color: '#9a9a9e', display: 'flex' }}>aahanik app</div>
