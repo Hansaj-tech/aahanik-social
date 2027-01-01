@@ -15,7 +15,7 @@ export function GenderField({ value, onChange }: { value: Gender | null; onChang
           { id: 'female', label: 'Female' },
         ]}
       />
-      <p className="text-sm text-tertiary">So your name is shown with bhai or ben.</p>
+      <p className="text-sm text-tertiary">So your name is shown with bhai or ben. You can’t change this later.</p>
     </div>
   )
 }

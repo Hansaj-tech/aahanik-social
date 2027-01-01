@@ -320,7 +320,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
                 </button>
               ))}
             </div>
-            <Button color="tertiary" size="sm" className="-ml-2 self-start" onPress={backToSearch}>
+            <Button color="tertiary" size="sm" className="self-start px-0" onPress={backToSearch}>
               Search people on Aahanik
             </Button>
           </div>
@@ -362,7 +362,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
                 {results.length === 0 ? (
                   <li className="px-4 py-3 text-body text-muted-foreground">
                     No one matches “{query}”.
-                    <Button color="tertiary" size="sm" className="-ml-2 mt-1 flex" onPress={writeName}>
+                    <Button color="tertiary" size="sm" className="mt-1 flex px-0" onPress={writeName}>
                       Not on Aahanik? Use this name
                     </Button>
                   </li>
@@ -397,7 +397,7 @@ export function ComposeGun({ preselected, draftKey, hashtags }: { preselected: P
               </div>
             )}
             {!query && (
-              <Button color="tertiary" size="sm" className="-ml-2 mt-2" onPress={writeName}>
+              <Button color="tertiary" size="sm" className="mt-2 px-0" onPress={writeName}>
                 Someone not on Aahanik
               </Button>
             )}

@@ -114,7 +114,7 @@ export default async function ProfilePage({
         className="mx-4 mt-6"
         items={[
           { href: `/u/${profile.username}`, label: `About ${isMe ? 'you' : first}`, active: tab === 'received' },
-          { href: `/u/${profile.username}?tab=written`, label: `Written by ${isMe ? 'you' : first}`, active: tab === 'written' },
+          { href: `/u/${profile.username}?tab=written`, label: isMe ? 'Written by you' : `By ${first}`, active: tab === 'written' },
         ]}
       />
 

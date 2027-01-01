@@ -11,7 +11,7 @@ import { getTracker, setActivity } from '@/lib/dal/tracker'
 import { getMemberBreakdown, getMemberLogs, getReportRows, listMembers } from '@/lib/dal/admin-logs'
 import { exportMyData } from '@/lib/dal/export-data'
 import { getLeaderboard } from '@/lib/dal/leaderboard'
-import { createUserFromOnboarding, getMyStats, getPublicProfile, searchUsers, setRole } from '@/lib/dal/users'
+import { createUserFromOnboarding, getMyStats, getPublicProfile, searchUsers, setMissingDetails, setRole } from '@/lib/dal/users'
 import { GUN_POST_POINTS } from '@/lib/constants'
 import type { Actor } from '@/lib/policy'
 import { activeDateFor } from '@/lib/policy'
@@ -385,6 +385,14 @@ describe('Aahanik tracker', () => {
 })
 
 describe('Users', () => {
+  it('takes a gender and birthday once, and never changes the gender after', async () => {
+    const old = await mkUser('joinedearly', 'K12')
+    const saved = async () => (await adminDb().collection(COL.users).doc(old.id).get()).data()
+    await setMissingDetails(old, { gender: 'female' })
+    await setMissingDetails(old, { gender: 'male', birthDate: '1999-06-15' })
+    expect(await saved()).toMatchObject({ gender: 'female', birthDate: '1999-06-15', birthMonthDay: '06-15' })
+  })
+
   it('search excludes yourself and treats wildcards literally', async () => {
     const res = await searchUsers(A, run)
     expect(res.some((u) => u.id === A.id)).toBe(false)

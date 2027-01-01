@@ -15,7 +15,6 @@ const schema = z.object({
   kshetra,
   bio: z.string().trim().max(280, 'Keep your bio under 280 characters').transform((s) => s || null),
   birthDate,
-  gender,
 })
 
 export async function updateProfileAction(input: z.input<typeof schema>): Promise<Result<{ username: string }>> {
@@ -57,8 +56,7 @@ export async function fillDetailsAction(input: z.input<typeof missingDetails>): 
   return run(async () => {
     const me = await requireUser()
     const data = missingDetails.parse(input)
-    // Never overwrites what's already there (e.g. a double submit, or filled in on another device).
-    await setMissingDetails(toActor(me), { birthDate: me.birthDate ? undefined : data.birthDate, gender: me.gender ? undefined : data.gender })
+    await setMissingDetails(toActor(me), data)
     revalidatePath('/', 'layout')
     return undefined
   })

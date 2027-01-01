@@ -130,7 +130,7 @@ const KSHETRA_CHANGE_COOLDOWN_DAYS = 30
 
 export async function updateProfile(
   actor: Actor,
-  input: { displayName: string; bio: string | null; kshetra: string; username: string; birthDate: string; gender: Gender },
+  input: { displayName: string; bio: string | null; kshetra: string; username: string; birthDate: string },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const usernameLower = input.username.toLowerCase()
   const userRef = adminDb().collection(COL.users).doc(actor.id)
@@ -165,7 +165,6 @@ export async function updateProfile(
       usernameLower,
       birthDate: input.birthDate,
       birthMonthDay: input.birthDate.slice(5),
-      gender: input.gender,
       ...(changingKshetra ? { kshetraChangedAt: new Date().toISOString() } : {}),
     })
     return { ok: true as const }
@@ -285,12 +284,17 @@ export async function getBirthdaysToday(actor: Actor, today: string, scope: 'ksh
 }
 
 /** Saves what an already-onboarded member wasn't asked when they joined — same storage as
- * onboarding's own fields, just a later entry point. */
+ * onboarding's own fields, just a later entry point. Never overwrites: gender is set once and
+ * can't be changed, and this is the only way in besides sign-up. */
 export async function setMissingDetails(actor: Actor, { birthDate, gender }: { birthDate?: string; gender?: Gender }): Promise<void> {
-  await adminDb()
-    .collection(COL.users)
-    .doc(actor.id)
-    .update({ ...(birthDate && { birthDate, birthMonthDay: birthDate.slice(5) }), ...(gender && { gender }) })
+  const ref = adminDb().collection(COL.users).doc(actor.id)
+  await adminDb().runTransaction(async (tx) => {
+    const me = (await tx.get(ref)).data() as UserDoc
+    tx.update(ref, {
+      ...(birthDate && !me.birthDate && { birthDate, birthMonthDay: birthDate.slice(5) }),
+      ...(gender && !me.gender && { gender }),
+    })
+  })
 }
 
 /**

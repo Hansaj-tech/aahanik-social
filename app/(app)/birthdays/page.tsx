@@ -9,9 +9,11 @@ export default async function BirthdaysPage() {
   const people = await getBirthdaysToday(toActor(me), localDateFor(me.timezone))
 
   return (
-    <div className="flex flex-col gap-4 px-4 pb-24 pt-2">
+    <>
       <BackLink fallback="/feed" />
-      <BirthdaysView myKshetra={me.kshetra} myId={me.uid} initial={people} />
-    </div>
+      <div className="flex flex-col gap-4 px-4 pb-6 pt-1">
+        <BirthdaysView myKshetra={me.kshetra} myId={me.uid} initial={people} />
+      </div>
+    </>
   )
 }

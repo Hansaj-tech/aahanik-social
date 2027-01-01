@@ -42,7 +42,7 @@ export interface UserDoc {
   birthDate: string | null // 'YYYY-MM-DD', collected at onboarding; null for members who joined before this existed
   /** 'MM-DD', denormalized from birthDate so "who's having a birthday today" can be a plain equality filter, not a full scan. */
   birthMonthDay: string | null
-  /** Asked at sign-up, and once of anyone who joined before that. Decides "bhai" or "ben" (lib/format.ts). */
+  /** Asked at sign-up, and once of anyone who joined before that; never changed after. Decides "bhai" or "ben" (lib/format.ts). */
   gender?: Gender | null
   timezoneChangedAt?: string | null // ISO datetime of the last change; absent on older docs
   sawLogsNotice: boolean
