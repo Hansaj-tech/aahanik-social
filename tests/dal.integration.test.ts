@@ -286,8 +286,8 @@ describe('Aahanik tracker', () => {
   it('lets you fill in a forgotten day from yesterday to keep the streak', async () => {
     for (const id of MAIN) await setActivity(C, id, true, 'previous')
     const t = await getTracker(C)
-    expect(t.previous.done).toHaveLength(10)
-    expect(t.previous.points).toBe(120)
+    expect(t.pastDays[0].done).toHaveLength(10)
+    expect(t.pastDays[0].points).toBe(120)
     expect(t.streak).toBe(1) // yesterday complete, today not yet started: streak alive
     for (const id of MAIN) await setActivity(C, id, true)
     expect((await getTracker(C)).streak).toBe(2)

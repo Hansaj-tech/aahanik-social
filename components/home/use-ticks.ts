@@ -13,7 +13,10 @@ const GAP = 3000
 const RETRY = 20_000
 
 const confirmedBy = (t: TrackerState): TickView => ({
-  days: { [t.date]: { done: t.done, ids: t.ids, points: t.todayPoints, none: t.none }, [t.previous.date]: t.previous },
+  days: {
+    [t.date]: { done: t.done, ids: t.ids, points: t.todayPoints, none: t.none },
+    ...Object.fromEntries(t.pastDays.map((p) => [p.date, p])),
+  },
   streaks: t.streaks,
   rajipo: t.rajipo,
   settled: t.settled,
@@ -36,9 +39,13 @@ export function useTicks({ initial, fullDayBonus, storageKey, onSaved }: { initi
   }
 
   const rules = useMemo(() => {
-    const open = new Set(initial.previous.available)
     const main = initial.activities.filter((a) => a.kind === 'main').map((a) => a.id)
-    return { today: initial.date, tasks: initial.activities, mainOn: { [initial.date]: main, [initial.previous.date]: main.filter((id) => open.has(id)) }, fullDayBonus }
+    const mainOn: Record<string, string[]> = { [initial.date]: main }
+    for (const p of initial.pastDays) {
+      const open = new Set(p.available)
+      mainOn[p.date] = main.filter((id) => open.has(id))
+    }
+    return { today: initial.date, tasks: initial.activities, mainOn, fullDayBonus }
   }, [initial, fullDayBonus])
   // `seen` is behind for one pass when a new day arrives; show the new day even then.
   const base = seen === initial ? confirmed : confirmedBy(initial)

@@ -3,6 +3,7 @@ import { adminDb, COL, SUBCOL, type ActivityDoc, type ActivityLogDoc, type Bonus
 import { activeDateFor, addDays, isWithinWindow, localDateFor, longestRun, type Actor } from '@/lib/policy'
 import { monthKey, weekKey } from '@/lib/rajipo-period'
 import { getActivities, getConfig } from '@/lib/dal/config'
+import { BACKFILL_DAYS } from '@/lib/constants'
 import { NO_AAHANIK, type TickChange, type TickDay } from '@/lib/ticks'
 import { advance, buildSummary, dayMark, isRecorded, isStale, lastRecordedDate, recordedStreak, settledStreak, taskStreak, type DayMark, type TrackerSummary } from '@/lib/tracker-summary'
 
@@ -50,8 +51,8 @@ export interface TrackerState {
   /** The 7 days ending on `date`. "full" is an actual recorded 100% day (from perfectDays, not
    * re-derived). */
   week: { date: string; mark: DayMark }[]
-  /** The day before, which can still be filled in to save a streak. */
-  previous: TickDay & { date: string; available: string[] }
+  /** The BACKFILL_DAYS days before `date` (most recent first), which can still be filled in to save a streak. */
+  pastDays: (TickDay & { date: string; available: string[] })[]
 }
 
 const summaryRef = (uid: string) => adminDb().collection(COL.users).doc(uid).collection(SUBCOL.summary).doc('tracker')
@@ -98,7 +99,7 @@ export async function getTracker(actor: Actor, knownTz?: string, knownUser?: Pic
   // below means "the active day is still the grace-period's previous day", never a
   // false positive from `now` sitting late at night (close to tomorrow in UTC math).
   const calendarToday = localDateFor(tz)
-  const prevDate = addDays(date, -1)
+  const pastDates = Array.from({ length: BACKFILL_DAYS }, (_, i) => addDays(date, -(i + 1)))
   const userRef = adminDb().collection(COL.users).doc(actor.id)
 
   const [acts, summarySnap, userSnap] = await Promise.all([listActivities(date), summaryRef(actor.id).get(), knownUser ? null : userRef.get()])
@@ -147,14 +148,14 @@ export async function getTracker(actor: Actor, knownTz?: string, knownUser?: Pic
     settled: settledStreak(s, date),
     longestStreak: me?.longestStreak ?? 0,
     week,
-    previous: {
-      date: prevDate,
-      done: doneOn(acts.filter((a) => !a.oneTime), s, prevDate),
-      ids: s.days[prevDate]?.ids ?? [],
-      none: s.days[prevDate]?.none ?? false,
-      points: s.days[prevDate]?.points ?? 0,
-      available: acts.filter((a) => !a.oneTime && isWithinWindow(prevDate, a.startDate, a.endDate)).map((a) => a.id),
-    },
+    pastDays: pastDates.map((d) => ({
+      date: d,
+      done: doneOn(acts.filter((a) => !a.oneTime), s, d),
+      ids: s.days[d]?.ids ?? [],
+      none: s.days[d]?.none ?? false,
+      points: s.days[d]?.points ?? 0,
+      available: acts.filter((a) => !a.oneTime && isWithinWindow(d, a.startDate, a.endDate)).map((a) => a.id),
+    })),
   }
 }
 
@@ -183,7 +184,7 @@ export interface TickResult {
 export async function applyTicks(actor: Actor, changes: TickChange[], knownTz?: string): Promise<TickResult> {
   const [all, cfg, tz] = await Promise.all([getActivities(), getConfig(), knownTz ?? getTimezone(actor)])
   const active = activeDateFor(tz)
-  const open = [active, addDays(active, -1)]
+  const open = [active, ...Array.from({ length: BACKFILL_DAYS }, (_, i) => addDays(active, -(i + 1)))]
   const byId = new Map(all.map((a) => [a.id, a]))
   // The main tasks on offer that day: one that has ended, or not begun, can't be asked for.
   const mainOn = (date: string) => all.filter((a) => a.kind === 'main' && a.active && isWithinWindow(date, a.startDate, a.endDate)).map((a) => a.id)
@@ -327,13 +328,14 @@ function rajipoPeriodPatch(me: UserDoc, date: string, delta: number, dayCountDel
   const month = mk === me.monthlyRajipoMonth ? me : { monthlyRajipo: 0, monthlyDaysLoggedCount: 0, monthlyPerfectDaysCount: 0 }
   return {
     ...(mk >= (me.monthlyRajipoMonth ?? '') && {
-      monthlyRajipo: month.monthlyRajipo + delta,
+      // Floored at 0: unticking a backfilled day must not show a negative period total.
+      monthlyRajipo: Math.max(0, month.monthlyRajipo + delta),
       monthlyDaysLoggedCount: (month.monthlyDaysLoggedCount ?? 0) + dayCountDelta,
       monthlyPerfectDaysCount: (month.monthlyPerfectDaysCount ?? 0) + perfectCountDelta,
       monthlyRajipoMonth: mk,
     }),
     ...(wk >= (me.weeklyRajipoWeek ?? '') && {
-      weeklyRajipo: (wk === me.weeklyRajipoWeek ? me.weeklyRajipo : 0) + delta,
+      weeklyRajipo: Math.max(0, (wk === me.weeklyRajipoWeek ? me.weeklyRajipo : 0) + delta),
       weeklyRajipoWeek: wk,
     }),
   }
