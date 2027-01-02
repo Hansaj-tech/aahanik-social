@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation'
 import { AahanikTab, FeedTab, LeaderboardTab, ShieldCheck } from '@/components/icons'
 import { trackPath } from '@/lib/nav-stack'
 import { cn } from '@/lib/utils'
-import { InstallPrompt } from '@/components/install-prompt'
 import { AppHeader } from '@/components/app-header'
 
 interface ShellProps {
@@ -44,7 +43,6 @@ export function AppShell({ username, me, children }: ShellProps) {
       {/* max-w-lg (512px) — matches the sibling app's own container width (its main is
           max-w-lg mx-auto). */}
       <main className={cn('mx-auto max-w-lg', !showHeader && 'pt-[env(safe-area-inset-top)]')}>
-        <InstallPrompt />
         {children}
       </main>
 

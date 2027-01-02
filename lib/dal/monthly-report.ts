@@ -21,6 +21,7 @@ export interface MonthlyReportData {
   activityRows: { name: string; done: number }[]
   bonusRows: { name: string; done: number; points: number }[]
   bonusTotal: number
+  gunsWritten: number
 }
 
 /** Everything needed to render a member's monthly PDF, for the month `monthKey` ('YYYY-MM'). */
@@ -29,13 +30,27 @@ export async function getMonthlyReportData(actor: Actor, monthKey: string): Prom
   const start = `${monthKey}-01`
   const nDays = daysInMonth(year, month)
   const end = `${monthKey}-${String(nDays).padStart(2, '0')}`
+  const nextMonth = month === 12 ? 1 : month + 1
+  const nextMonthYear = month === 12 ? year + 1 : year
+  const afterEnd = `${nextMonthYear}-${String(nextMonth).padStart(2, '0')}-01`
 
   const userRef = adminDb().collection(COL.users).doc(actor.id)
-  const [userSnap, activitiesSnap, logsSnap, perfectSnap] = await Promise.all([
+  const [userSnap, activitiesSnap, logsSnap, perfectSnap, gunsWrittenSnap] = await Promise.all([
     userRef.get(),
     adminDb().collection(COL.activities).where('active', '==', true).get(),
     userRef.collection(SUBCOL.activityLogs).where('date', '>=', start).where('date', '<=', end).get(),
     userRef.collection(SUBCOL.perfectDays).where('date', '>=', start).where('date', '<=', end).get(),
+    // Same (authorId, status, createdAt DESC) composite index as lib/dal/year-in-aahanik.ts's
+    // equivalent query — the explicit orderBy keeps it on that deployed index.
+    adminDb()
+      .collection(COL.guns)
+      .where('authorId', '==', actor.id)
+      .where('status', '==', 'approved')
+      .where('createdAt', '>=', start)
+      .where('createdAt', '<', afterEnd)
+      .orderBy('createdAt', 'desc')
+      .count()
+      .get(),
   ])
   const me = userSnap.data() as UserDoc | undefined
   const mainTasks = activitiesSnap.docs.map((d) => d.data() as ActivityDoc)
@@ -92,5 +107,6 @@ export async function getMonthlyReportData(actor: Actor, monthKey: string): Prom
     activityRows,
     bonusRows,
     bonusTotal: bonusRows.reduce((s, r) => s + r.points, 0),
+    gunsWritten: gunsWrittenSnap.data().count,
   }
 }

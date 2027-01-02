@@ -113,11 +113,12 @@ export function generateMonthlyReportPdf(data: MonthlyReportData): void {
     ['Super days', `${data.perfectDays}/${daysInMonth}`],
     ['Best streak', String(data.bestStreak)],
     ['Avg. complete', `${data.avgCompletion}%`],
+    ['ગુણ written', String(data.gunsWritten)],
   ]
   const secX = marginX + heroW + 6
   const secW = pageW - marginX - secX
   const secGap = 2.5
-  const secH = (rowStatsH - secGap * 2) / 3
+  const secH = (rowStatsH - secGap * (secondary.length - 1)) / secondary.length
   secondary.forEach(([label, val], i) => {
     const sy = rowStatsY + i * (secH + secGap)
     doc.setFillColor(...pal.panel)
@@ -194,7 +195,7 @@ export function generateMonthlyReportPdf(data: MonthlyReportData): void {
       doc.setFont('helvetica', 'bold')
       doc.setFontSize(7.5)
       doc.setTextColor(...pal.accent)
-      doc.text(`${r.done}× · ${r.points} pts`, bonusColX + bonusColW, by + 3.6, { align: 'right' })
+      doc.text(`${r.done}× · ${r.points} pts`, bonusColX + bonusColW, by, { align: 'right' })
       by += 6.4
     })
   }
