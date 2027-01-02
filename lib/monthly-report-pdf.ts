@@ -34,11 +34,58 @@ function highlightLine(avgCompletion: number): string {
   return 'Every activity counts — a fresh month is a fresh start.'
 }
 
+const PT_TO_MM = 25.4 / 72
+const GUJARATI_RUN = /([\u0A80-\u0AFF][\u0A80-\u0AFF\s]*[\u0A80-\u0AFF]|[\u0A80-\u0AFF])/
+
+/** The app's Gujarati font stack (Noto Sans Gujarati from next/font), loaded so a canvas can use it. */
+async function gujaratiFamily(): Promise<string> {
+  const family = getComputedStyle(document.body).getPropertyValue('--font-gujarati').trim() || 'sans-serif'
+  await document.fonts.load(`400 40px ${family}`, 'ગુણ').catch(() => undefined)
+  return family
+}
+
+/**
+ * Draws text at a baseline, left-aligned, in Helvetica, with any Gujarati in it drawn by the browser.
+ * jsPDF can embed a Gujarati font but can't shape it (ુ would sit beside ગ instead of under it),
+ * so each Gujarati run is drawn on a canvas, which shapes it properly, and placed as an image.
+ */
+function textWithGujarati(doc: jsPDF, text: string, x: number, y: number, sizePt: number, color: RGB, family: string): void {
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(sizePt)
+  doc.setTextColor(...color)
+  let cx = x
+  for (const part of text.split(GUJARATI_RUN)) {
+    if (!part) continue
+    if (!GUJARATI_RUN.test(part)) {
+      doc.text(part, cx, y)
+      cx += doc.getTextWidth(part)
+      continue
+    }
+    const pxPerPt = 12 // sharp when zoomed in or printed
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')!
+    const font = `400 ${sizePt * pxPerPt}px ${family}`
+    ctx.font = font
+    const m = ctx.measureText(part)
+    const ascent = Math.ceil(m.actualBoundingBoxAscent) + 2
+    const descent = Math.ceil(m.actualBoundingBoxDescent) + 2
+    canvas.width = Math.ceil(m.width) + 2
+    canvas.height = ascent + descent
+    ctx.font = font // resizing the canvas resets it
+    ctx.fillStyle = `rgb(${color.join(',')})`
+    ctx.fillText(part, 1, ascent)
+    const mmPerPx = PT_TO_MM / pxPerPt
+    doc.addImage(canvas.toDataURL('image/png'), 'PNG', cx - mmPerPx, y - ascent * mmPerPx, canvas.width * mmPerPx, canvas.height * mmPerPx)
+    cx += m.width * mmPerPx
+  }
+}
+
 const monthLabel = (monthKey: string) =>
   new Date(`${monthKey}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 /** Builds and downloads a one-page PDF summary of a member's month, entirely client-side. */
-export function generateMonthlyReportPdf(data: MonthlyReportData): void {
+export async function generateMonthlyReportPdf(data: MonthlyReportData): Promise<void> {
+  const gujarati = await gujaratiFamily()
   const label = monthLabel(data.month)
   const { daysInMonth, firstWeekday } = data
 
@@ -125,10 +172,7 @@ export function generateMonthlyReportPdf(data: MonthlyReportData): void {
     doc.roundedRect(secX, sy, secW, secH, 2, 2, 'F')
     doc.setFillColor(...pal.accent)
     doc.roundedRect(secX, sy, 2, secH, 1, 1, 'F')
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8.5)
-    doc.setTextColor(...pal.muted)
-    doc.text(label.toUpperCase(), secX + 5, sy + secH / 2 + 1.1)
+    textWithGujarati(doc, label.toUpperCase(), secX + 5, sy + secH / 2 + 1.1, 8.5, pal.muted, gujarati)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(11.5)
     doc.setTextColor(...pal.accent)

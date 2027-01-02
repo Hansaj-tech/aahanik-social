@@ -31,7 +31,7 @@ export function MonthlyReportButton() {
         return
       }
       const { generateMonthlyReportPdf } = await import('@/lib/monthly-report-pdf')
-      generateMonthlyReportPdf(res.data)
+      await generateMonthlyReportPdf(res.data)
     } finally {
       setLoading(false)
     }
