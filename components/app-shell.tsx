@@ -32,7 +32,7 @@ export function AppShell({ username, me, children }: ShellProps) {
   ]
 
   return (
-    <div className="min-h-dvh bg-surface pb-[calc(88px+env(safe-area-inset-bottom))]">
+    <div className="min-h-dvh bg-orange-50/70 pb-[calc(88px+env(safe-area-inset-bottom))] dark:bg-surface">
       {showHeader && me && (
         <AppHeader
           username={username!}
