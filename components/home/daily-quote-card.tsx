@@ -9,17 +9,14 @@ const Mark = ({ children, className }: { children: string; className: string }) 
 )
 
 /** The day's quote, centred under the guru picture in the same card. The space at the sides is where
- * the marks hang. "Daily Inspiration" mirrors the sibling app's daily-quote.tsx label above its quote. */
+ * the marks hang. */
 export function DailyQuoteCard({ quote }: { quote: string | null }) {
   if (!quote) return null
   return (
-    <div className="px-5 pb-1 pt-3 text-center">
-      <p className="text-[11px] font-semibold uppercase tracking-widest text-tint">Daily Inspiration</p>
-      <blockquote className="mt-1 text-balance font-sans text-body italic leading-relaxed text-tint">
-        <Mark className="-translate-x-1 justify-end">“</Mark>
-        {quote}
-        <Mark className="translate-x-1">”</Mark>
-      </blockquote>
-    </div>
+    <blockquote className="text-balance px-5 pb-1 pt-3 text-center font-sans text-body italic leading-relaxed text-tint">
+      <Mark className="-translate-x-1 justify-end">“</Mark>
+      {quote}
+      <Mark className="translate-x-1">”</Mark>
+    </blockquote>
   )
 }
